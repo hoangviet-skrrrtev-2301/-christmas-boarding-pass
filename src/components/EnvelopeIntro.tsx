@@ -101,7 +101,7 @@ export function EnvelopeIntro({ recipientName, onOpen }: EnvelopeIntroProps) {
                   {recipientName || `${EVENT_CONFIG.brandName} 2026`}
                 </p>
                 <p className="mt-0.5 text-[11px] text-[#665947]">
-                  Chuyến tàu Giáng sinh của hội bạn thân
+                  Chuyến tàu Giáng sinh của {EVENT_CONFIG.hostName}
                 </p>
               </motion.div>
 
@@ -153,7 +153,7 @@ export function EnvelopeIntro({ recipientName, onOpen }: EnvelopeIntroProps) {
                   >
                     {recipientName
                       ? recipientName.toUpperCase().slice(0, 26)
-                      : 'FOR MY FAVORITE PEOPLE'}
+                      : 'NHÓM KEKE · 2026'}
                   </text>
                 </g>
 

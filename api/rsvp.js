@@ -2,7 +2,7 @@
 // Persists shared group check-ins using Upstash Redis / Vercel KV REST API.
 // Automatically reads KV_REST_API_URL + KV_REST_API_TOKEN or UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN.
 
-const REDIS_KEY = 'xmas-express-2026:checkins';
+const REDIS_KEY = 'xmas-express-keke-2026:checkins';
 
 function getRedisConfig() {
   const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
@@ -82,15 +82,18 @@ export default async function handler(req, res) {
       const body = await parseJsonBody(req);
       const name = String(body.name || '').trim().slice(0, 60);
       if (!name) {
-        return res.status(400).json({ error: 'Thiếu tên hành khách' });
+        return res.status(400).json({ error: 'Thiếu tên thành viên' });
       }
 
       const fieldKey = normalizeNameKey(name) || `guest-${Date.now()}`;
       const record = {
         id: fieldKey,
         name,
-        status: ['going', 'maybe', 'declined'].includes(body.status) ? body.status : 'going',
+        status: ['going', 'online', 'maybe', 'declined'].includes(body.status)
+          ? body.status
+          : 'going',
         timeId: String(body.timeId || 'dec-24').slice(0, 30),
+        customTime: String(body.customTime || '19:00').trim().slice(0, 16),
         locationIds: Array.isArray(body.locationIds)
           ? body.locationIds.map((x) => String(x).slice(0, 30)).slice(0, 8)
           : [],
@@ -98,9 +101,9 @@ export default async function handler(req, res) {
           ? body.activityIds.map((x) => String(x).slice(0, 30)).slice(0, 15)
           : [],
         note: String(body.note || '').trim().slice(0, 120),
-        mission: String(body.mission || '').trim().slice(0, 160),
+        mission: String(body.mission || '').trim().slice(0, 180),
+        groupMission: String(body.groupMission || '').trim().slice(0, 220),
         vipPerk: String(body.vipPerk || '').trim().slice(0, 180),
-        seat: String(body.seat || '12A').slice(0, 10),
         updatedAt: new Date().toISOString(),
       };
 

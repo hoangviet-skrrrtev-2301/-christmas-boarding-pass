@@ -3,7 +3,7 @@ export interface TimeOption {
   dateLabel: string;
   shortDate: string;
   dayOfWeek: string;
-  time: string;
+  defaultTime: string;
   title: string;
   gate: string;
 }
@@ -14,6 +14,10 @@ export interface LocationOption {
   name: string;
   subtitle: string;
   budget: string;
+  address?: string;
+  mapUrl?: string;
+  mapEmbedUrl?: string;
+  imageUrl?: string;
 }
 
 export interface ActivityOption {
@@ -31,7 +35,6 @@ export interface DressCodeItem {
 export interface GuestProfile {
   slug: string;
   name: string;
-  seat: string;
   ticketClass: string;
   accentHex: string;
   greeting: string;
@@ -40,12 +43,12 @@ export interface GuestProfile {
 
 export const EVENT_CONFIG = {
   brandName: 'XMAS EXPRESS',
-  flightNumber: 'NOEL-26',
-  originCode: 'HOME',
-  originCity: 'NHÓM BẠN THÂN',
-  hostName: 'Hội Bạn Thân',
+  flightNumber: 'KEKE-26',
+  originCode: 'KEKE',
+  originCity: 'NHÓM KEKE',
+  hostName: 'Nhóm Keke',
   targetCountdownISO: '2026-12-24T19:00:00+07:00',
-  heroHeadline: 'Giáng Sinh Này Đi Đâu?',
+  heroHeadline: 'Nhóm Keke — Giáng Sinh Này Đi Đâu?',
   heroSubheadline:
     'Chọn tên của bạn để mở lời nhắn riêng, ghép lịch trình đi chơi và nhận tấm Christmas Boarding Pass.',
 };
@@ -59,65 +62,59 @@ export const DRESS_CODE: DressCodeItem[] = [
 
 export const GUEST_PROFILES: GuestProfile[] = [
   {
-    slug: 'tho-huu-duyen',
-    name: 'Chị Gái Thỏ Hữu Duyên',
-    seat: '01A',
-    ticketClass: 'FIRST CLASS · HỮU DUYÊN',
+    slug: 'chi-gai',
+    name: 'Chị Gái',
+    ticketClass: 'FIRST CLASS · CHỊ GÁI',
     accentHex: '#A62626',
     greeting:
-      'Noel năm nay hữu duyên nhất định phải gặp nhau thật rực rỡ và chụp thật nhiều ảnh đẹp nhé chị gái ơi.',
-    vipPerk: 'Ưu tiên góc chụp ảnh đẹp nhất bàn & đặc quyền chọn món đầu tiên.',
+      'Noel năm nay nhất định phải gặp nhau thật rực rỡ và chụp thật nhiều ảnh đẹp nhé Chị Gái ơi.',
+    vipPerk: 'Ưu tiên góc chụp ảnh đẹp nhất bàn.',
   },
   {
-    slug: 'linh-meo-ly-tri',
-    name: 'Em Linh Mèo Lý Trí',
-    seat: '02A',
-    ticketClass: 'EXECUTIVE · LÝ TRÍ',
+    slug: 'thuy-linh',
+    name: 'Thuỳ Linh',
+    ticketClass: 'EXECUTIVE · THUỲ LINH',
     accentHex: '#1D4B3B',
     greeting:
-      'Tạm gác mọi tính toán lý trí sang một bên, tối Noel này chỉ cần ăn ngon và cười thật thoải mái thôi em nhé.',
-    vipPerk: 'Cố vấn trưởng chốt kèo chuẩn xác & đặc quyền duyệt ngân sách cả hội.',
+      'Tạm gác mọi tính toán sang một bên, tối Noel này chỉ cần ăn ngon và vui hết mình cùng Nhóm Keke nha Thuỳ Linh.',
+    vipPerk: 'Ưu tiên chọn món đầu tiên cho cả nhóm.',
   },
   {
     slug: 'phuong-linh',
-    name: 'Em Gái Phương Linh',
-    seat: '03A',
+    name: 'Phương Linh',
     ticketClass: 'ROYAL SUITE · PHƯƠNG LINH',
     accentHex: '#8C2D46',
     greeting:
-      'Lên đồ thật xinh để đi đón Giáng sinh và làm một bộ ảnh kỷ niệm cuối năm 2026 nha em gái.',
-    vipPerk: 'Toàn quyền làm DJ chọn playlist nhạc Giáng sinh xuyên suốt buổi hẹn.',
+      'Lên đồ thật xinh để đi đón Giáng sinh và làm một bộ ảnh kỷ niệm cuối năm cùng Nhóm Keke nha Phương Linh.',
+    vipPerk: 'Miễn phí 1 ly đồ uống nóng giữ ấm.',
   },
   {
-    slug: 'son-meo-meo',
-    name: 'Em Sơn Meo Meo',
-    seat: '04A',
+    slug: 'meo-meo',
+    name: 'Meo Meo',
     ticketClass: 'VIP LOUNGE · MEO MEO',
     accentHex: '#233B57',
     greeting:
-      'Chuyến tàu Giáng sinh đã giữ sẵn ghế đẹp, chỉ chờ Em Sơn Meo Meo check-in là cả hội xuất phát.',
-    vipPerk: 'Miễn phí 1 ly đồ uống nóng giữ ấm & miễn luôn nghĩa vụ đau đầu chọn quán.',
+      'Chuyến tàu Giáng sinh của Nhóm Keke đã sẵn sàng, chỉ chờ Meo Meo check-in là cả hội xuất phát.',
+    vipPerk: 'Ưu tiên chọn một hoạt động chung cho cả nhóm mà chưa từng làm trước đây.',
   },
   {
-    slug: 'ha-vy-me-be-xoai',
-    name: 'Hà Vy - Mẹ Bé Xoài',
-    seat: '05A',
+    slug: 'me-be-xoai',
+    name: 'Mẹ Bé Xoài',
     ticketClass: 'PRIORITY CARE · MẸ BÉ XOÀI',
     accentHex: '#965922',
     greeting:
-      'Gửi Mẹ Bé Xoài một buổi tối Giáng sinh thật ấm áp, thư giãn và đầy ắp tiếng cười cùng cả nhóm.',
+      'Gửi Mẹ Bé Xoài một buổi tối Giáng sinh thật ấm áp, thư giãn và đầy ắp tiếng cười cùng Nhóm Keke.',
     vipPerk: 'Ghế ngồi êm nhất bàn & đặc quyền về sớm chăm Bé Xoài không bị phạt.',
   },
 ];
 
 export const DEFAULT_GUEST_PROFILE: GuestProfile = {
   slug: 'vip',
-  name: 'Hành Khách VIP',
-  seat: '12A',
-  ticketClass: 'VIP BOARDING PASS',
+  name: 'Thành Viên Keke',
+  ticketClass: 'NHÓM KEKE · VIP PASS',
   accentHex: '#A62626',
-  greeting: 'Chào mừng bạn lên chuyến tàu Giáng sinh 2026 cùng hội bạn thân.',
-  vipPerk: 'Vé Thương Gia — miễn phí 100% tiếng cười & bộ ảnh Giáng sinh mang về.',
+  greeting: 'Chào mừng bạn lên chuyến tàu Giáng sinh 2026 cùng Nhóm Keke.',
+  vipPerk: 'Vé Thương Gia Nhóm Keke — miễn phí 100% tiếng cười & ảnh đẹp mang về.',
 };
 
 export function resolveGuestProfile(nameOrSlug: string): GuestProfile | null {
@@ -143,14 +140,23 @@ export const CHRISTMAS_MISSIONS: string[] = [
   'Gửi 1 câu chúc có tâm cho cả hội trước khi ra về',
 ];
 
+export const GROUP_MISSIONS: string[] = [
+  'Cả nhóm 6 người chụp 1 tấm ảnh tạo dáng Giáng sinh (gồm cả thành viên tham gia online qua video call)',
+  'Mỗi người nói 1 điều khiến mình vui nhất khi ở bên Nhóm Keke trong năm 2026',
+  'Cả hội cùng gọi và chấm điểm 1 món đồ uống hoặc món ăn mới chưa ai từng thử',
+  'Quay 1 video ngắn 10 giây chúc Giáng sinh 2026 để Noel năm sau mở ra xem lại',
+  'Chơi nhanh 1 vòng nối chữ chủ đề mùa đông — ai thua làm phó nháy cho cả bàn',
+  'Cả nhóm đồng thanh đếm ngược nâng ly và lưu lại đúng khoảnh khắc đó',
+];
+
 export const TIME_OPTIONS: TimeOption[] = [
   {
     id: 'dec-23',
     dateLabel: '23 Tháng 12, 2026',
     shortDate: '23 DEC',
     dayOfWeek: 'Thứ Tư',
-    time: '19:00',
-    title: 'Đón Noel sớm, đỡ đông',
+    defaultTime: '19:00',
+    title: 'Đón Noel sớm',
     gate: 'G23',
   },
   {
@@ -158,8 +164,8 @@ export const TIME_OPTIONS: TimeOption[] = [
     dateLabel: '24 Tháng 12, 2026',
     shortDate: '24 DEC',
     dayOfWeek: 'Thứ Năm',
-    time: '18:30',
-    title: 'Đêm Giáng Sinh chính hội',
+    defaultTime: '18:30',
+    title: 'Đón Đêm Giáng Sinh cùng nhau',
     gate: 'G24',
   },
   {
@@ -167,8 +173,8 @@ export const TIME_OPTIONS: TimeOption[] = [
     dateLabel: '25 Tháng 12, 2026',
     shortDate: '25 DEC',
     dayOfWeek: 'Thứ Sáu',
-    time: '16:30',
-    title: 'Chiều Noel đón hoàng hôn',
+    defaultTime: '16:30',
+    title: 'Vẫn là đúng ngày - vẫn vui chơi cùng nhau',
     gate: 'G25',
   },
   {
@@ -176,7 +182,7 @@ export const TIME_OPTIONS: TimeOption[] = [
     dateLabel: '26 Tháng 12, 2026',
     shortDate: '26 DEC',
     dayOfWeek: 'Thứ Bảy',
-    time: '19:30',
+    defaultTime: '19:30',
     title: 'Cuối tuần chơi tới khuya',
     gate: 'G26',
   },
@@ -189,6 +195,7 @@ export const LOCATION_OPTIONS: LocationOption[] = [
     name: 'Đi Ăn Nướng / Lẩu',
     subtitle: 'Quây quần bếp nướng ấm cúng đêm đông',
     budget: '~300k',
+    address: 'Đang chờ cập nhật địa chỉ quán',
   },
   {
     id: 'cafe',
@@ -196,6 +203,7 @@ export const LOCATION_OPTIONS: LocationOption[] = [
     name: 'Quán Cà Phê Noel',
     subtitle: 'Cây thông lớn, cacao nóng & góc chụp ảnh',
     budget: '~100k',
+    address: 'Đang chờ cập nhật địa chỉ quán',
   },
   {
     id: 'street',
@@ -203,6 +211,7 @@ export const LOCATION_OPTIONS: LocationOption[] = [
     name: 'Dạo Phố & Nhà Thờ',
     subtitle: 'Ngắm phố lên đèn, ăn vặt & chụp ảnh film',
     budget: '~120k',
+    address: 'Đang chờ cập nhật địa chỉ cụ thể',
   },
   {
     id: 'home',
@@ -210,6 +219,7 @@ export const LOCATION_OPTIONS: LocationOption[] = [
     name: 'Home Party',
     subtitle: 'Nấu ăn chung, bật nhạc & quẩy tới khuya',
     budget: '~180k',
+    address: 'Đang chờ chốt địa điểm',
   },
   {
     id: 'cinema',
@@ -217,6 +227,7 @@ export const LOCATION_OPTIONS: LocationOption[] = [
     name: 'Rạp Chiếu Phim',
     subtitle: 'Xem phim mùa lễ hội kèm bắp nước ấm áp',
     budget: '~150k',
+    address: 'Đang chờ cập nhật cụm rạp',
   },
   {
     id: 'pub',
@@ -224,36 +235,38 @@ export const LOCATION_OPTIONS: LocationOption[] = [
     name: 'Hidden Bar / Rooftop',
     subtitle: 'Nhâm nhi cocktail đêm đông, nhạc nhẹ chill',
     budget: '~250k',
+    address: 'Đang chờ cập nhật địa chỉ quán',
   },
 ];
 
 export const ACTIVITY_OPTIONS: ActivityOption[] = [
   { id: 'secret-santa', name: 'Đổi quà Secret Santa', shortName: 'Secret Santa' },
   { id: 'photobooth', name: 'Chụp Photobooth', shortName: 'Photobooth' },
-  { id: 'boardgame', name: 'Boardgame / Ma Sói', shortName: 'Boardgame' },
-  { id: 'checkin-tree', name: 'Chụp ảnh cây thông', shortName: 'Chụp ảnh Noel' },
-  { id: 'movie', name: 'Xem phim Giáng Sinh', shortName: 'Phim Noel' },
-  { id: 'drinks', name: 'Cacao nóng / Mulled Wine', shortName: 'Cacao & Wine' },
-  { id: 'karaoke', name: 'Hát Acoustic / Karaoke', shortName: 'Karaoke' },
-  { id: 'dessert', name: 'Ăn bánh ngọt / tráng miệng', shortName: 'Bánh ngọt' },
-  { id: 'cookies', name: 'Trang trí bánh quy gừng', shortName: 'Bánh quy gừng' },
+  { id: 'boardgame', name: 'Chơi Boardgame', shortName: 'Boardgame' },
+  { id: 'checkin-tree', name: 'Chụp ảnh cây thông', shortName: 'Chụp ảnh cây thông' },
+  { id: 'movie', name: 'Xem phim Giáng Sinh', shortName: 'Xem phim Noel' },
+  { id: 'cacao', name: 'Cacao nóng', shortName: 'Cacao nóng' },
+  { id: 'music-box', name: 'Đi Music Box', shortName: 'Đi Music Box' },
+  { id: 'dessert', name: 'Ăn bánh ngọt, tráng miệng', shortName: 'Bánh ngọt' },
   { id: 'year-recap', name: 'Tổng kết năm & tâm sự', shortName: 'Tổng kết năm' },
-  { id: 'bowling', name: 'Bowling / Bida giải trí', shortName: 'Bowling / Bida' },
-  { id: 'night-ride', name: 'Lượn phố đêm hóng gió', shortName: 'Lượn phố đêm' },
+  { id: 'bowling', name: 'Chơi Bowling / Chơi Bida', shortName: 'Bowling / Bida' },
+  { id: 'night-ride', name: 'Lượn phố đêm', shortName: 'Lượn phố đêm' },
+  { id: 'people-watching', name: 'Xem người khác yêu nhau', shortName: 'Xem người yêu nhau' },
 ];
 
-export type RsvpStatus = 'going' | 'maybe' | 'declined';
+export type RsvpStatus = 'going' | 'online' | 'maybe' | 'declined';
 
 export interface CrewCheckIn {
   id: string;
   name: string;
   status: RsvpStatus;
   timeId: string;
+  customTime: string;
   locationIds: string[];
   activityIds: string[];
   note: string;
   mission: string;
+  groupMission: string;
   vipPerk: string;
-  seat: string;
   updatedAt: string;
 }

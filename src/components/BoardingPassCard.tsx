@@ -16,18 +16,20 @@ interface BoardingPassCardProps {
   passengerName: string;
   guestProfile: GuestProfile | null;
   selectedTime: TimeOption;
+  customTime: string;
   selectedLocations: LocationOption[];
   selectedActivityIds: string[];
   status: RsvpStatus;
   note: string;
   mission: string;
-  seat: string;
+  groupMission: string;
   isConfirmed: boolean;
   bookingCode: string;
 }
 
 const STATUS_META: Record<RsvpStatus, { label: string; bg: string }> = {
   going: { label: 'CHẮC CHẮN ĐI', bg: '#164234' },
+  online: { label: 'THAM GIA ONLINE', bg: '#244B63' },
   maybe: { label: '90% SẼ ĐI', bg: '#9A6518' },
   declined: { label: 'HẸN DỊP SAU', bg: '#6E2B2B' },
 };
@@ -59,23 +61,25 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
       passengerName,
       guestProfile,
       selectedTime,
+      customTime,
       selectedLocations,
       selectedActivityIds,
       status,
       note,
       mission,
-      seat,
+      groupMission,
       isConfirmed,
       bookingCode,
     },
     ref
   ) {
     const profile = guestProfile ?? DEFAULT_GUEST_PROFILE;
-    const displayName = passengerName.trim() || 'HÀNH KHÁCH VIP';
+    const displayName = passengerName.trim() || 'THÀNH VIÊN KEKE';
     const chosenActivities = ACTIVITY_OPTIONS.filter((a) =>
       selectedActivityIds.includes(a.id)
     );
     const statusInfo = STATUS_META[status];
+    const displayTime = customTime.trim() || selectedTime.defaultTime;
 
     const destinationHeadline =
       selectedLocations.length === 0
@@ -101,7 +105,7 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
               {profile.ticketClass}
             </p>
             <p className="mt-0.5 font-serif text-base font-bold tracking-wide text-white">
-              {EVENT_CONFIG.brandName} 2026
+              {EVENT_CONFIG.brandName} · {EVENT_CONFIG.hostName.toUpperCase()}
             </p>
           </div>
           <div className="text-right font-mono">
@@ -156,21 +160,15 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
             </div>
           </div>
 
-          {/* Core Ticket Details */}
+          {/* Core Ticket Details (Seat removed cleanly) */}
           <div className="mt-4 grid grid-cols-3 gap-x-3 gap-y-3.5">
-            <div className="col-span-2">
+            <div className="col-span-3">
               <p className="font-mono text-[9px] font-semibold tracking-[0.15em] text-[#857761] uppercase">
                 PASSENGER
               </p>
-              <p className="mt-0.5 truncate text-sm font-extrabold text-[#14251E] uppercase">
+              <p className="mt-0.5 truncate text-base font-extrabold text-[#14251E] uppercase">
                 {displayName}
               </p>
-            </div>
-            <div className="text-right">
-              <p className="font-mono text-[9px] font-semibold tracking-[0.15em] text-[#857761] uppercase">
-                SEAT
-              </p>
-              <p className="mt-0.5 font-mono text-sm font-bold text-[#14251E]">{seat}</p>
             </div>
 
             <div>
@@ -189,7 +187,7 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
                 className="mt-0.5 font-mono text-xs font-bold"
                 style={{ color: profile.accentHex }}
               >
-                {selectedTime.time}
+                {displayTime}
               </p>
             </div>
             <div className="text-right">
@@ -204,7 +202,7 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
             {/* Personalized VIP Perk */}
             <div className="col-span-3 rounded-xl border border-[#DFC89B] bg-[#F5EBDA] px-3 py-2">
               <p className="font-mono text-[8.5px] font-bold tracking-[0.16em] text-[#8C6420] uppercase">
-                ĐẶC QUYỀN VIP
+                ĐẶC QUYỀN RIÊNG
               </p>
               <p className="mt-0.5 text-[11.5px] leading-snug font-medium text-[#2A2317]">
                 {profile.vipPerk}
@@ -282,7 +280,7 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
                 <span className="font-mono text-[9px] font-extrabold tracking-[0.14em]">
                   CONFIRMED
                 </span>
-                <span className="mt-0.5 font-mono text-[8px] font-bold">XMAS 2026</span>
+                <span className="mt-0.5 font-mono text-[8px] font-bold">KEKE 2026</span>
               </motion.div>
             )}
           </AnimatePresence>
@@ -295,18 +293,27 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
           <div className="ticket-notch-right -right-3" />
         </div>
 
-        {/* Stub Footer: Christmas Secret Mission + Barcode */}
-        <div className="space-y-3 bg-[#F3E9D6] px-5 py-3.5">
+        {/* Stub Footer: Personal Mission + Group Mission + Barcode */}
+        <div className="space-y-2.5 bg-[#F3E9D6] px-5 py-3.5">
           {mission && (
             <div className="rounded-lg border border-dashed border-[#C7A974] bg-[#FAF4E8]/85 px-3 py-2">
               <p className="font-mono text-[8.5px] font-bold tracking-[0.16em] text-[#8C6420] uppercase">
-                THỬ THÁCH GIÁNG SINH
+                THỬ THÁCH CÁ NHÂN
               </p>
               <p className="mt-0.5 text-[11.5px] font-medium text-[#1B2B23]">{mission}</p>
             </div>
           )}
 
-          <div className="flex items-center justify-between gap-3">
+          {groupMission && (
+            <div className="rounded-lg border border-dashed border-[#B7A17A] bg-[#EFE3CC]/75 px-3 py-2">
+              <p className="font-mono text-[8.5px] font-bold tracking-[0.16em] text-[#164234] uppercase">
+                THỬ THÁCH CẢ NHÓM KEKE
+              </p>
+              <p className="mt-0.5 text-[11.5px] font-medium text-[#1B2B23]">{groupMission}</p>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between gap-3 pt-1">
             <div className="space-y-2">
               <span
                 className="inline-block rounded px-2 py-0.5 font-mono text-[9px] font-bold tracking-[0.12em] text-[#FAF4E8]"

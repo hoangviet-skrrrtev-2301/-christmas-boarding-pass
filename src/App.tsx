@@ -6,6 +6,7 @@ import {
   Copy,
   Download,
   Link2,
+  MapPin,
   Music2,
   RefreshCw,
   Snowflake,
@@ -15,6 +16,7 @@ import { SnowfallCanvas, SnowIntensity } from './components/SnowfallCanvas';
 import { CountdownBoard } from './components/CountdownBoard';
 import { BoardingPassCard } from './components/BoardingPassCard';
 import { EnvelopeIntro } from './components/EnvelopeIntro';
+import { LocationDetailModal } from './components/LocationDetailModal';
 import {
   ACTIVITY_OPTIONS,
   CHRISTMAS_MISSIONS,
@@ -22,6 +24,7 @@ import {
   DEFAULT_GUEST_PROFILE,
   DRESS_CODE,
   EVENT_CONFIG,
+  GROUP_MISSIONS,
   GUEST_PROFILES,
   LOCATION_OPTIONS,
   LocationOption,
@@ -31,28 +34,19 @@ import {
 } from './data/eventData';
 import { musicBox } from './utils/musicBox';
 
-const LOCAL_STORAGE_KEY = 'xmas-express-2026-crew-checkins';
-
-function generateSeat(seed: string): string {
-  let hash = 0;
-  for (let i = 0; i < seed.length; i++) {
-    hash = (hash * 31 + seed.charCodeAt(i)) % 997;
-  }
-  const row = (hash % 24) + 1;
-  const cols = ['A', 'B', 'C', 'D', 'E', 'F'];
-  return `${String(row).padStart(2, '0')}${cols[hash % cols.length]}`;
-}
+const LOCAL_STORAGE_KEY = 'xmas-express-keke-2026-checkins';
+const QUICK_TIME_PRESETS = ['17:00', '18:30', '19:00', '20:00'];
 
 function generateBookingCode(name: string, locCode: string, timeId: string): string {
-  const clean = (name || 'VIP')
+  const clean = (name || 'KEKE')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-zA-Z0-9]/g, '')
     .toUpperCase()
     .slice(0, 4)
-    .padEnd(3, 'X');
+    .padEnd(3, 'K');
   const dayPart = timeId.replace(/\D/g, '') || '24';
-  return `XM26-${locCode}-${dayPart}${clean}`;
+  return `KK26-${locCode}-${dayPart}${clean}`;
 }
 
 function loadLocalCrew(): CrewCheckIn[] {
@@ -74,9 +68,9 @@ function saveLocalCrew(list: CrewCheckIn[]) {
   }
 }
 
-function pickRandomMission(exclude?: string): string {
-  const pool = CHRISTMAS_MISSIONS.filter((m) => m !== exclude);
-  return pool[Math.floor(Math.random() * pool.length)] ?? CHRISTMAS_MISSIONS[0];
+function pickRandomFrom(list: string[], exclude?: string): string {
+  const pool = list.filter((m) => m !== exclude);
+  return pool[Math.floor(Math.random() * pool.length)] ?? list[0];
 }
 
 function getInitialRecipientName(): string {
@@ -97,6 +91,7 @@ export function App() {
 
   const [passengerName, setPassengerName] = useState<string>(() => getInitialRecipientName());
   const [selectedTimeId, setSelectedTimeId] = useState<string>(TIME_OPTIONS[1].id);
+  const [customTime, setCustomTime] = useState<string>(TIME_OPTIONS[1].defaultTime);
   const [selectedLocationIds, setSelectedLocationIds] = useState<string[]>(['bbq', 'cafe']);
   const [selectedActivityIds, setSelectedActivityIds] = useState<string[]>([
     'secret-santa',
@@ -106,8 +101,13 @@ export function App() {
 
   const [status, setStatus] = useState<RsvpStatus>('going');
   const [note, setNote] = useState('');
-  const [mission, setMission] = useState<string>(() => pickRandomMission());
+  const [mission, setMission] = useState<string>(() => pickRandomFrom(CHRISTMAS_MISSIONS));
+  const [groupMission, setGroupMission] = useState<string>(() =>
+    pickRandomFrom(GROUP_MISSIONS)
+  );
   const [isConfirmed, setIsConfirmed] = useState(false);
+
+  const [activeMapLocation, setActiveMapLocation] = useState<LocationOption | null>(null);
 
   const [crewList, setCrewList] = useState<CrewCheckIn[]>(() => loadLocalCrew());
   const [storageMode, setStorageMode] = useState<'loading' | 'cloud' | 'local'>('loading');
@@ -124,18 +124,27 @@ export function App() {
     const params = new URLSearchParams(window.location.search);
     const qTo = params.get('to') || params.get('name');
     const qTime = params.get('time');
+    const qHour = params.get('hour');
     const qLoc = params.get('loc');
     const qAct = params.get('act');
     const qStatus = params.get('status') as RsvpStatus | null;
     const qNote = params.get('note');
     const qMission = params.get('mission');
+    const qGroupMission = params.get('gmission');
     const qConfirmed = params.get('confirmed');
 
     if (qTo) {
       const matched = resolveGuestProfile(qTo);
       setPassengerName(matched ? matched.name : qTo);
     }
-    if (qTime && TIME_OPTIONS.some((t) => t.id === qTime)) setSelectedTimeId(qTime);
+    if (qTime) {
+      const matchedTime = TIME_OPTIONS.find((t) => t.id === qTime);
+      if (matchedTime) {
+        setSelectedTimeId(matchedTime.id);
+        if (!qHour) setCustomTime(matchedTime.defaultTime);
+      }
+    }
+    if (qHour) setCustomTime(qHour);
     if (qLoc) {
       const validLocs = qLoc
         .split(',')
@@ -148,9 +157,12 @@ export function App() {
         .filter((id) => ACTIVITY_OPTIONS.some((a) => a.id === id));
       if (valid.length > 0) setSelectedActivityIds(valid);
     }
-    if (qStatus && ['going', 'maybe', 'declined'].includes(qStatus)) setStatus(qStatus);
+    if (qStatus && ['going', 'online', 'maybe', 'declined'].includes(qStatus)) {
+      setStatus(qStatus);
+    }
     if (qNote) setNote(qNote);
     if (qMission) setMission(qMission);
+    if (qGroupMission) setGroupMission(qGroupMission);
     if (qConfirmed === '1') setIsConfirmed(true);
   }, []);
 
@@ -241,13 +253,6 @@ export function App() {
 
   const primaryLocCode = selectedLocations[0]?.code ?? 'FLX';
 
-  const seat = useMemo(() => {
-    if (guestProfile) return guestProfile.seat;
-    return generateSeat(
-      `${passengerName || 'GUEST'}-${selectedLocationIds.join(',')}-${selectedTimeId}`
-    );
-  }, [guestProfile, passengerName, selectedLocationIds, selectedTimeId]);
-
   const bookingCode = useMemo(
     () => generateBookingCode(passengerName, primaryLocCode, selectedTimeId),
     [passengerName, primaryLocCode, selectedTimeId]
@@ -275,12 +280,20 @@ export function App() {
 
     return {
       goingCount: crewList.filter((c) => c.status === 'going').length,
+      onlineCount: crewList.filter((c) => c.status === 'online').length,
       topTime: TIME_OPTIONS.find((t) => t.id === topTimeId),
       topLocations: topLocIds
         .map((id) => LOCATION_OPTIONS.find((l) => l.id === id))
         .filter((l): l is LocationOption => Boolean(l)),
     };
   }, [crewList]);
+
+  const handleSelectDate = (timeOptionId: string) => {
+    const found = TIME_OPTIONS.find((t) => t.id === timeOptionId);
+    setSelectedTimeId(timeOptionId);
+    if (found) setCustomTime(found.defaultTime);
+    setIsConfirmed(false);
+  };
 
   const toggleLocation = (id: string) => {
     setIsConfirmed(false);
@@ -297,9 +310,15 @@ export function App() {
   };
 
   const handleDrawMission = () => {
-    setMission(pickRandomMission(mission));
+    setMission(pickRandomFrom(CHRISTMAS_MISSIONS, mission));
     setIsConfirmed(false);
-    showToast('Đã đổi thử thách Giáng sinh trên cuống vé');
+    showToast('Đã đổi thử thách cá nhân');
+  };
+
+  const handleDrawGroupMission = () => {
+    setGroupMission(pickRandomFrom(GROUP_MISSIONS, groupMission));
+    setIsConfirmed(false);
+    showToast('Đã đổi thử thách cho cả Nhóm Keke');
   };
 
   const handleRandomize = () => {
@@ -309,24 +328,13 @@ export function App() {
     const shuffledActs = [...ACTIVITY_OPTIONS].sort(() => Math.random() - 0.5);
 
     setSelectedTimeId(randTime.id);
+    setCustomTime(randTime.defaultTime);
     setSelectedLocationIds(chosenLocs.map((l) => l.id));
     setSelectedActivityIds(shuffledActs.slice(0, 4).map((a) => a.id));
-    setMission(pickRandomMission(mission));
+    setMission(pickRandomFrom(CHRISTMAS_MISSIONS, mission));
+    setGroupMission(pickRandomFrom(GROUP_MISSIONS, groupMission));
     setIsConfirmed(false);
     showToast(`Gợi ý: ${chosenLocs.map((l) => l.name).join(' → ')}`);
-  };
-
-  const handleCopyPersonalInvite = async () => {
-    const clean = passengerName.trim();
-    if (!clean) return;
-    const url = new URL(window.location.origin + window.location.pathname);
-    url.searchParams.set('to', guestProfile ? guestProfile.slug : clean);
-    try {
-      await navigator.clipboard.writeText(url.toString());
-      showToast(`Đã copy link thư mời riêng gửi ${clean}`);
-    } catch {
-      showToast('Không thể copy link tự động.');
-    }
   };
 
   const handleConfirmTicket = async (e: React.FormEvent) => {
@@ -338,8 +346,10 @@ export function App() {
       return;
     }
 
-    const activeMission = mission || pickRandomMission();
+    const activeMission = mission || pickRandomFrom(CHRISTMAS_MISSIONS);
+    const activeGroupMission = groupMission || pickRandomFrom(GROUP_MISSIONS);
     if (!mission) setMission(activeMission);
+    if (!groupMission) setGroupMission(activeGroupMission);
 
     setIsConfirmed(true);
     confetti({
@@ -354,12 +364,13 @@ export function App() {
       name: cleanName,
       status,
       timeId: selectedTimeId,
+      customTime: customTime.trim() || selectedTime.defaultTime,
       locationIds: selectedLocationIds,
       activityIds: selectedActivityIds,
       note: note.trim(),
       mission: activeMission,
+      groupMission: activeGroupMission,
       vipPerk: (guestProfile ?? DEFAULT_GUEST_PROFILE).vipPerk,
-      seat,
       updatedAt: new Date().toISOString(),
     };
 
@@ -388,7 +399,7 @@ export function App() {
           setStorageMode('cloud');
           setCrewList(data.entries);
           saveLocalCrew(data.entries);
-          showToast('Đã đóng dấu & lưu lên bảng chốt kèo chung');
+          showToast('Đã đóng dấu & lưu lên bảng chốt kèo Nhóm Keke');
           return;
         }
       }
@@ -404,9 +415,10 @@ export function App() {
     const url = new URL(window.location.origin + window.location.pathname);
     url.searchParams.set(
       'to',
-      guestProfile ? guestProfile.slug : passengerName.trim() || 'Bạn Thân'
+      guestProfile ? guestProfile.slug : passengerName.trim() || 'Thành Viên Keke'
     );
     url.searchParams.set('time', selectedTimeId);
+    url.searchParams.set('hour', customTime.trim() || selectedTime.defaultTime);
     if (selectedLocationIds.length > 0) {
       url.searchParams.set('loc', selectedLocationIds.join(','));
     }
@@ -414,6 +426,7 @@ export function App() {
     url.searchParams.set('status', status);
     if (note.trim()) url.searchParams.set('note', note.trim());
     if (mission) url.searchParams.set('mission', mission);
+    if (groupMission) url.searchParams.set('gmission', groupMission);
     url.searchParams.set('confirmed', isConfirmed ? '1' : '0');
     return url.toString();
   };
@@ -421,10 +434,12 @@ export function App() {
   const handleCopySummary = async () => {
     const statusText =
       status === 'going'
-        ? 'Chắc chắn có mặt'
-        : status === 'maybe'
-          ? '90% sẽ đi'
-          : 'Tiếc quá bận mất rồi';
+        ? 'Chắc chắn đi'
+        : status === 'online'
+          ? 'Tham gia online'
+          : status === 'maybe'
+            ? '90% sẽ đi'
+            : 'Tiếc quá bận rồi';
     const locRoute =
       selectedLocations.length > 0
         ? selectedLocations.map((l) => l.name).join(' → ')
@@ -434,12 +449,13 @@ export function App() {
       .join(', ');
 
     const lines = [
-      `XMAS EXPRESS 2026 — BOARDING PASS`,
-      `Hành khách: ${passengerName.trim() || 'Thành viên'} (Ghế ${seat}) — ${statusText}`,
-      `Thời gian: ${selectedTime.dayOfWeek}, ${selectedTime.dateLabel} · ${selectedTime.time}`,
+      `XMAS EXPRESS 2026 — NHÓM KEKE`,
+      `Thành viên: ${passengerName.trim() || 'Thành viên Keke'} — ${statusText}`,
+      `Thời gian: ${selectedTime.dayOfWeek}, ${selectedTime.dateLabel} · ${customTime.trim() || selectedTime.defaultTime}`,
       `Lịch trình: ${locRoute}`,
       `Hoạt động: ${actList || 'Tùy cơ ứng biến'}`,
-      mission ? `Thử thách Noel: ${mission}` : null,
+      mission ? `Thử thách cá nhân: ${mission}` : null,
+      groupMission ? `Thử thách Nhóm Keke: ${groupMission}` : null,
       note.trim() ? `Lời nhắn: "${note.trim()}"` : null,
       `Link vé: ${buildShareUrl()}`,
     ]
@@ -448,7 +464,7 @@ export function App() {
 
     try {
       await navigator.clipboard.writeText(lines);
-      showToast('Đã copy chốt kèo — dán vào Zalo/Messenger nhé');
+      showToast('Đã copy chốt kèo — dán vào nhóm chat nhé');
     } catch {
       showToast('Không thể copy tự động, bạn thử lại nhé');
     }
@@ -457,7 +473,7 @@ export function App() {
   const handleCopyShareLink = async () => {
     try {
       await navigator.clipboard.writeText(buildShareUrl());
-      showToast('Đã copy link vé cá nhân');
+      showToast('Đã copy link vé');
     } catch {
       showToast('Không thể copy link tự động');
     }
@@ -473,12 +489,12 @@ export function App() {
         backgroundColor: '#0A1612',
       });
       const link = document.createElement('a');
-      const slug = (passengerName.trim() || 'vip')
+      const slug = (passengerName.trim() || 'keke')
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .replace(/[^a-zA-Z0-9]+/g, '-')
         .toLowerCase();
-      link.download = `xmas-boarding-pass-${slug}.png`;
+      link.download = `xmas-keke-pass-${slug}.png`;
       link.href = dataUrl;
       link.click();
       showToast('Đã tải ảnh vé PNG');
@@ -493,10 +509,13 @@ export function App() {
     setPassengerName(member.name);
     setStatus(member.status);
     setSelectedTimeId(member.timeId);
+    const matchedTime = TIME_OPTIONS.find((t) => t.id === member.timeId);
+    setCustomTime(member.customTime || matchedTime?.defaultTime || '19:00');
     setSelectedLocationIds(member.locationIds);
     setSelectedActivityIds(member.activityIds);
     setNote(member.note);
     if (member.mission) setMission(member.mission);
+    if (member.groupMission) setGroupMission(member.groupMission);
     setIsConfirmed(true);
     window.scrollTo({ top: 180, behavior: 'smooth' });
     showToast(`Đang xem tấm vé của ${member.name}`);
@@ -518,7 +537,16 @@ export function App() {
         )}
       </AnimatePresence>
 
-      {/* Subtle ambient top glow tinted softly to the selected guest's color */}
+      <AnimatePresence>
+        {activeMapLocation && (
+          <LocationDetailModal
+            location={activeMapLocation}
+            onClose={() => setActiveMapLocation(null)}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Subtle ambient top glow tinted softly to selected guest's theme */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-x-0 top-0 z-0 h-[420px] transition-opacity duration-500"
@@ -536,7 +564,7 @@ export function App() {
               style={{ backgroundColor: guestProfile?.accentHex ?? '#A62626' }}
             />
             <span className="font-serif text-base font-bold tracking-wide text-[#FAF4E8]">
-              {EVENT_CONFIG.brandName}
+              {EVENT_CONFIG.hostName}
             </span>
           </div>
 
@@ -584,7 +612,7 @@ export function App() {
         {/* Personalized Editorial Hero */}
         <section className="mx-auto max-w-2xl text-center">
           <p className="font-mono text-[11px] font-semibold tracking-[0.22em] text-[#D8B162] uppercase">
-            {guestProfile ? guestProfile.ticketClass : 'THƯ MỜI GIÁNG SINH 2026'}
+            {guestProfile ? guestProfile.ticketClass : 'NHÓM KEKE · GIÁNG SINH 2026'}
           </p>
           <h1 className="mt-3 font-serif text-4xl font-bold tracking-tight text-[#FAF4E8] sm:text-5xl">
             {passengerName.trim()
@@ -618,28 +646,17 @@ export function App() {
 
         {/* Main 2-Column Interactive Studio */}
         <section className="mt-12 grid items-start gap-10 lg:grid-cols-12 lg:gap-12">
-          {/* LEFT: Clean, Icon-Free Editorial Selectors */}
+          {/* LEFT: Clean Selectors */}
           <div className="space-y-10 lg:col-span-7">
-            {/* 01. PERSONALIZED GUEST PICKER (Right at the top!) */}
+            {/* 01. GUEST PICKER */}
             <div>
-              <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-2">
-                <div>
-                  <h2 className="font-serif text-xl font-bold text-[#FAF4E8]">
-                    1. Bạn là ai?
-                  </h2>
-                  <p className="mt-0.5 text-xs text-[#8AA698]">
-                    Chọn tên để mở màu vé, số ghế & đặc quyền VIP dành riêng cho bạn
-                  </p>
-                </div>
-                {passengerName.trim() && (
-                  <button
-                    type="button"
-                    onClick={handleCopyPersonalInvite}
-                    className="font-mono text-[11px] font-medium text-[#D8B162] underline-offset-4 transition hover:underline"
-                  >
-                    Copy link mời riêng
-                  </button>
-                )}
+              <div className="mb-3.5">
+                <h2 className="font-serif text-xl font-bold text-[#FAF4E8]">
+                  1. Bạn là ai?
+                </h2>
+                <p className="mt-0.5 text-xs text-[#8AA698]">
+                  Chọn tên để mở màu vé & đặc quyền riêng của bạn trong Nhóm Keke
+                </p>
               </div>
 
               <div className="flex flex-wrap gap-2">
@@ -684,20 +701,20 @@ export function App() {
               {guestProfile && (
                 <div className="mt-3 rounded-xl border border-[#D8B162]/25 bg-[#D8B162]/[0.06] px-4 py-3 text-xs leading-relaxed text-[#E9DFC9]">
                   <span className="font-mono text-[10px] font-semibold tracking-wider text-[#D8B162] uppercase">
-                    Đặc quyền riêng · Ghế {guestProfile.seat} —{' '}
+                    Đặc quyền riêng —{' '}
                   </span>
                   <span>{guestProfile.vipPerk}</span>
                 </div>
               )}
             </div>
 
-            {/* 02. TIME */}
+            {/* 02. DATE & CUSTOM TIME */}
             <div>
               <div className="mb-3.5 flex items-baseline justify-between">
                 <h2 className="font-serif text-xl font-bold text-[#FAF4E8]">
-                  2. Chọn thời gian
+                  2. Chọn ngày & khung giờ
                 </h2>
-                <span className="font-mono text-[11px] text-[#8AA698]">CHỌN 1</span>
+                <span className="font-mono text-[11px] text-[#8AA698]">CHỌN 1 NGÀY</span>
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
@@ -707,10 +724,7 @@ export function App() {
                     <button
                       key={item.id}
                       type="button"
-                      onClick={() => {
-                        setSelectedTimeId(item.id);
-                        setIsConfirmed(false);
-                      }}
+                      onClick={() => handleSelectDate(item.id)}
                       className={`rounded-2xl border p-4 text-left transition ${
                         active
                           ? 'border-[#D8B162] bg-[#142D22] shadow-lg shadow-black/25'
@@ -721,19 +735,55 @@ export function App() {
                         <span className="font-mono text-base font-bold text-[#FAF4E8]">
                           {item.shortDate}
                         </span>
-                        <span className="font-mono text-xs font-semibold text-[#E5736E]">
-                          {item.time}
-                        </span>
+                        <span className="text-[11px] text-[#8AA698]">{item.dayOfWeek}</span>
                       </div>
-                      <p className="mt-0.5 text-xs text-[#8AA698]">{item.dayOfWeek}</p>
-                      <p className="mt-2 text-xs font-medium text-[#D5E3DC]">{item.title}</p>
+                      <p className="mt-2 text-xs leading-snug font-medium text-[#D5E3DC]">
+                        {item.title}
+                      </p>
                     </button>
                   );
                 })}
               </div>
+
+              {/* Custom Time Picker Row */}
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.025] px-4 py-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs text-[#95B0A2]">Khung giờ:</span>
+                  {QUICK_TIME_PRESETS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => {
+                        setCustomTime(preset);
+                        setIsConfirmed(false);
+                      }}
+                      className={`rounded-lg border px-2.5 py-1 font-mono text-xs transition ${
+                        customTime === preset
+                          ? 'border-[#D8B162] bg-[#D8B162]/20 font-bold text-[#FAF4E8]'
+                          : 'border-white/10 text-[#A7BFB3] hover:border-white/25'
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+
+                <label className="inline-flex items-center gap-2 text-xs text-[#95B0A2]">
+                  <span>Tự chọn:</span>
+                  <input
+                    type="time"
+                    value={customTime}
+                    onChange={(e) => {
+                      setCustomTime(e.target.value);
+                      setIsConfirmed(false);
+                    }}
+                    className="rounded-lg border border-white/15 bg-[#0E2119] px-2.5 py-1 font-mono text-xs font-semibold text-[#FAF4E8] outline-none focus:border-[#D8B162]"
+                  />
+                </label>
+              </div>
             </div>
 
-            {/* 03. MULTI-SELECT LOCATIONS */}
+            {/* 03. MULTI-SELECT LOCATIONS + ADDRESS & MAP POPUP */}
             <div>
               <div className="mb-3.5 flex items-baseline justify-between gap-2">
                 <div>
@@ -741,7 +791,7 @@ export function App() {
                     3. Ghép địa điểm đi chơi
                   </h2>
                   <p className="mt-0.5 text-xs text-[#8AA698]">
-                    Chọn nhiều điểm theo thứ tự muốn đi (vd: Đi ăn → Cà phê → Dạo phố)
+                    Chọn nhiều điểm theo thứ tự muốn đi
                   </p>
                 </div>
                 <span className="shrink-0 font-mono text-[11px] text-[#D8B162]">
@@ -754,37 +804,75 @@ export function App() {
                   const orderIndex = selectedLocationIds.indexOf(loc.id);
                   const active = orderIndex !== -1;
                   return (
-                    <button
+                    <div
                       key={loc.id}
-                      type="button"
+                      role="button"
+                      tabIndex={0}
                       onClick={() => toggleLocation(loc.id)}
-                      className={`rounded-2xl border p-4 text-left transition ${
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          toggleLocation(loc.id);
+                        }
+                      }}
+                      className={`cursor-pointer overflow-hidden rounded-2xl border text-left transition ${
                         active
                           ? 'border-[#D8B162] bg-[#142D22] shadow-lg shadow-black/25'
                           : 'border-white/[0.08] bg-white/[0.02] hover:border-white/20 hover:bg-white/[0.04]'
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <h3 className="truncate text-sm font-bold text-[#FAF4E8]">
-                          {loc.name}
-                        </h3>
-                        {active ? (
-                          <span className="shrink-0 rounded-full bg-[#D8B162] px-2 py-0.5 font-mono text-[10px] font-bold text-[#0A1612]">
-                            Chặng {orderIndex + 1}
-                          </span>
-                        ) : (
-                          <span className="shrink-0 font-mono text-[10px] font-semibold text-[#7A9688]">
-                            {loc.code}
-                          </span>
+                      {loc.imageUrl && (
+                        <img
+                          src={loc.imageUrl}
+                          alt={loc.name}
+                          className="h-28 w-full object-cover"
+                        />
+                      )}
+
+                      <div className="p-4">
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="truncate text-sm font-bold text-[#FAF4E8]">
+                            {loc.name}
+                          </h3>
+                          {active ? (
+                            <span className="shrink-0 rounded-full bg-[#D8B162] px-2 py-0.5 font-mono text-[10px] font-bold text-[#0A1612]">
+                              Chặng {orderIndex + 1}
+                            </span>
+                          ) : (
+                            <span className="shrink-0 font-mono text-[10px] font-semibold text-[#7A9688]">
+                              {loc.code}
+                            </span>
+                          )}
+                        </div>
+
+                        <p className="mt-1.5 text-xs leading-relaxed text-[#95B0A2]">
+                          {loc.subtitle}
+                        </p>
+
+                        {loc.address && (
+                          <p className="mt-2 truncate text-[11px] text-[#B7CCC1]">
+                            Địa chỉ: {loc.address}
+                          </p>
                         )}
+
+                        <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-white/[0.07] pt-2.5">
+                          <span className="font-mono text-[11px] text-[#7D9B8C]">
+                            {loc.budget} / người
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setActiveMapLocation(loc);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium text-[#D8B162] transition hover:bg-[#D8B162]/15"
+                          >
+                            <MapPin className="h-3 w-3" />
+                            <span>Xem bản đồ</span>
+                          </button>
+                        </div>
                       </div>
-                      <p className="mt-1.5 text-xs leading-relaxed text-[#95B0A2]">
-                        {loc.subtitle}
-                      </p>
-                      <p className="mt-2 font-mono text-[11px] text-[#7D9B8C]">
-                        Dự kiến {loc.budget} / người
-                      </p>
-                    </button>
+                    </div>
                   );
                 })}
               </div>
@@ -822,7 +910,7 @@ export function App() {
               </div>
             </div>
 
-            {/* 05. FINAL CHECK-IN & MISSION */}
+            {/* 05. FINAL CHECK-IN, ONLINE OPTION & GROUP + PERSONAL MISSIONS */}
             <form
               onSubmit={handleConfirmTicket}
               className="space-y-4 border-t border-white/10 pt-8"
@@ -835,6 +923,7 @@ export function App() {
                 {(
                   [
                     { id: 'going', label: 'Chắc chắn đi' },
+                    { id: 'online', label: 'Tham gia online' },
                     { id: 'maybe', label: '90% sẽ đi' },
                     { id: 'declined', label: 'Tiếc quá bận rồi' },
                   ] as Array<{ id: RsvpStatus; label: string }>
@@ -865,25 +954,43 @@ export function App() {
                   setNote(e.target.value);
                   setIsConfirmed(false);
                 }}
-                placeholder="Lời nhắn gửi cả hội (tùy chọn)..."
+                placeholder="Lời nhắn gửi Nhóm Keke (tùy chọn)..."
                 className="w-full rounded-xl border border-white/12 bg-white/[0.03] px-4 py-3 text-sm text-white placeholder-[#738F81] outline-none transition focus:border-[#D8B162]"
               />
 
-              {/* Clean Secret Mission Card */}
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.025] px-4 py-3">
-                <div className="min-w-0 flex-1">
-                  <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-[#D8B162] uppercase">
-                    Thử thách Giáng sinh trên cuống vé
-                  </p>
-                  <p className="mt-0.5 text-xs font-medium text-[#E5EFEA]">{mission}</p>
+              {/* Personal & Group Missions */}
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.025] px-4 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-[#D8B162] uppercase">
+                      Thử thách cá nhân
+                    </p>
+                    <p className="mt-0.5 text-xs font-medium text-[#E5EFEA]">{mission}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleDrawMission}
+                    className="shrink-0 rounded-lg border border-[#D8B162]/35 bg-[#D8B162]/10 px-3 py-1.5 text-xs font-semibold text-[#F6DA99] transition hover:bg-[#D8B162]/20"
+                  >
+                    Đổi thử thách
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleDrawMission}
-                  className="shrink-0 rounded-lg border border-[#D8B162]/35 bg-[#D8B162]/10 px-3 py-1.5 text-xs font-semibold text-[#F6DA99] transition hover:bg-[#D8B162]/20"
-                >
-                  Đổi thử thách
-                </button>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.025] px-4 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-[#8BD3B2] uppercase">
+                      Thử thách cho cả Nhóm Keke
+                    </p>
+                    <p className="mt-0.5 text-xs font-medium text-[#E5EFEA]">{groupMission}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleDrawGroupMission}
+                    className="shrink-0 rounded-lg border border-white/15 bg-white/[0.05] px-3 py-1.5 text-xs font-semibold text-[#D8E8E0] transition hover:border-white/30"
+                  >
+                    Đổi thử thách nhóm
+                  </button>
+                </div>
               </div>
 
               <button
@@ -915,12 +1022,13 @@ export function App() {
               passengerName={passengerName}
               guestProfile={guestProfile}
               selectedTime={selectedTime}
+              customTime={customTime}
               selectedLocations={selectedLocations}
               selectedActivityIds={selectedActivityIds}
               status={status}
               note={note}
               mission={mission}
-              seat={seat}
+              groupMission={groupMission}
               isConfirmed={isConfirmed}
               bookingCode={bookingCode}
             />
@@ -964,7 +1072,7 @@ export function App() {
             <div>
               <div className="flex items-center gap-2.5">
                 <span className="font-mono text-[11px] font-semibold tracking-[0.18em] text-[#D8B162] uppercase">
-                  BẢNG CHỐT KÈO CHUNG
+                  BẢNG CHỐT KÈO NHÓM KEKE
                 </span>
                 {storageMode === 'cloud' && (
                   <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
@@ -973,7 +1081,7 @@ export function App() {
                 )}
               </div>
               <h2 className="mt-1 font-serif text-2xl font-bold text-[#FAF4E8]">
-                Hội Bạn Đã Check-in ({crewList.length})
+                Thành Viên Đã Check-in ({crewList.length}/6)
               </h2>
             </div>
 
@@ -991,10 +1099,8 @@ export function App() {
           {groupSummary && (
             <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-white/10 bg-white/[0.025] px-5 py-3.5 text-xs">
               <span className="text-[#9CB5A8]">
-                Khung giờ dẫn đầu:{' '}
-                <strong className="text-[#FAF4E8]">
-                  {groupSummary.topTime?.shortDate} · {groupSummary.topTime?.time}
-                </strong>
+                Ngày dẫn đầu:{' '}
+                <strong className="text-[#FAF4E8]">{groupSummary.topTime?.shortDate}</strong>
               </span>
               {groupSummary.topLocations.length > 0 && (
                 <span className="text-[#9CB5A8]">
@@ -1005,16 +1111,22 @@ export function App() {
                 </span>
               )}
               <span className="text-[#9CB5A8]">
-                Chắc chắn đi:{' '}
-                <strong className="text-emerald-300">{groupSummary.goingCount} người</strong>
+                Đi trực tiếp:{' '}
+                <strong className="text-emerald-300">{groupSummary.goingCount}</strong>
               </span>
+              {groupSummary.onlineCount > 0 && (
+                <span className="text-[#9CB5A8]">
+                  Online:{' '}
+                  <strong className="text-sky-300">{groupSummary.onlineCount}</strong>
+                </span>
+              )}
             </div>
           )}
 
           {crewList.length === 0 ? (
             <div className="mt-6 rounded-2xl border border-dashed border-white/12 bg-white/[0.02] px-6 py-10 text-center">
               <p className="text-sm font-medium text-[#C2D4CA]">
-                Chưa có ai check-in — hãy là người đầu tiên đóng dấu vé nhé.
+                Chưa có ai check-in — hãy là người đầu tiên của Nhóm Keke đóng dấu vé nhé.
               </p>
             </div>
           ) : (
@@ -1033,34 +1145,33 @@ export function App() {
                     className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4 text-left transition hover:border-[#D8B162]/45 hover:bg-white/[0.05]"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#163427] font-mono text-[11px] font-bold text-[#F5D692]">
-                          {member.seat}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-bold text-[#FAF4E8]">
-                            {member.name}
-                          </p>
-                          <p className="font-mono text-[10px] text-[#8AA698]">
-                            {time?.shortDate} · {time?.time}
-                          </p>
-                        </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold text-[#FAF4E8]">
+                          {member.name}
+                        </p>
+                        <p className="font-mono text-[10px] text-[#8AA698]">
+                          {time?.shortDate} · {member.customTime || time?.defaultTime}
+                        </p>
                       </div>
 
                       <span
                         className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                           member.status === 'going'
                             ? 'bg-emerald-500/15 text-emerald-300'
-                            : member.status === 'maybe'
-                              ? 'bg-amber-500/15 text-amber-300'
-                              : 'bg-rose-500/15 text-rose-300'
+                            : member.status === 'online'
+                              ? 'bg-sky-500/15 text-sky-300'
+                              : member.status === 'maybe'
+                                ? 'bg-amber-500/15 text-amber-300'
+                                : 'bg-rose-500/15 text-rose-300'
                         }`}
                       >
                         {member.status === 'going'
                           ? 'Đi chắc'
-                          : member.status === 'maybe'
-                            ? '90% đi'
-                            : 'Bận rồi'}
+                          : member.status === 'online'
+                            ? 'Online'
+                            : member.status === 'maybe'
+                              ? '90% đi'
+                              : 'Bận rồi'}
                       </span>
                     </div>
 
