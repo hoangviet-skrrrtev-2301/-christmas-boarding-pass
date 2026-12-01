@@ -17,6 +17,7 @@ import { CountdownBoard } from './components/CountdownBoard';
 import { BoardingPassCard } from './components/BoardingPassCard';
 import { EnvelopeIntro } from './components/EnvelopeIntro';
 import { LocationDetailModal } from './components/LocationDetailModal';
+import { FairyLightsBar, FooterWinterScene } from './components/ChristmasDecor';
 import {
   ACTIVITY_OPTIONS,
   CrewCheckIn,
@@ -650,6 +651,11 @@ export function App() {
         </div>
       </header>
 
+      {/* Top delicate festive fairy lights right under sticky header */}
+      <div className="relative z-10 -mb-6 sm:-mb-8">
+        <FairyLightsBar />
+      </div>
+
       <main className="relative z-10 mx-auto max-w-6xl px-4 pt-10 pb-20 sm:px-6 sm:pt-14">
         {/* Personalized Editorial Hero */}
         <section className="mx-auto max-w-2xl text-center">
@@ -1252,7 +1258,9 @@ export function App() {
           )}
         </section>
 
-        <footer className="mt-16 border-t border-white/[0.07] pt-6 text-center text-xs text-[#6E8A7C]">
+        <FooterWinterScene />
+
+        <footer className="mt-4 border-t border-white/[0.07] pt-6 text-center text-xs text-[#6E8A7C]">
           XMAS EXPRESS 2026 · {EVENT_CONFIG.hostName}
         </footer>
       </main>

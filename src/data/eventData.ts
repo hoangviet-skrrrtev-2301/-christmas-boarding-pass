@@ -74,7 +74,7 @@ export const GUEST_PROFILES: GuestProfile[] = [
   },
   {
     slug: 'thuy-linh',
-    tabLabel: 'Thuỳ Linh',
+    tabLabel: 'Em TLinh',
     name: 'Em Linh Mèo Lý Trí',
     ticketClass: 'EXECUTIVE · MÈO LÝ TRÍ',
     accentHex: '#1D4B3B',
@@ -84,7 +84,7 @@ export const GUEST_PROFILES: GuestProfile[] = [
   },
   {
     slug: 'phuong-linh',
-    tabLabel: 'Phương Linh',
+    tabLabel: 'Em Gái',
     name: 'Em Gái Phương Linh',
     ticketClass: 'ROYAL SUITE · PHƯƠNG LINH',
     accentHex: '#8C2D46',

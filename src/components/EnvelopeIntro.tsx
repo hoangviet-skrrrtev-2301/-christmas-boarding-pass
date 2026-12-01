@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { EVENT_CONFIG } from '../data/eventData';
+import { FairyLightsBar, IntroWinterScene } from './ChristmasDecor';
 
 interface EnvelopeIntroProps {
   recipientName?: string;
@@ -28,8 +29,44 @@ export function EnvelopeIntro({ recipientName, onOpen }: EnvelopeIntroProps) {
       {/* Warm candlelit ambient vignette */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_46%,rgba(165,36,36,0.22)_0%,rgba(216,177,98,0.08)_32%,rgba(8,19,15,0.96)_72%)]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_44%,rgba(165,36,36,0.22)_0%,rgba(216,177,98,0.08)_34%,rgba(8,19,15,0.96)_72%)]"
       />
+
+      {/* Top glowing Christmas fairy lights garland */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-10">
+        <FairyLightsBar />
+      </div>
+
+      {/* Subtle crescent moon & twinkling night stars */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+        <svg
+          viewBox="0 0 60 60"
+          className="absolute top-14 right-8 h-10 w-10 opacity-75 sm:top-16 sm:right-16 sm:h-12 sm:w-12"
+        >
+          <path
+            d="M36 10 A18 18 0 1 0 50 40 A14 14 0 1 1 36 10 Z"
+            fill="#F6DC9D"
+          />
+        </svg>
+        {[
+          { top: '16%', left: '15%', delay: 0 },
+          { top: '24%', left: '26%', delay: 0.7 },
+          { top: '19%', left: '74%', delay: 1.2 },
+          { top: '34%', left: '84%', delay: 0.4 },
+          { top: '40%', left: '12%', delay: 1.5 },
+        ].map((star, idx) => (
+          <motion.span
+            key={idx}
+            animate={{ opacity: [0.25, 0.9, 0.25], scale: [0.9, 1.2, 0.9] }}
+            transition={{ duration: 3, repeat: Infinity, delay: star.delay }}
+            style={{ top: star.top, left: star.left }}
+            className="absolute h-1.5 w-1.5 rounded-full bg-[#F8E2A6] shadow-[0_0_8px_rgba(248,226,166,0.9)]"
+          />
+        ))}
+      </div>
+
+      {/* Bottom cozy Snowman, Pine Trees & Gifts winter landscape */}
+      <IntroWinterScene />
 
       <motion.div
         initial={{ opacity: 0, y: 16 }}
