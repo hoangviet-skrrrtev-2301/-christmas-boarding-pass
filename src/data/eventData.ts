@@ -147,8 +147,15 @@ export function resolveGuestProfile(nameOrSlug: string): GuestProfile | null {
   );
 }
 
-export const SPECIAL_CRUSH_MISSION =
-  'Nói về người bạn đang yêu/thích/đang để ý/từng để ý và đoán họ đang làm gì lúc này';
+export const SPECIAL_LOCKED_MISSIONS: string[] = [
+  'Nói về người bạn đang yêu/thích/đang để ý/từng để ý và đoán họ đang làm gì lúc này',
+  'Chia sẻ về đám cưới mơ ước của bạn sẽ diễn ra khi nào và như thế nào?',
+  'Một điều mà bạn sẽ muốn làm cùng người mình yêu',
+];
+
+export function isSpecialLockedMission(mission: string): boolean {
+  return SPECIAL_LOCKED_MISSIONS.includes(mission);
+}
 
 export const NORMAL_CHRISTMAS_MISSIONS: string[] = [
   'Tìm ra 1 cây thông/ông già Noel và chụp 1 tấm ảnh Locket cùng cả hội',
@@ -164,15 +171,23 @@ export const NORMAL_CHRISTMAS_MISSIONS: string[] = [
   'Rủ LQuy tham gia buổi hẹn này',
 ];
 
-// High-probability crush mission:
-// - On initial load (isInitial=true): ~68% chance to land directly on the crush challenge.
-// - On reroll (isInitial=false): 100% guaranteed to land on the crush challenge so everyone gets it!
+function pickRandomSpecialMission(): string {
+  return (
+    SPECIAL_LOCKED_MISSIONS[
+      Math.floor(Math.random() * SPECIAL_LOCKED_MISSIONS.length)
+    ] ?? SPECIAL_LOCKED_MISSIONS[0]
+  );
+}
+
+// High-probability special love/crush missions (all 3 have equal 1/3 weight):
+// - On initial load (isInitial=true): ~68% chance to land directly on one of the 3 special missions.
+// - On reroll (isInitial=false): 100% guaranteed to land on one of the 3 special missions and lock!
 export function rollWeightedPersonalMission(exclude?: string, isInitial = false): string {
-  if (!isInitial && exclude !== SPECIAL_CRUSH_MISSION) {
-    return SPECIAL_CRUSH_MISSION;
+  if (!isInitial && !isSpecialLockedMission(exclude || '')) {
+    return pickRandomSpecialMission();
   }
-  if (Math.random() < 0.68 && exclude !== SPECIAL_CRUSH_MISSION) {
-    return SPECIAL_CRUSH_MISSION;
+  if (Math.random() < 0.68 && !isSpecialLockedMission(exclude || '')) {
+    return pickRandomSpecialMission();
   }
   const pool = NORMAL_CHRISTMAS_MISSIONS.filter((m) => m !== exclude);
   return pool[Math.floor(Math.random() * pool.length)] ?? NORMAL_CHRISTMAS_MISSIONS[0];

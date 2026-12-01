@@ -37,8 +37,8 @@ import {
   LocationOption,
   NORMAL_CHRISTMAS_MISSIONS,
   RsvpStatus,
-  SPECIAL_CRUSH_MISSION,
   TIME_OPTIONS,
+  isSpecialLockedMission,
   resolveGuestProfile,
   rollWeightedPersonalMission,
 } from './data/eventData';
@@ -341,7 +341,7 @@ export function App() {
     );
   };
 
-  const isCrushMissionLocked = mission === SPECIAL_CRUSH_MISSION;
+  const isCrushMissionLocked = isSpecialLockedMission(mission);
 
   const handleDrawMission = () => {
     setIsConfirmed(false);
@@ -351,18 +351,18 @@ export function App() {
       musicBox.playDiceSfx(true);
       showToast(
         bonusMission
-          ? 'Thử thách đặc biệt vẫn giữ nguyên — đã đổi thử thách kèm thêm'
-          : 'Trúng thử thách đặc biệt rồi không đổi được đâu — tặng thêm 1 thử thách nữa nhé!'
+          ? 'Thử thách bắt buộc vẫn giữ nguyên — đã đổi thử thách kèm thêm'
+          : 'Trúng thử thách bắt buộc rồi không đổi được đâu — tặng thêm 1 thử thách nữa nhé!'
       );
       return;
     }
 
     const next = rollWeightedPersonalMission(mission, false);
     setMission(next);
-    const hitSpecial = next === SPECIAL_CRUSH_MISSION;
+    const hitSpecial = isSpecialLockedMission(next);
     musicBox.playDiceSfx(hitSpecial);
     if (hitSpecial) {
-      showToast('Chúc mừng trúng thử thách đặc biệt — đã khóa, không đổi được đâu nhé!');
+      showToast('Chúc mừng trúng thử thách bắt buộc — đã khóa, không đổi được đâu nhé!');
     } else {
       showToast('Đã đổi thử thách cá nhân');
     }
@@ -396,7 +396,7 @@ export function App() {
     } else {
       const next = rollWeightedPersonalMission(mission, false);
       setMission(next);
-      musicBox.playDiceSfx(next === SPECIAL_CRUSH_MISSION);
+      musicBox.playDiceSfx(isSpecialLockedMission(next));
     }
     setGroupMission(pickRandomFrom(GROUP_MISSIONS, groupMission));
     setIsConfirmed(false);
