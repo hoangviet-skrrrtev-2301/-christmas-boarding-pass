@@ -19,6 +19,7 @@ import { EnvelopeIntro } from './components/EnvelopeIntro';
 import { LocationDetailModal } from './components/LocationDetailModal';
 import { LocationCarousel } from './components/LocationCarousel';
 import {
+  ChristmasWreathCrest,
   FairyLightsBar,
   FooterWinterScene,
   SantaSleighFlyby,
@@ -140,6 +141,31 @@ export function App() {
 
   const ticketRef = useRef<HTMLDivElement | null>(null);
   const ticketPanelRef = useRef<HTMLDivElement | null>(null);
+  const hasCelebratedFullCrewRef = useRef(false);
+
+  const fireFullCrewFireworks = useCallback(() => {
+    musicBox.playFullCrewFanfare();
+    const colors = ['#F5D692', '#D63631', '#2E9E6B', '#FAF4E8', '#E6B64E'];
+    const bursts = [
+      { delay: 0, x: 0.22, y: 0.55, count: 65, spread: 75 },
+      { delay: 280, x: 0.78, y: 0.52, count: 65, spread: 75 },
+      { delay: 560, x: 0.5, y: 0.35, count: 95, spread: 105 },
+      { delay: 980, x: 0.3, y: 0.4, count: 60, spread: 80 },
+      { delay: 1320, x: 0.7, y: 0.38, count: 60, spread: 80 },
+      { delay: 1750, x: 0.5, y: 0.45, count: 110, spread: 120 },
+    ];
+    bursts.forEach((b) => {
+      window.setTimeout(() => {
+        confetti({
+          particleCount: b.count,
+          spread: b.spread,
+          startVelocity: 38,
+          origin: { x: b.x, y: b.y },
+          colors,
+        });
+      }, b.delay);
+    });
+  }, []);
 
   // Hydrate ticket from shared URL query params
   useEffect(() => {
@@ -231,6 +257,24 @@ export function App() {
     };
   }, []);
 
+  // Trigger special holiday fireworks celebration once all 6/6 Nhóm Keke members check in!
+  useEffect(() => {
+    if (!showEnvelope && crewList.length >= 6 && !hasCelebratedFullCrewRef.current) {
+      hasCelebratedFullCrewRef.current = true;
+      fireFullCrewFireworks();
+      setToast('FULL CREW 6/6! Toàn bộ Nhóm Keke đã chốt kèo — sẵn sàng khởi hành!');
+      window.setTimeout(() => {
+        setToast((prev) =>
+          prev === 'FULL CREW 6/6! Toàn bộ Nhóm Keke đã chốt kèo — sẵn sàng khởi hành!'
+            ? null
+            : prev
+        );
+      }, 4500);
+    } else if (crewList.length < 6) {
+      hasCelebratedFullCrewRef.current = false;
+    }
+  }, [crewList.length, showEnvelope, fireFullCrewFireworks]);
+
   const showToast = (message: string) => {
     setToast(message);
     window.setTimeout(() => {
@@ -294,11 +338,15 @@ export function App() {
 
     const timeCount: Record<string, number> = {};
     const locCount: Record<string, number> = {};
+    const actCount: Record<string, number> = {};
 
     for (const m of activeMembers) {
       timeCount[m.timeId] = (timeCount[m.timeId] || 0) + 1;
       for (const l of m.locationIds || []) {
         locCount[l] = (locCount[l] || 0) + 1;
+      }
+      for (const a of m.activityIds || []) {
+        actCount[a] = (actCount[a] || 0) + 1;
       }
     }
 
@@ -306,6 +354,10 @@ export function App() {
     const topLocIds = Object.entries(locCount)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 2)
+      .map(([id]) => id);
+    const topActIds = Object.entries(actCount)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
       .map(([id]) => id);
 
     return {
@@ -315,6 +367,9 @@ export function App() {
       topLocations: topLocIds
         .map((id) => LOCATION_OPTIONS.find((l) => l.id === id))
         .filter((l): l is LocationOption => Boolean(l)),
+      topActivities: topActIds
+        .map((id) => ACTIVITY_OPTIONS.find((a) => a.id === id))
+        .filter((a): a is (typeof ACTIVITY_OPTIONS)[number] => Boolean(a)),
     };
   }, [crewList]);
 
@@ -795,6 +850,7 @@ export function App() {
       <main className="relative z-10 mx-auto max-w-6xl px-4 pt-8 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-14 sm:pb-20">
         {/* Personalized Editorial Hero */}
         <section className="mx-auto max-w-2xl text-center">
+          <ChristmasWreathCrest />
           <p className="font-mono text-[10px] font-semibold tracking-[0.2em] text-[#D8B162] uppercase sm:text-[11px] sm:tracking-[0.22em]">
             {guestProfile ? guestProfile.ticketClass : 'NHÓM KEKE · GIÁNG SINH 2026'}
           </p>
@@ -1269,8 +1325,81 @@ export function App() {
             </div>
           </div>
 
-          {groupSummary && (
-            <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-white/10 bg-white/[0.025] px-5 py-3.5 text-xs">
+          {/* 6-segment Crew Check-in Progress Bar */}
+          <div className="mt-5">
+            <div className="flex items-center justify-between text-[11px] text-[#8AA698]">
+              <span>Tiến độ lên tàu của Nhóm Keke</span>
+              <span className="font-mono font-semibold text-[#D8B162]">
+                {Math.min(crewList.length, 6)} / 6 thành viên
+              </span>
+            </div>
+            <div className="mt-2 grid grid-cols-6 gap-1.5">
+              {Array.from({ length: 6 }).map((_, idx) => {
+                const filled = idx < crewList.length;
+                return (
+                  <div
+                    key={idx}
+                    className={`h-2 rounded-full transition-all duration-500 ${
+                      filled
+                        ? crewList.length >= 6
+                          ? 'bg-gradient-to-r from-[#E6BE68] to-[#F5D692] shadow-[0_0_10px_rgba(245,214,146,0.5)]'
+                          : 'bg-[#D8B162]'
+                        : 'bg-white/10'
+                    }`}
+                  />
+                );
+              })}
+            </div>
+          </div>
+
+          {/* FULL CREW 6/6 Celebration Banner */}
+          {crewList.length >= 6 && (
+            <div className="mt-5 flex flex-col justify-between gap-4 rounded-2xl border border-[#D8B162]/60 bg-gradient-to-r from-[#223926] via-[#1B3325] to-[#2B1F19] p-5 shadow-xl sm:flex-row sm:items-center">
+              <div>
+                <p className="font-mono text-[10px] font-bold tracking-[0.22em] text-[#F5D692] uppercase">
+                  FULL CREW 6/6 · SẴN SÀNG KHỞI HÀNH
+                </p>
+                <h3 className="mt-1 font-serif text-xl font-bold text-[#FAF4E8]">
+                  Cả 6 thành viên Nhóm Keke đã lên tàu đầy đủ!
+                </h3>
+                {groupSummary && (
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#D8E5DE]">
+                    Lịch trình hot nhất:{' '}
+                    <strong className="text-[#F5D692]">
+                      {groupSummary.topTime?.shortDate}
+                    </strong>
+                    {groupSummary.topLocations.length > 0 && (
+                      <>
+                        {' · '}
+                        <strong className="text-[#FAF4E8]">
+                          {groupSummary.topLocations.map((l) => l.name).join(' → ')}
+                        </strong>
+                      </>
+                    )}
+                    {groupSummary.topActivities.length > 0 && (
+                      <>
+                        {' · '}
+                        <span>
+                          {groupSummary.topActivities.map((a) => a.shortName).join(', ')}
+                        </span>
+                      </>
+                    )}
+                  </p>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={fireFullCrewFireworks}
+                className="shrink-0 rounded-xl bg-[#D8B162] px-4 py-2.5 text-xs font-bold text-[#0A1612] shadow-md transition hover:bg-[#E7C378] active:scale-95"
+              >
+                Bắn pháo hoa mừng 6/6
+              </button>
+            </div>
+          )}
+
+          {groupSummary && crewList.length < 6 && (
+            <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-white/10 bg-white/[0.025] px-5 py-3.5 text-xs">
               <span className="text-[#9CB5A8]">
                 Ngày dẫn đầu:{' '}
                 <strong className="text-[#FAF4E8]">{groupSummary.topTime?.shortDate}</strong>

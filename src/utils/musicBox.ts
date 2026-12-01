@@ -149,6 +149,24 @@ class HolidayAudioEngine {
     }
   }
 
+  /** Celebratory holiday fanfare when all 6/6 Nhóm Keke members check in */
+  public playFullCrewFanfare() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const chord = [
+      { f: 523.25, t: 0 },
+      { f: 659.25, t: 0.09 },
+      { f: 783.99, t: 0.18 },
+      { f: 1046.5, t: 0.28 },
+      { f: 783.99, t: 0.42 },
+      { f: 1046.5, t: 0.52 },
+    ];
+    chord.forEach((n) => {
+      this.playBellAt(ctx, n.f, now + n.t, 0.75, 0.08);
+    });
+  }
+
   /** Cute gentle pop-chime when tapping the Snowman */
   public playSnowmanPop() {
     const ctx = this.ensureContext();
