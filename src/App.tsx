@@ -36,7 +36,9 @@ import {
   LOCATION_OPTIONS,
   LOCKED_ACTIVITY_ID,
   LocationOption,
+  NORMAL_CHRISTMAS_MISSIONS,
   RsvpStatus,
+  SPECIAL_LOCKED_MISSIONS,
   TIME_OPTIONS,
   isSpecialLockedMission,
   pickBonusMission,
@@ -127,6 +129,10 @@ export function App() {
   const [groupMission, setGroupMission] = useState<string>(() =>
     pickRandomFrom(GROUP_MISSIONS)
   );
+  const [isRollingPersonal, setIsRollingPersonal] = useState(false);
+  const [rollingPersonalText, setRollingPersonalText] = useState<string | null>(null);
+  const [isRollingGroup, setIsRollingGroup] = useState(false);
+  const [rollingGroupText, setRollingGroupText] = useState<string | null>(null);
   const [isConfirmed, setIsConfirmed] = useState(false);
 
   const [activeMapLocation, setActiveMapLocation] = useState<LocationOption | null>(null);
@@ -401,48 +407,87 @@ export function App() {
   const isSpecialMissionActive = isSpecialLockedMission(mission);
   const isSpecialHardLocked = isSpecialMissionActive && specialSwapUsed;
 
+  const runRollingDelay = (
+    pool: string[],
+    setRolling: (v: boolean) => void,
+    setPreview: (v: string | null) => void,
+    onFinish: () => void
+  ) => {
+    setRolling(true);
+    const totalSteps = 5;
+    let step = 0;
+
+    const tick = () => {
+      if (step < totalSteps) {
+        const sample = pool[Math.floor(Math.random() * pool.length)] ?? pool[0];
+        setPreview(sample);
+        step += 1;
+        window.setTimeout(tick, 90);
+      } else {
+        setPreview(null);
+        setRolling(false);
+        onFinish();
+      }
+    };
+
+    tick();
+  };
+
   const handleDrawMission = () => {
+    if (isRollingPersonal) return;
     setIsConfirmed(false);
+    const previewPool = [...NORMAL_CHRISTMAS_MISSIONS, ...SPECIAL_LOCKED_MISSIONS];
 
     if (isSpecialMissionActive) {
-      // Allow exactly 1 swap to another one of the 3 special love/crush missions
+      // Allow exactly 1 swap (traps straight into the Crush question!)
       if (!specialSwapUsed) {
         const swappedSpecial = pickRandomSpecialMission(mission);
-        setMission(swappedSpecial);
-        setSpecialSwapUsed(true);
-        musicBox.playDiceSfx(true);
-        showToast('Đã dùng lượt đổi duy nhất — giờ khóa cứng rồi không né được nữa đâu nhé!');
+        runRollingDelay(previewPool, setIsRollingPersonal, setRollingPersonalText, () => {
+          setMission(swappedSpecial);
+          setSpecialSwapUsed(true);
+          musicBox.playDiceSfx(true);
+          showToast('Đã dùng lượt đổi duy nhất — giờ khóa cứng rồi không né được nữa đâu nhé!');
+        });
         return;
       }
 
-      // Already used the 1 allowed swap -> keep locked and add/change a bonus challenge (including the other 2 love questions!)
+      // Already used the 1 allowed swap -> keep locked and roll bonus challenge!
       const nextBonus = pickBonusMission(mission, bonusMission);
-      setBonusMission(nextBonus);
-      musicBox.playDiceSfx(true);
-      showToast(
-        bonusMission
-          ? 'Thử thách bắt buộc vẫn giữ nguyên — đã đổi thử thách kèm thêm'
-          : 'Hết lượt đổi rồi — giữ nguyên câu bắt buộc và tặng thêm 1 thử thách nữa nhé!'
-      );
+      const hadBonus = Boolean(bonusMission);
+      runRollingDelay(previewPool, setIsRollingPersonal, setRollingPersonalText, () => {
+        setBonusMission(nextBonus);
+        musicBox.playDiceSfx(true);
+        showToast(
+          hadBonus
+            ? 'Thử thách bắt buộc vẫn giữ nguyên — đã đổi thử thách kèm thêm'
+            : 'Hết lượt đổi rồi — giữ nguyên câu bắt buộc và tặng thêm 1 thử thách nữa nhé!'
+        );
+      });
       return;
     }
 
     const next = rollWeightedPersonalMission(mission, false);
-    setMission(next);
-    const hitSpecial = isSpecialLockedMission(next);
-    musicBox.playDiceSfx(hitSpecial);
-    if (hitSpecial) {
-      showToast('Trúng thử thách bắt buộc rồi (chỉ được đổi 1 lần duy nhất thôi nhé)!');
-    } else {
-      showToast('Đã đổi thử thách cá nhân');
-    }
+    runRollingDelay(previewPool, setIsRollingPersonal, setRollingPersonalText, () => {
+      setMission(next);
+      const hitSpecial = isSpecialLockedMission(next);
+      musicBox.playDiceSfx(hitSpecial);
+      if (hitSpecial) {
+        showToast('Trúng thử thách bắt buộc rồi (chỉ được đổi 1 lần duy nhất thôi nhé)!');
+      } else {
+        showToast('Đã đổi thử thách cá nhân');
+      }
+    });
   };
 
   const handleDrawGroupMission = () => {
-    setGroupMission(pickRandomFrom(GROUP_MISSIONS, groupMission));
+    if (isRollingGroup) return;
     setIsConfirmed(false);
-    musicBox.playDiceSfx(false);
-    showToast('Đã đổi thử thách cho cả Nhóm Keke');
+    const nextGroup = pickRandomFrom(GROUP_MISSIONS, groupMission);
+    runRollingDelay(GROUP_MISSIONS, setIsRollingGroup, setRollingGroupText, () => {
+      setGroupMission(nextGroup);
+      musicBox.playDiceSfx(false);
+      showToast('Đã đổi thử thách cho cả Nhóm Keke');
+    });
   };
 
   const handleRandomize = () => {
@@ -1161,45 +1206,76 @@ export function App() {
                 <div className="flex flex-col items-start justify-between gap-2.5 rounded-xl border border-white/10 bg-white/[0.025] px-4 py-3 sm:flex-row sm:items-center sm:gap-3">
                   <div className="min-w-0 flex-1">
                     <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-[#D8B162] uppercase">
-                      {isSpecialHardLocked
-                        ? 'Thử thách bắt buộc · Đã khóa không đổi'
-                        : isSpecialMissionActive
-                          ? 'Thử thách bắt buộc · Còn 1 lượt đổi'
-                          : 'Thử thách cá nhân'}
+                      {isRollingPersonal
+                        ? 'Đang bốc thử thách...'
+                        : isSpecialHardLocked
+                          ? 'Thử thách bắt buộc · Đã khóa không đổi'
+                          : isSpecialMissionActive
+                            ? 'Thử thách bắt buộc · Còn 1 lượt đổi'
+                            : 'Thử thách cá nhân'}
                     </p>
-                    <p className="mt-1 text-xs leading-relaxed font-medium text-[#E5EFEA]">
-                      {mission}
+                    <p
+                      className={`mt-1 text-xs leading-relaxed font-medium transition-opacity duration-150 ${
+                        isRollingPersonal && !isSpecialHardLocked
+                          ? 'text-[#D8B162]/80 opacity-65'
+                          : 'text-[#E5EFEA]'
+                      }`}
+                    >
+                      {isRollingPersonal && !isSpecialHardLocked && rollingPersonalText
+                        ? rollingPersonalText
+                        : mission}
                     </p>
-                    {bonusMission && (
-                      <p className="mt-1.5 border-t border-white/10 pt-1.5 text-xs leading-relaxed font-medium text-[#F5D692]">
-                        + Thử thách kèm thêm: {bonusMission}
+                    {(bonusMission || (isRollingPersonal && isSpecialHardLocked && rollingPersonalText)) && (
+                      <p
+                        className={`mt-1.5 border-t border-white/10 pt-1.5 text-xs leading-relaxed font-medium transition-opacity duration-150 ${
+                          isRollingPersonal && isSpecialHardLocked
+                            ? 'text-[#F5D692]/70 opacity-65'
+                            : 'text-[#F5D692]'
+                        }`}
+                      >
+                        + Thử thách kèm thêm:{' '}
+                        {isRollingPersonal && isSpecialHardLocked && rollingPersonalText
+                          ? rollingPersonalText
+                          : bonusMission}
                       </p>
                     )}
                   </div>
                   <button
                     type="button"
                     onClick={handleDrawMission}
-                    className="min-h-[34px] shrink-0 self-end rounded-lg border border-[#D8B162]/35 bg-[#D8B162]/10 px-3 py-1.5 text-xs font-semibold text-[#F6DA99] transition hover:bg-[#D8B162]/20 sm:self-center"
+                    disabled={isRollingPersonal}
+                    className="min-h-[34px] shrink-0 self-end rounded-lg border border-[#D8B162]/35 bg-[#D8B162]/10 px-3 py-1.5 text-xs font-semibold text-[#F6DA99] transition hover:bg-[#D8B162]/20 disabled:opacity-60 sm:self-center"
                   >
-                    {bonusMission ? 'Đổi thử thách kèm' : 'Đổi thử thách'}
+                    {isRollingPersonal
+                      ? 'Đang bốc...'
+                      : bonusMission
+                        ? 'Đổi thử thách kèm'
+                        : 'Đổi thử thách'}
                   </button>
                 </div>
 
                 <div className="flex flex-col items-start justify-between gap-2.5 rounded-xl border border-white/10 bg-white/[0.025] px-4 py-3 sm:flex-row sm:items-center sm:gap-3">
                   <div className="min-w-0 flex-1">
                     <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-[#8BD3B2] uppercase">
-                      Thử thách cho cả Nhóm Keke
+                      {isRollingGroup
+                        ? 'Đang bốc thử thách nhóm...'
+                        : 'Thử thách cho cả Nhóm Keke'}
                     </p>
-                    <p className="mt-1 text-xs leading-relaxed font-medium text-[#E5EFEA]">
-                      {groupMission}
+                    <p
+                      className={`mt-1 text-xs leading-relaxed font-medium transition-opacity duration-150 ${
+                        isRollingGroup ? 'text-[#8BD3B2]/80 opacity-65' : 'text-[#E5EFEA]'
+                      }`}
+                    >
+                      {isRollingGroup && rollingGroupText ? rollingGroupText : groupMission}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={handleDrawGroupMission}
-                    className="min-h-[34px] shrink-0 self-end rounded-lg border border-white/15 bg-white/[0.05] px-3 py-1.5 text-xs font-semibold text-[#D8E8E0] transition hover:border-white/30 sm:self-center"
+                    disabled={isRollingGroup}
+                    className="min-h-[34px] shrink-0 self-end rounded-lg border border-white/15 bg-white/[0.05] px-3 py-1.5 text-xs font-semibold text-[#D8E8E0] transition hover:border-white/30 disabled:opacity-60 sm:self-center"
                   >
-                    Đổi thử thách nhóm
+                    {isRollingGroup ? 'Đang bốc...' : 'Đổi thử thách nhóm'}
                   </button>
                 </div>
               </div>
