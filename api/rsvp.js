@@ -35,6 +35,17 @@ function normalizeNameKey(name) {
     .replace(/\s+/g, '-');
 }
 
+async function parseJsonBody(req) {
+  if (req.body && typeof req.body === 'object') return req.body;
+  if (typeof req.body === 'string' && req.body.trim()) return JSON.parse(req.body);
+  const chunks = [];
+  for await (const chunk of req) {
+    chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
+  }
+  const raw = Buffer.concat(chunks).toString('utf8');
+  return raw ? JSON.parse(raw) : {};
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   const config = getRedisConfig();
@@ -68,7 +79,7 @@ export default async function handler(req, res) {
     }
 
     if (req.method === 'POST') {
-      const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
+      const body = await parseJsonBody(req);
       const name = String(body.name || '').trim().slice(0, 60);
       if (!name) {
         return res.status(400).json({ error: 'Thiếu tên hành khách' });
