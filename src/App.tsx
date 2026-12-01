@@ -3,19 +3,12 @@ import { AnimatePresence } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { toPng } from 'html-to-image';
 import {
-  Check,
-  Cloud,
   Copy,
-  Dices,
   Download,
   Link2,
   Music2,
   RefreshCw,
-  Shuffle,
   Snowflake,
-  Sparkles,
-  Ticket,
-  Users,
   VolumeX,
 } from 'lucide-react';
 import { SnowfallCanvas, SnowIntensity } from './components/SnowfallCanvas';
@@ -26,14 +19,15 @@ import {
   ACTIVITY_OPTIONS,
   CHRISTMAS_MISSIONS,
   CrewCheckIn,
+  DEFAULT_GUEST_PROFILE,
   DRESS_CODE,
   EVENT_CONFIG,
-  GUEST_PRESETS,
+  GUEST_PROFILES,
   LOCATION_OPTIONS,
   LocationOption,
   RsvpStatus,
   TIME_OPTIONS,
-  getVipPerkForName,
+  resolveGuestProfile,
 } from './data/eventData';
 import { musicBox } from './utils/musicBox';
 
@@ -76,7 +70,7 @@ function saveLocalCrew(list: CrewCheckIn[]) {
   try {
     window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(list));
   } catch {
-    // ignore storage quota errors
+    // ignore storage errors
   }
 }
 
@@ -85,8 +79,14 @@ function pickRandomMission(exclude?: string): string {
   return pool[Math.floor(Math.random() * pool.length)] ?? CHRISTMAS_MISSIONS[0];
 }
 
+function getInitialRecipientName(): string {
+  const params = new URLSearchParams(window.location.search);
+  const raw = params.get('to') || params.get('name') || '';
+  const profile = resolveGuestProfile(raw);
+  return profile ? profile.name : raw;
+}
+
 export function App() {
-  // Skip envelope intro if user opened a direct confirmed ticket link
   const [showEnvelope, setShowEnvelope] = useState<boolean>(() => {
     const params = new URLSearchParams(window.location.search);
     return params.get('confirmed') !== '1';
@@ -95,6 +95,7 @@ export function App() {
   const [snowIntensity, setSnowIntensity] = useState<SnowIntensity>('light');
   const [musicOn, setMusicOn] = useState(false);
 
+  const [passengerName, setPassengerName] = useState<string>(() => getInitialRecipientName());
   const [selectedTimeId, setSelectedTimeId] = useState<string>(TIME_OPTIONS[1].id);
   const [selectedLocationIds, setSelectedLocationIds] = useState<string[]>(['bbq', 'cafe']);
   const [selectedActivityIds, setSelectedActivityIds] = useState<string[]>([
@@ -103,7 +104,6 @@ export function App() {
     'checkin-tree',
   ]);
 
-  const [passengerName, setPassengerName] = useState('');
   const [status, setStatus] = useState<RsvpStatus>('going');
   const [note, setNote] = useState('');
   const [mission, setMission] = useState<string>(() => pickRandomMission());
@@ -122,7 +122,7 @@ export function App() {
   // Hydrate ticket from shared URL query params
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const qName = params.get('name');
+    const qTo = params.get('to') || params.get('name');
     const qTime = params.get('time');
     const qLoc = params.get('loc');
     const qAct = params.get('act');
@@ -131,7 +131,10 @@ export function App() {
     const qMission = params.get('mission');
     const qConfirmed = params.get('confirmed');
 
-    if (qName) setPassengerName(qName);
+    if (qTo) {
+      const matched = resolveGuestProfile(qTo);
+      setPassengerName(matched ? matched.name : qTo);
+    }
     if (qTime && TIME_OPTIONS.some((t) => t.id === qTime)) setSelectedTimeId(qTime);
     if (qLoc) {
       const validLocs = qLoc
@@ -208,7 +211,7 @@ export function App() {
     } else {
       musicBox.start();
       setMusicOn(true);
-      showToast('🎵 Đang phát nhạc hộp Giáng sinh');
+      showToast('Đang phát nhạc hộp Giáng sinh');
     }
   };
 
@@ -219,6 +222,11 @@ export function App() {
       return 'light';
     });
   };
+
+  const guestProfile = useMemo(
+    () => resolveGuestProfile(passengerName),
+    [passengerName]
+  );
 
   const selectedTime = useMemo(
     () => TIME_OPTIONS.find((t) => t.id === selectedTimeId) ?? TIME_OPTIONS[0],
@@ -231,23 +239,20 @@ export function App() {
       .filter((loc): loc is LocationOption => Boolean(loc));
   }, [selectedLocationIds]);
 
-  const vipInfo = useMemo(() => getVipPerkForName(passengerName), [passengerName]);
   const primaryLocCode = selectedLocations[0]?.code ?? 'FLX';
 
-  const seat = useMemo(
-    () =>
-      generateSeat(
-        `${passengerName || 'GUEST'}-${selectedLocationIds.join(',')}-${selectedTimeId}`
-      ),
-    [passengerName, selectedLocationIds, selectedTimeId]
-  );
+  const seat = useMemo(() => {
+    if (guestProfile) return guestProfile.seat;
+    return generateSeat(
+      `${passengerName || 'GUEST'}-${selectedLocationIds.join(',')}-${selectedTimeId}`
+    );
+  }, [guestProfile, passengerName, selectedLocationIds, selectedTimeId]);
 
   const bookingCode = useMemo(
     () => generateBookingCode(passengerName, primaryLocCode, selectedTimeId),
     [passengerName, primaryLocCode, selectedTimeId]
   );
 
-  // Leading time & locations among confirmed/maybe crew members
   const groupSummary = useMemo(() => {
     const activeMembers = crewList.filter((c) => c.status !== 'declined');
     if (activeMembers.length === 0) return null;
@@ -292,10 +297,9 @@ export function App() {
   };
 
   const handleDrawMission = () => {
-    const next = pickRandomMission(mission);
-    setMission(next);
+    setMission(pickRandomMission(mission));
     setIsConfirmed(false);
-    showToast('🎲 Đã bốc thử thách Giáng sinh mới trên cuống vé!');
+    showToast('Đã đổi thử thách Giáng sinh trên cuống vé');
   };
 
   const handleRandomize = () => {
@@ -309,14 +313,28 @@ export function App() {
     setSelectedActivityIds(shuffledActs.slice(0, 4).map((a) => a.id));
     setMission(pickRandomMission(mission));
     setIsConfirmed(false);
-    showToast(`🎲 Combo gợi ý: ${chosenLocs.map((l) => l.name).join(' → ')}`);
+    showToast(`Gợi ý: ${chosenLocs.map((l) => l.name).join(' → ')}`);
+  };
+
+  const handleCopyPersonalInvite = async () => {
+    const clean = passengerName.trim();
+    if (!clean) return;
+    const url = new URL(window.location.origin + window.location.pathname);
+    url.searchParams.set('to', guestProfile ? guestProfile.slug : clean);
+    try {
+      await navigator.clipboard.writeText(url.toString());
+      showToast(`Đã copy link thư mời riêng gửi ${clean}`);
+    } catch {
+      showToast('Không thể copy link tự động.');
+    }
   };
 
   const handleConfirmTicket = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanName = passengerName.trim();
     if (!cleanName) {
-      showToast('✨ Chọn hoặc nhập tên của bạn để in lên vé nhé!');
+      showToast('Hãy chọn hoặc nhập tên của bạn ở Mục 1 trước nhé');
+      window.scrollTo({ top: 140, behavior: 'smooth' });
       return;
     }
 
@@ -325,10 +343,10 @@ export function App() {
 
     setIsConfirmed(true);
     confetti({
-      particleCount: 85,
-      spread: 72,
+      particleCount: 80,
+      spread: 70,
       origin: { y: 0.65 },
-      colors: ['#C83232', '#D8B162', '#FAF4E8', '#1E7F53'],
+      colors: [guestProfile?.accentHex ?? '#A62626', '#D8B162', '#FAF4E8', '#1E7F53'],
     });
 
     const payload: CrewCheckIn = {
@@ -340,12 +358,11 @@ export function App() {
       activityIds: selectedActivityIds,
       note: note.trim(),
       mission: activeMission,
-      vipPerk: vipInfo.perk,
+      vipPerk: (guestProfile ?? DEFAULT_GUEST_PROFILE).vipPerk,
       seat,
       updatedAt: new Date().toISOString(),
     };
 
-    // Optimistic local update
     setCrewList((prev) => {
       const next = [
         payload,
@@ -371,31 +388,31 @@ export function App() {
           setStorageMode('cloud');
           setCrewList(data.entries);
           saveLocalCrew(data.entries);
-          showToast('🎟️ Đã đóng dấu & lưu lên bảng chốt kèo chung của cả nhóm!');
+          showToast('Đã đóng dấu & lưu lên bảng chốt kèo chung');
           return;
         }
       }
-      showToast('🎟️ Đã đóng dấu vé thành công! Tải ảnh hoặc gửi link vào nhóm nhé.');
+      showToast('Đã đóng dấu Boarding Pass thành công');
     } catch {
-      showToast('🎟️ Đã đóng dấu vé thành công!');
+      showToast('Đã đóng dấu Boarding Pass thành công');
     } finally {
       setIsSaving(false);
     }
   };
 
   const buildShareUrl = () => {
-    const url = new URL(window.location.href);
-    url.searchParams.set('name', passengerName.trim() || 'Bạn Thân');
+    const url = new URL(window.location.origin + window.location.pathname);
+    url.searchParams.set(
+      'to',
+      guestProfile ? guestProfile.slug : passengerName.trim() || 'Bạn Thân'
+    );
     url.searchParams.set('time', selectedTimeId);
     if (selectedLocationIds.length > 0) {
       url.searchParams.set('loc', selectedLocationIds.join(','));
-    } else {
-      url.searchParams.delete('loc');
     }
     url.searchParams.set('act', selectedActivityIds.join(','));
     url.searchParams.set('status', status);
     if (note.trim()) url.searchParams.set('note', note.trim());
-    else url.searchParams.delete('note');
     if (mission) url.searchParams.set('mission', mission);
     url.searchParams.set('confirmed', isConfirmed ? '1' : '0');
     return url.toString();
@@ -404,45 +421,45 @@ export function App() {
   const handleCopySummary = async () => {
     const statusText =
       status === 'going'
-        ? 'Chắc chắn có mặt 🎄'
+        ? 'Chắc chắn có mặt'
         : status === 'maybe'
-          ? '90% sẽ đi ✨'
-          : 'Tiếc quá bận mất rồi ⛄';
+          ? '90% sẽ đi'
+          : 'Tiếc quá bận mất rồi';
     const locRoute =
       selectedLocations.length > 0
-        ? selectedLocations.map((l) => `${l.emoji} ${l.name}`).join(' → ')
+        ? selectedLocations.map((l) => l.name).join(' → ')
         : 'Đi đâu cũng được';
     const actList = ACTIVITY_OPTIONS.filter((a) => selectedActivityIds.includes(a.id))
-      .map((a) => `${a.emoji} ${a.shortName}`)
+      .map((a) => a.shortName)
       .join(', ');
 
     const lines = [
-      `🎟️ XMAS EXPRESS 2026 — BOARDING PASS`,
-      `👤 ${passengerName.trim() || 'Thành viên'} (Ghế ${seat}) — ${statusText}`,
-      `🗓️ ${selectedTime.dayOfWeek}, ${selectedTime.dateLabel} · ${selectedTime.time}`,
-      `📍 Lịch trình: ${locRoute}`,
-      `🎉 Hoạt động: ${actList || 'Tùy cơ ứng biến'}`,
-      mission ? `🎲 Thử thách Noel: ${mission}` : null,
-      note.trim() ? `💌 "${note.trim()}"` : null,
-      `🔗 ${buildShareUrl()}`,
+      `XMAS EXPRESS 2026 — BOARDING PASS`,
+      `Hành khách: ${passengerName.trim() || 'Thành viên'} (Ghế ${seat}) — ${statusText}`,
+      `Thời gian: ${selectedTime.dayOfWeek}, ${selectedTime.dateLabel} · ${selectedTime.time}`,
+      `Lịch trình: ${locRoute}`,
+      `Hoạt động: ${actList || 'Tùy cơ ứng biến'}`,
+      mission ? `Thử thách Noel: ${mission}` : null,
+      note.trim() ? `Lời nhắn: "${note.trim()}"` : null,
+      `Link vé: ${buildShareUrl()}`,
     ]
       .filter(Boolean)
       .join('\n');
 
     try {
       await navigator.clipboard.writeText(lines);
-      showToast('📋 Đã copy chốt kèo — dán vào Zalo/Messenger nhé!');
+      showToast('Đã copy chốt kèo — dán vào Zalo/Messenger nhé');
     } catch {
-      showToast('Không thể copy tự động, bạn thử lại nhé!');
+      showToast('Không thể copy tự động, bạn thử lại nhé');
     }
   };
 
   const handleCopyShareLink = async () => {
     try {
       await navigator.clipboard.writeText(buildShareUrl());
-      showToast('🔗 Đã copy link vé cá nhân!');
+      showToast('Đã copy link vé cá nhân');
     } catch {
-      showToast('Không thể copy link tự động.');
+      showToast('Không thể copy link tự động');
     }
   };
 
@@ -464,9 +481,9 @@ export function App() {
       link.download = `xmas-boarding-pass-${slug}.png`;
       link.href = dataUrl;
       link.click();
-      showToast('📥 Đã tải ảnh vé PNG!');
+      showToast('Đã tải ảnh vé PNG');
     } catch {
-      showToast('Bạn có thể chụp màn hình tấm vé nhé!');
+      showToast('Bạn có thể chụp màn hình tấm vé nhé');
     } finally {
       setIsDownloading(false);
     }
@@ -482,7 +499,7 @@ export function App() {
     if (member.mission) setMission(member.mission);
     setIsConfirmed(true);
     window.scrollTo({ top: 180, behavior: 'smooth' });
-    showToast(`🎟️ Đang xem tấm vé của ${member.name}`);
+    showToast(`Đang xem tấm vé của ${member.name}`);
   };
 
   const snowLabel =
@@ -492,24 +509,32 @@ export function App() {
     <div className="relative min-h-screen bg-[#0A1612] text-[#F8F4EC]">
       <SnowfallCanvas intensity={snowIntensity} />
 
-      {/* Wax-Seal Envelope Opening Overlay */}
       <AnimatePresence>
-        {showEnvelope && <EnvelopeIntro onOpen={handleOpenEnvelope} />}
+        {showEnvelope && (
+          <EnvelopeIntro
+            recipientName={passengerName.trim() || undefined}
+            onOpen={handleOpenEnvelope}
+          />
+        )}
       </AnimatePresence>
 
-      {/* Subtle warm ambient top glow */}
+      {/* Subtle ambient top glow tinted softly to the selected guest's color */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 z-0 h-[420px] bg-[radial-gradient(ellipse_at_top,rgba(194,51,46,0.16),rgba(216,177,98,0.06)_45%,transparent_75%)]"
+        className="pointer-events-none fixed inset-x-0 top-0 z-0 h-[420px] transition-opacity duration-500"
+        style={{
+          background: `radial-gradient(ellipse at top, ${guestProfile?.accentHex ?? '#A62626'}2B, rgba(216,177,98,0.05) 48%, transparent 76%)`,
+        }}
       />
 
       {/* Minimal Header */}
       <header className="sticky top-0 z-40 border-b border-white/[0.07] bg-[#0A1612]/80 backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#B92B27] text-white">
-              <Ticket className="h-4 w-4" />
-            </span>
+            <span
+              className="h-2.5 w-2.5 rounded-full transition-colors duration-300"
+              style={{ backgroundColor: guestProfile?.accentHex ?? '#A62626' }}
+            />
             <span className="font-serif text-base font-bold tracking-wide text-[#FAF4E8]">
               {EVENT_CONFIG.brandName}
             </span>
@@ -519,11 +544,9 @@ export function App() {
             <button
               type="button"
               onClick={handleRandomize}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-[#D8E5DE] transition hover:border-[#D8B162]/50 hover:text-white"
-              title="Chọn ngẫu nhiên lịch trình"
+              className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-[#D8E5DE] transition hover:border-[#D8B162]/50 hover:text-white"
             >
-              <Shuffle className="h-3.5 w-3.5 text-[#D8B162]" />
-              <span className="hidden sm:inline">Chọn ngẫu nhiên</span>
+              Gợi ý ngẫu nhiên
             </button>
 
             <button
@@ -558,27 +581,29 @@ export function App() {
       </header>
 
       <main className="relative z-10 mx-auto max-w-6xl px-4 pt-10 pb-20 sm:px-6 sm:pt-14">
-        {/* Clean Editorial Hero */}
+        {/* Personalized Editorial Hero */}
         <section className="mx-auto max-w-2xl text-center">
           <p className="font-mono text-[11px] font-semibold tracking-[0.22em] text-[#D8B162] uppercase">
-            THƯ MỜI GIÁNG SINH 2026
+            {guestProfile ? guestProfile.ticketClass : 'THƯ MỜI GIÁNG SINH 2026'}
           </p>
           <h1 className="mt-3 font-serif text-4xl font-bold tracking-tight text-[#FAF4E8] sm:text-5xl">
-            {EVENT_CONFIG.heroHeadline}
+            {passengerName.trim()
+              ? `Chào ${passengerName.trim()}`
+              : EVENT_CONFIG.heroHeadline}
           </h1>
           <p className="mt-3.5 text-sm leading-relaxed text-[#A8C0B4] sm:text-base">
-            {EVENT_CONFIG.heroSubheadline}
+            {guestProfile ? guestProfile.greeting : EVENT_CONFIG.heroSubheadline}
           </p>
 
           <div className="mt-6 flex flex-col items-center gap-4">
             <CountdownBoard />
 
-            <div className="flex flex-wrap items-center justify-center gap-2.5 text-xs text-[#9BB4A7]">
+            <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-[#9BB4A7]">
               <span>Dress code:</span>
               {DRESS_CODE.map((item) => (
                 <span key={item.name} className="inline-flex items-center gap-1.5">
                   <span
-                    className="h-3 w-3 rounded-full"
+                    className="h-2.5 w-2.5 rounded-full"
                     style={{
                       backgroundColor: item.hex,
                       border: `1px solid ${item.border ?? 'rgba(255,255,255,0.22)'}`,
@@ -593,13 +618,84 @@ export function App() {
 
         {/* Main 2-Column Interactive Studio */}
         <section className="mt-12 grid items-start gap-10 lg:grid-cols-12 lg:gap-12">
-          {/* LEFT: Clean Minimalist Selectors */}
+          {/* LEFT: Clean, Icon-Free Editorial Selectors */}
           <div className="space-y-10 lg:col-span-7">
-            {/* 01. TIME */}
+            {/* 01. PERSONALIZED GUEST PICKER (Right at the top!) */}
+            <div>
+              <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-2">
+                <div>
+                  <h2 className="font-serif text-xl font-bold text-[#FAF4E8]">
+                    1. Bạn là ai?
+                  </h2>
+                  <p className="mt-0.5 text-xs text-[#8AA698]">
+                    Chọn tên để mở màu vé, số ghế & đặc quyền VIP dành riêng cho bạn
+                  </p>
+                </div>
+                {passengerName.trim() && (
+                  <button
+                    type="button"
+                    onClick={handleCopyPersonalInvite}
+                    className="font-mono text-[11px] font-medium text-[#D8B162] underline-offset-4 transition hover:underline"
+                  >
+                    Copy link mời riêng
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {GUEST_PROFILES.map((profile) => {
+                  const active = passengerName.trim() === profile.name;
+                  return (
+                    <button
+                      key={profile.slug}
+                      type="button"
+                      onClick={() => {
+                        setPassengerName(profile.name);
+                        setIsConfirmed(false);
+                      }}
+                      className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold transition ${
+                        active
+                          ? 'border-[#D8B162] bg-[#163427] text-[#FAF4E8]'
+                          : 'border-white/10 bg-white/[0.03] text-[#AFC6BA] hover:border-white/25 hover:text-white'
+                      }`}
+                    >
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{ backgroundColor: profile.accentHex }}
+                      />
+                      <span>{profile.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <input
+                type="text"
+                maxLength={48}
+                value={passengerName}
+                onChange={(e) => {
+                  setPassengerName(e.target.value);
+                  setIsConfirmed(false);
+                }}
+                placeholder="Hoặc tự nhập tên / biệt danh của bạn..."
+                className="mt-3 w-full rounded-xl border border-white/12 bg-white/[0.03] px-4 py-2.5 text-sm text-white placeholder-[#738F81] outline-none transition focus:border-[#D8B162]"
+              />
+
+              {guestProfile && (
+                <div className="mt-3 rounded-xl border border-[#D8B162]/25 bg-[#D8B162]/[0.06] px-4 py-3 text-xs leading-relaxed text-[#E9DFC9]">
+                  <span className="font-mono text-[10px] font-semibold tracking-wider text-[#D8B162] uppercase">
+                    Đặc quyền riêng · Ghế {guestProfile.seat} —{' '}
+                  </span>
+                  <span>{guestProfile.vipPerk}</span>
+                </div>
+              )}
+            </div>
+
+            {/* 02. TIME */}
             <div>
               <div className="mb-3.5 flex items-baseline justify-between">
                 <h2 className="font-serif text-xl font-bold text-[#FAF4E8]">
-                  1. Chọn thời gian
+                  2. Chọn thời gian
                 </h2>
                 <span className="font-mono text-[11px] text-[#8AA698]">CHỌN 1</span>
               </div>
@@ -615,7 +711,7 @@ export function App() {
                         setSelectedTimeId(item.id);
                         setIsConfirmed(false);
                       }}
-                      className={`relative rounded-2xl border p-4 text-left transition ${
+                      className={`rounded-2xl border p-4 text-left transition ${
                         active
                           ? 'border-[#D8B162] bg-[#142D22] shadow-lg shadow-black/25'
                           : 'border-white/[0.08] bg-white/[0.02] hover:border-white/20 hover:bg-white/[0.04]'
@@ -637,19 +733,19 @@ export function App() {
               </div>
             </div>
 
-            {/* 02. MULTI-SELECT LOCATIONS */}
+            {/* 03. MULTI-SELECT LOCATIONS */}
             <div>
               <div className="mb-3.5 flex items-baseline justify-between gap-2">
                 <div>
                   <h2 className="font-serif text-xl font-bold text-[#FAF4E8]">
-                    2. Ghép địa điểm đi chơi
+                    3. Ghép địa điểm đi chơi
                   </h2>
                   <p className="mt-0.5 text-xs text-[#8AA698]">
-                    Có thể chọn nhiều điểm theo thứ tự (vd: Đi ăn → Cà phê → Dạo phố)
+                    Chọn nhiều điểm theo thứ tự muốn đi (vd: Đi ăn → Cà phê → Dạo phố)
                   </p>
                 </div>
                 <span className="shrink-0 font-mono text-[11px] text-[#D8B162]">
-                  CHỌN NHIỀU ({selectedLocationIds.length})
+                  {selectedLocationIds.length} CHẶNG
                 </span>
               </div>
 
@@ -662,51 +758,46 @@ export function App() {
                       key={loc.id}
                       type="button"
                       onClick={() => toggleLocation(loc.id)}
-                      className={`flex items-start gap-3.5 rounded-2xl border p-4 text-left transition ${
+                      className={`rounded-2xl border p-4 text-left transition ${
                         active
                           ? 'border-[#D8B162] bg-[#142D22] shadow-lg shadow-black/25'
                           : 'border-white/[0.08] bg-white/[0.02] hover:border-white/20 hover:bg-white/[0.04]'
                       }`}
                     >
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-xl">
-                        {loc.emoji}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <h3 className="truncate text-sm font-bold text-[#FAF4E8]">
-                            {loc.name}
-                          </h3>
-                          {active ? (
-                            <span className="shrink-0 rounded-full bg-[#D8B162] px-2 py-0.5 font-mono text-[10px] font-bold text-[#0A1612]">
-                              Chặng {orderIndex + 1}
-                            </span>
-                          ) : (
-                            <span className="shrink-0 font-mono text-[10px] font-semibold text-[#7A9688]">
-                              {loc.code}
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-1 text-xs leading-relaxed text-[#95B0A2]">
-                          {loc.subtitle}
-                        </p>
-                        <p className="mt-2 font-mono text-[11px] text-[#7D9B8C]">
-                          Dự kiến {loc.budget} / người
-                        </p>
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="truncate text-sm font-bold text-[#FAF4E8]">
+                          {loc.name}
+                        </h3>
+                        {active ? (
+                          <span className="shrink-0 rounded-full bg-[#D8B162] px-2 py-0.5 font-mono text-[10px] font-bold text-[#0A1612]">
+                            Chặng {orderIndex + 1}
+                          </span>
+                        ) : (
+                          <span className="shrink-0 font-mono text-[10px] font-semibold text-[#7A9688]">
+                            {loc.code}
+                          </span>
+                        )}
                       </div>
+                      <p className="mt-1.5 text-xs leading-relaxed text-[#95B0A2]">
+                        {loc.subtitle}
+                      </p>
+                      <p className="mt-2 font-mono text-[11px] text-[#7D9B8C]">
+                        Dự kiến {loc.budget} / người
+                      </p>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* 03. ACTIVITIES */}
+            {/* 04. ACTIVITIES */}
             <div>
               <div className="mb-3.5 flex items-baseline justify-between">
                 <h2 className="font-serif text-xl font-bold text-[#FAF4E8]">
-                  3. Hoạt động muốn chơi
+                  4. Hoạt động muốn chơi
                 </h2>
                 <span className="font-mono text-[11px] text-[#D8B162]">
-                  CHỌN NHIỀU ({selectedActivityIds.length})
+                  {selectedActivityIds.length} ĐÃ CHỌN
                 </span>
               </div>
 
@@ -718,121 +809,34 @@ export function App() {
                       key={act.id}
                       type="button"
                       onClick={() => toggleActivity(act.id)}
-                      className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition ${
+                      className={`rounded-full border px-3.5 py-2 text-xs font-medium transition ${
                         active
                           ? 'border-[#D8B162] bg-[#D8B162]/15 text-[#FAF4E8]'
-                          : 'border-white/10 bg-white/[0.03] text-[#AFC6BA] hover:border-white/25 hover:text-white'
+                          : 'border-white/10 bg-white/[0.02] text-[#AFC6BA] hover:border-white/25 hover:text-white'
                       }`}
                     >
-                      <span>{act.emoji}</span>
-                      <span>{act.name}</span>
-                      {active && <Check className="h-3.5 w-3.5 text-[#D8B162]" />}
+                      {act.name}
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* 04. PASSENGER CHECK-IN, VIP PERK & MISSION DRAW */}
+            {/* 05. FINAL CHECK-IN & MISSION */}
             <form
               onSubmit={handleConfirmTicket}
               className="space-y-4 border-t border-white/10 pt-8"
             >
               <h2 className="font-serif text-xl font-bold text-[#FAF4E8]">
-                4. Xác nhận tham gia
+                5. Chốt kèo & đóng dấu vé
               </h2>
-
-              {/* Quick-pick guest presets */}
-              <div>
-                <p className="mb-2 text-xs text-[#8AA698]">
-                  Chọn nhanh tên của bạn (mỗi người có Đặc quyền VIP riêng!) hoặc tự nhập:
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {GUEST_PRESETS.map((preset) => {
-                    const active = passengerName.trim() === preset.name;
-                    return (
-                      <button
-                        key={preset.name}
-                        type="button"
-                        onClick={() => {
-                          setPassengerName(preset.name);
-                          setIsConfirmed(false);
-                        }}
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
-                          active
-                            ? 'border-[#D8B162] bg-[#D8B162]/20 text-[#FAF4E8]'
-                            : 'border-white/10 bg-white/[0.03] text-[#AFC6BA] hover:border-white/25 hover:text-white'
-                        }`}
-                      >
-                        <span>{preset.emoji}</span>
-                        <span>{preset.name}</span>
-                        {active && <Check className="h-3.5 w-3.5 text-[#D8B162]" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Personalized VIP Perk preview */}
-              {passengerName.trim() && (
-                <div className="rounded-xl border border-[#D8B162]/30 bg-[#D8B162]/[0.08] px-4 py-2.5 text-xs text-[#F5DFAD]">
-                  <span className="font-mono text-[10px] font-bold tracking-wider text-[#D8B162] uppercase">
-                    {vipInfo.emoji} Đặc quyền VIP của {passengerName.trim()}:{' '}
-                  </span>
-                  <span className="text-[#FAF4E8]">{vipInfo.perk}</span>
-                </div>
-              )}
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <input
-                  type="text"
-                  maxLength={48}
-                  value={passengerName}
-                  onChange={(e) => {
-                    setPassengerName(e.target.value);
-                    setIsConfirmed(false);
-                  }}
-                  placeholder="Hoặc tự nhập tên / biệt danh *"
-                  className="w-full rounded-xl border border-white/12 bg-white/[0.04] px-4 py-3 text-sm text-white placeholder-[#7A9688] outline-none transition focus:border-[#D8B162]"
-                />
-
-                <input
-                  type="text"
-                  maxLength={90}
-                  value={note}
-                  onChange={(e) => {
-                    setNote(e.target.value);
-                    setIsConfirmed(false);
-                  }}
-                  placeholder="Lời nhắn vui gửi cả hội (tùy chọn)..."
-                  className="w-full rounded-xl border border-white/12 bg-white/[0.04] px-4 py-3 text-sm text-white placeholder-[#7A9688] outline-none transition focus:border-[#D8B162]"
-                />
-              </div>
-
-              {/* Secret Christmas Mission Roller */}
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
-                <div className="min-w-0 flex-1">
-                  <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-[#D8B162] uppercase">
-                    🎲 Thử thách Giáng sinh trên cuống vé
-                  </p>
-                  <p className="mt-0.5 text-xs font-medium text-[#E5EFEA]">{mission}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleDrawMission}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#D8B162]/40 bg-[#D8B162]/15 px-3 py-1.5 text-xs font-semibold text-[#F6DA99] transition hover:bg-[#D8B162]/25"
-                >
-                  <Dices className="h-3.5 w-3.5" />
-                  <span>Bốc thử thách khác</span>
-                </button>
-              </div>
 
               <div className="flex flex-wrap gap-2">
                 {(
                   [
-                    { id: 'going', label: '🎄 Chắc chắn đi' },
-                    { id: 'maybe', label: '✨ 90% sẽ đi' },
-                    { id: 'declined', label: '⛄ Tiếc quá bận rồi' },
+                    { id: 'going', label: 'Chắc chắn đi' },
+                    { id: 'maybe', label: '90% sẽ đi' },
+                    { id: 'declined', label: 'Tiếc quá bận rồi' },
                   ] as Array<{ id: RsvpStatus; label: string }>
                 ).map((opt) => (
                   <button
@@ -853,19 +857,46 @@ export function App() {
                 ))}
               </div>
 
+              <input
+                type="text"
+                maxLength={90}
+                value={note}
+                onChange={(e) => {
+                  setNote(e.target.value);
+                  setIsConfirmed(false);
+                }}
+                placeholder="Lời nhắn gửi cả hội (tùy chọn)..."
+                className="w-full rounded-xl border border-white/12 bg-white/[0.03] px-4 py-3 text-sm text-white placeholder-[#738F81] outline-none transition focus:border-[#D8B162]"
+              />
+
+              {/* Clean Secret Mission Card */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.025] px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-[#D8B162] uppercase">
+                    Thử thách Giáng sinh trên cuống vé
+                  </p>
+                  <p className="mt-0.5 text-xs font-medium text-[#E5EFEA]">{mission}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleDrawMission}
+                  className="shrink-0 rounded-lg border border-[#D8B162]/35 bg-[#D8B162]/10 px-3 py-1.5 text-xs font-semibold text-[#F6DA99] transition hover:bg-[#D8B162]/20"
+                >
+                  Đổi thử thách
+                </button>
+              </div>
+
               <button
                 type="submit"
                 disabled={isSaving}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#B92B27] px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-red-950/40 transition hover:bg-[#CC332E] active:scale-[0.99] disabled:opacity-65 sm:w-auto"
+                style={{ backgroundColor: guestProfile?.accentHex ?? '#A62626' }}
+                className="w-full rounded-xl px-7 py-3.5 text-sm font-bold text-white shadow-lg shadow-black/40 transition hover:brightness-110 active:scale-[0.99] disabled:opacity-65 sm:w-auto"
               >
-                <Sparkles className="h-4 w-4" />
-                <span>
-                  {isSaving
-                    ? 'Đang lưu vé...'
-                    : isConfirmed
-                      ? 'Cập Nhật & Đóng Dấu Lại'
-                      : 'Đóng Dấu & Chốt Kèo'}
-                </span>
+                {isSaving
+                  ? 'Đang lưu vé...'
+                  : isConfirmed
+                    ? 'Cập Nhật & Đóng Dấu Lại'
+                    : 'Đóng Dấu & Chốt Kèo'}
               </button>
             </form>
           </div>
@@ -874,14 +905,15 @@ export function App() {
           <div className="lg:sticky lg:top-24 lg:col-span-5">
             <div className="mb-3 flex items-center justify-between">
               <span className="font-mono text-[11px] font-semibold tracking-[0.18em] text-[#D8B162] uppercase">
-                LIVE PREVIEW
+                LIVE BOARDING PASS
               </span>
-              <span className="text-xs text-[#8AA698]">Tự động cập nhật khi bạn chọn</span>
+              <span className="text-xs text-[#8AA698]">Tự cập nhật khi chọn</span>
             </div>
 
             <BoardingPassCard
               ref={ticketRef}
               passengerName={passengerName}
+              guestProfile={guestProfile}
               selectedTime={selectedTime}
               selectedLocations={selectedLocations}
               selectedActivityIds={selectedActivityIds}
@@ -930,15 +962,13 @@ export function App() {
         <section className="mt-20 border-t border-white/10 pt-12">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <div className="flex items-center gap-2">
-                <Users className="h-4 w-4 text-[#D8B162]" />
+              <div className="flex items-center gap-2.5">
                 <span className="font-mono text-[11px] font-semibold tracking-[0.18em] text-[#D8B162] uppercase">
                   BẢNG CHỐT KÈO CHUNG
                 </span>
                 {storageMode === 'cloud' && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
-                    <Cloud className="h-3 w-3" />
-                    Đồng bộ cả nhóm
+                  <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
+                    Đang đồng bộ
                   </span>
                 )}
               </div>
@@ -958,20 +988,19 @@ export function App() {
             </button>
           </div>
 
-          {/* Concise Leading Choice Strip */}
           {groupSummary && (
-            <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-[#D8B162]/20 bg-[#12261D]/70 px-5 py-3.5 text-xs">
+            <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-white/10 bg-white/[0.025] px-5 py-3.5 text-xs">
               <span className="text-[#9CB5A8]">
-                Đang dẫn đầu:{' '}
+                Khung giờ dẫn đầu:{' '}
                 <strong className="text-[#FAF4E8]">
                   {groupSummary.topTime?.shortDate} · {groupSummary.topTime?.time}
                 </strong>
               </span>
               {groupSummary.topLocations.length > 0 && (
                 <span className="text-[#9CB5A8]">
-                  Điểm hot nhất:{' '}
+                  Điểm được chọn nhiều:{' '}
                   <strong className="text-[#FAF4E8]">
-                    {groupSummary.topLocations.map((l) => `${l.emoji} ${l.name}`).join(' + ')}
+                    {groupSummary.topLocations.map((l) => l.name).join(' + ')}
                   </strong>
                 </span>
               )}
@@ -985,13 +1014,8 @@ export function App() {
           {crewList.length === 0 ? (
             <div className="mt-6 rounded-2xl border border-dashed border-white/12 bg-white/[0.02] px-6 py-10 text-center">
               <p className="text-sm font-medium text-[#C2D4CA]">
-                Chưa có ai check-in — bạn hãy là người đầu tiên đóng dấu vé nhé!
+                Chưa có ai check-in — hãy là người đầu tiên đóng dấu vé nhé.
               </p>
-              {storageMode === 'local' && (
-                <p className="mt-2 text-xs text-[#7D9A8B]">
-                  Mẹo cho chủ xị: Kết nối thêm Upstash Redis miễn phí trong mục Storage của Vercel để cả nhóm thấy vé của nhau theo thời gian thực.
-                </p>
-              )}
             </div>
           ) : (
             <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -1006,7 +1030,7 @@ export function App() {
                     key={member.id}
                     type="button"
                     onClick={() => handlePreviewCrewMember(member)}
-                    className="group rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4 text-left transition hover:border-[#D8B162]/45 hover:bg-white/[0.05]"
+                    className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4 text-left transition hover:border-[#D8B162]/45 hover:bg-white/[0.05]"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2.5">
@@ -1042,13 +1066,13 @@ export function App() {
 
                     {locs.length > 0 && (
                       <p className="mt-3 text-xs font-medium text-[#D6E4DD]">
-                        {locs.map((l) => `${l.emoji} ${l.name}`).join(' → ')}
+                        {locs.map((l) => l.name).join(' → ')}
                       </p>
                     )}
 
                     {member.mission && (
                       <p className="mt-2 line-clamp-1 text-[11px] text-[#D8B162]/90">
-                        🎲 {member.mission}
+                        Thử thách: {member.mission}
                       </p>
                     )}
 
@@ -1061,12 +1085,6 @@ export function App() {
                 );
               })}
             </div>
-          )}
-
-          {storageMode === 'local' && crewList.length > 0 && (
-            <p className="mt-4 text-center text-[11px] text-[#789485]">
-              Đang lưu tạm trên thiết bị này · Bật Upstash Redis miễn phí trong Vercel Storage để tự động đồng bộ giữa tất cả bạn bè.
-            </p>
           )}
         </section>
 

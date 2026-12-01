@@ -1,18 +1,20 @@
 import { forwardRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plane, Snowflake, Sparkles } from 'lucide-react';
+import { Plane } from 'lucide-react';
 import {
   ACTIVITY_OPTIONS,
+  DEFAULT_GUEST_PROFILE,
   DRESS_CODE,
   EVENT_CONFIG,
+  GuestProfile,
   LocationOption,
   RsvpStatus,
   TimeOption,
-  getVipPerkForName,
 } from '../data/eventData';
 
 interface BoardingPassCardProps {
   passengerName: string;
+  guestProfile: GuestProfile | null;
   selectedTime: TimeOption;
   selectedLocations: LocationOption[];
   selectedActivityIds: string[];
@@ -26,7 +28,7 @@ interface BoardingPassCardProps {
 
 const STATUS_META: Record<RsvpStatus, { label: string; bg: string }> = {
   going: { label: 'CHẮC CHẮN ĐI', bg: '#164234' },
-  maybe: { label: '90% SẼ ĐI', bg: '#B07419' },
+  maybe: { label: '90% SẼ ĐI', bg: '#9A6518' },
   declined: { label: 'HẸN DỊP SAU', bg: '#6E2B2B' },
 };
 
@@ -55,6 +57,7 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
   function BoardingPassCard(
     {
       passengerName,
+      guestProfile,
       selectedTime,
       selectedLocations,
       selectedActivityIds,
@@ -67,12 +70,12 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
     },
     ref
   ) {
+    const profile = guestProfile ?? DEFAULT_GUEST_PROFILE;
     const displayName = passengerName.trim() || 'HÀNH KHÁCH VIP';
     const chosenActivities = ACTIVITY_OPTIONS.filter((a) =>
       selectedActivityIds.includes(a.id)
     );
     const statusInfo = STATUS_META[status];
-    const vipInfo = getVipPerkForName(passengerName);
 
     const destinationHeadline =
       selectedLocations.length === 0
@@ -86,20 +89,20 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
     return (
       <div
         ref={ref}
-        className="paper-card relative mx-auto w-full overflow-hidden rounded-[24px] text-[#182620] shadow-[0_24px_60px_-18px_rgba(0,0,0,0.75)]"
+        className="paper-card relative mx-auto w-full overflow-hidden rounded-[22px] text-[#182620] shadow-[0_24px_60px_-18px_rgba(0,0,0,0.75)]"
       >
-        {/* Crisp Crimson Header */}
-        <div className="flex items-center justify-between bg-[#B92B27] px-5 py-3.5 text-[#FAF4E8]">
-          <div className="flex items-center gap-2.5">
-            <Snowflake className="h-4.5 w-4.5 text-[#F5D692]" />
-            <div>
-              <p className="font-mono text-[9px] font-semibold tracking-[0.22em] text-[#F5D692] uppercase">
-                {selectedLocations.length > 1 ? 'MULTI-STOP VIP PASS' : 'VIP BOARDING PASS'}
-              </p>
-              <p className="font-serif text-base font-bold tracking-wide text-white">
-                {EVENT_CONFIG.brandName} 2026
-              </p>
-            </div>
+        {/* Personalized Accent Header */}
+        <div
+          className="flex items-center justify-between px-5 py-3.5 text-[#FAF4E8] transition-colors duration-300"
+          style={{ backgroundColor: profile.accentHex }}
+        >
+          <div>
+            <p className="font-mono text-[9px] font-semibold tracking-[0.2em] text-[#F5D692] uppercase">
+              {profile.ticketClass}
+            </p>
+            <p className="mt-0.5 font-serif text-base font-bold tracking-wide text-white">
+              {EVENT_CONFIG.brandName} 2026
+            </p>
           </div>
           <div className="text-right font-mono">
             <p className="text-[9px] tracking-[0.16em] text-white/75 uppercase">FLIGHT</p>
@@ -127,7 +130,10 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
             <div className="flex flex-1 flex-col items-center px-2">
               <div className="flex w-full items-center gap-2">
                 <div className="h-px flex-1 border-b border-dashed border-[#C5B293]" />
-                <Plane className="h-4 w-4 rotate-45 text-[#B92B27]" />
+                <Plane
+                  className="h-4 w-4 rotate-45 transition-colors duration-300"
+                  style={{ color: profile.accentHex }}
+                />
                 <div className="h-px flex-1 border-b border-dashed border-[#C5B293]" />
               </div>
               {selectedLocations.length > 1 && (
@@ -141,7 +147,10 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
               <p className="font-mono text-[9px] font-semibold tracking-[0.16em] text-[#857761] uppercase">
                 TO
               </p>
-              <p className="font-mono text-xl font-bold text-[#B92B27] sm:text-2xl">
+              <p
+                className="font-mono text-xl font-bold transition-colors duration-300 sm:text-2xl"
+                style={{ color: profile.accentHex }}
+              >
                 {destinationHeadline}
               </p>
             </div>
@@ -176,7 +185,10 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
               <p className="font-mono text-[9px] font-semibold tracking-[0.15em] text-[#857761] uppercase">
                 TIME
               </p>
-              <p className="mt-0.5 font-mono text-xs font-bold text-[#B92B27]">
+              <p
+                className="mt-0.5 font-mono text-xs font-bold"
+                style={{ color: profile.accentHex }}
+              >
                 {selectedTime.time}
               </p>
             </div>
@@ -191,11 +203,11 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
 
             {/* Personalized VIP Perk */}
             <div className="col-span-3 rounded-xl border border-[#DFC89B] bg-[#F5EBDA] px-3 py-2">
-              <p className="font-mono text-[8.5px] font-bold tracking-[0.16em] text-[#9A6E24] uppercase">
-                {vipInfo.emoji} ĐẶC QUYỀN VIP CỦA BẠN
+              <p className="font-mono text-[8.5px] font-bold tracking-[0.16em] text-[#8C6420] uppercase">
+                ĐẶC QUYỀN VIP
               </p>
-              <p className="mt-0.5 text-[11.5px] leading-snug font-semibold text-[#2A2317]">
-                {vipInfo.perk}
+              <p className="mt-0.5 text-[11.5px] leading-snug font-medium text-[#2A2317]">
+                {profile.vipPerk}
               </p>
             </div>
 
@@ -205,21 +217,24 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
                 {selectedLocations.length > 1 ? 'ITINERARY STOPS' : 'DESTINATION'}
               </p>
               {selectedLocations.length > 0 ? (
-                <div className="mt-1.5 flex flex-wrap items-center gap-y-1 text-xs font-bold text-[#1A2F26]">
+                <div className="mt-1 flex flex-wrap items-center gap-y-1 text-xs font-bold text-[#1A2F26]">
                   {selectedLocations.map((loc, idx) => (
                     <span key={loc.id} className="inline-flex items-center">
-                      <span>
-                        {loc.emoji} {loc.name}
-                      </span>
+                      <span>{loc.name}</span>
                       {idx < selectedLocations.length - 1 && (
-                        <span className="mx-1.5 font-mono text-[#B92B27]">→</span>
+                        <span
+                          className="mx-1.5 font-mono"
+                          style={{ color: profile.accentHex }}
+                        >
+                          →
+                        </span>
                       )}
                     </span>
                   ))}
                 </div>
               ) : (
                 <p className="mt-0.5 text-xs italic text-[#857761]">
-                  Đi đâu cũng được, theo số đông!
+                  Đi đâu cũng được, theo số đông
                 </p>
               )}
             </div>
@@ -235,10 +250,9 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
                 chosenActivities.map((act) => (
                   <span
                     key={act.id}
-                    className="inline-flex items-center gap-1 rounded-full bg-[#EFE4CE] px-2.5 py-0.5 text-[11px] font-semibold text-[#1E342A]"
+                    className="rounded-full bg-[#EFE4CE] px-2.5 py-0.5 text-[11px] font-semibold text-[#1E342A]"
                   >
-                    <span>{act.emoji}</span>
-                    <span>{act.shortName}</span>
+                    {act.shortName}
                   </span>
                 ))
               ) : (
@@ -262,13 +276,13 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
                 animate={{ scale: 1, opacity: 1, rotate: -11 }}
                 exit={{ scale: 0.85, opacity: 0 }}
                 transition={{ type: 'spring', stiffness: 320, damping: 18 }}
-                className="pointer-events-none absolute right-4 bottom-3 flex h-20 w-20 flex-col items-center justify-center rounded-full border-2 border-dashed border-[#B92B27]/85 bg-[#FAF4E8]/90 text-[#B92B27]"
+                style={{ borderColor: profile.accentHex, color: profile.accentHex }}
+                className="pointer-events-none absolute right-4 bottom-3 flex h-20 w-20 flex-col items-center justify-center rounded-full border-2 border-dashed bg-[#FAF4E8]/92"
               >
-                <Sparkles className="h-3 w-3" />
-                <span className="font-mono text-[9px] font-extrabold tracking-[0.12em]">
+                <span className="font-mono text-[9px] font-extrabold tracking-[0.14em]">
                   CONFIRMED
                 </span>
-                <span className="font-mono text-[8px] font-bold">XMAS 2026</span>
+                <span className="mt-0.5 font-mono text-[8px] font-bold">XMAS 2026</span>
               </motion.div>
             )}
           </AnimatePresence>
@@ -284,11 +298,11 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
         {/* Stub Footer: Christmas Secret Mission + Barcode */}
         <div className="space-y-3 bg-[#F3E9D6] px-5 py-3.5">
           {mission && (
-            <div className="rounded-lg border border-dashed border-[#C7A974] bg-[#FAF4E8]/80 px-3 py-2">
-              <p className="font-mono text-[8.5px] font-bold tracking-[0.16em] text-[#B92B27] uppercase">
-                🎲 THỬ THÁCH GIÁNG SINH TRÊN VÉ
+            <div className="rounded-lg border border-dashed border-[#C7A974] bg-[#FAF4E8]/85 px-3 py-2">
+              <p className="font-mono text-[8.5px] font-bold tracking-[0.16em] text-[#8C6420] uppercase">
+                THỬ THÁCH GIÁNG SINH
               </p>
-              <p className="mt-0.5 text-[11.5px] font-semibold text-[#1B2B23]">{mission}</p>
+              <p className="mt-0.5 text-[11.5px] font-medium text-[#1B2B23]">{mission}</p>
             </div>
           )}
 
