@@ -1,6 +1,11 @@
 # XMAS EXPRESS 2026 — Christmas Boarding Pass Invitation
 
-One-page website thư mời bạn bè đi chơi Giáng sinh theo phong cách **Christmas Boarding Pass** kèm hiệu ứng tuyết rơi nhiều lớp, đếm ngược, chọn Thời gian / Địa điểm / Hoạt động, xuất ảnh vé PNG và chia sẻ nhanh vào nhóm chat.
+One-page website thư mời bạn bè đi chơi Giáng sinh theo phong cách **Christmas Boarding Pass** gồm:
+- Màn hình mở **phong bì dấu sáp vàng** kèm nhạc hộp Giáng sinh & hiệu ứng tuyết rơi nhiều lớp
+- Ghép nhiều địa điểm theo thứ tự chặng + 12 hoạt động Noel
+- **Đặc quyền VIP** cá nhân hóa cho từng thành viên trong nhóm
+- Bốc **Thử thách Giáng sinh** in thẳng lên cuống vé
+- Tải ảnh vé PNG, copy tin nhắn gửi Zalo/Messenger & **Bảng chốt kèo chung** (`/api/rsvp`)
 
 ## Chạy thử trên máy
 
@@ -9,16 +14,13 @@ npm install
 npm run dev
 ```
 
-## Tùy chỉnh nội dung của nhóm bạn
+## Bật đồng bộ "Bảng chốt kèo chung" cho cả nhóm trên Vercel (miễn phí, 30 giây)
 
-Mở file `src/data/eventData.ts` để chỉnh sửa nhanh:
-- Tên nhóm, tiêu đề, ngày giờ đếm ngược (`EVENT_CONFIG`)
-- Bảng màu Dress Code (`DRESS_CODE`)
-- Các khung giờ hẹn (`TIME_OPTIONS`)
-- Các địa điểm đi chơi (`LOCATION_OPTIONS`)
-- Danh sách hoạt động (`ACTIVITY_OPTIONS`)
+Web đã tích hợp sẵn API `/api/rsvp` hỗ trợ **Upstash Redis / Vercel KV**:
+1. Vào trang quản trị dự án trên [vercel.com](https://vercel.com) → chọn tab **Storage**.
+2. Bấm **Create Database** → chọn **Upstash Redis** (gói Free) → bấm **Connect to Project**.
+3. Sang tab **Deployments** → bấm **Redeploy** ở bản mới nhất là xong — từ lúc đó ai bấm **Đóng Dấu & Chốt Kèo** thì cả nhóm mở link đều thấy ngay!
 
-## Upload lên Vercel
+## Tùy chỉnh nội dung
 
-1. Đẩy thư mục dự án này lên GitHub repository mới (hoặc chạy `npx vercel` ngay trong thư mục dự án).
-2. Vào [vercel.com](https://vercel.com) → **Add New Project** → Chọn repo của bạn → Bấm **Deploy** (Vercel tự nhận diện Vite, không cần cấu hình thêm).
+Mở `src/data/eventData.ts` để sửa nhanh tên nhóm, danh sách khách mời & đặc quyền VIP (`GUEST_PRESETS`), thử thách Noel (`CHRISTMAS_MISSIONS`), khung giờ, địa điểm và hoạt động.

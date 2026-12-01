@@ -30,6 +30,12 @@ export interface DressCodeItem {
   border?: string;
 }
 
+export interface GuestPreset {
+  name: string;
+  emoji: string;
+  vipPerk: string;
+}
+
 export const EVENT_CONFIG = {
   brandName: 'XMAS EXPRESS',
   flightNumber: 'NOEL-26',
@@ -39,7 +45,7 @@ export const EVENT_CONFIG = {
   targetCountdownISO: '2026-12-24T19:00:00+07:00',
   heroHeadline: 'Giáng Sinh Này Đi Đâu?',
   heroSubheadline:
-    'Tự ghép lịch trình nhiều điểm đến và hoạt động bạn thích để nhận ngay tấm Christmas Boarding Pass mang tên mình.',
+    'Tự ghép lịch trình nhiều điểm đến, bốc thử thách Noel và nhận ngay tấm Christmas Boarding Pass mang tên mình.',
 };
 
 export const DRESS_CODE: DressCodeItem[] = [
@@ -49,12 +55,59 @@ export const DRESS_CODE: DressCodeItem[] = [
   { name: 'Nâu be', hex: '#C69F73' },
 ];
 
-export const GUEST_PRESETS: string[] = [
-  'Chị Gái Thỏ Hữu Duyên',
-  'Em Linh Mèo Lý Trí',
-  'Em Gái Phương Linh',
-  'Em Sơn Meo Meo',
-  'Hà Vy - Mẹ Bé Xoài',
+export const GUEST_PRESETS: GuestPreset[] = [
+  {
+    name: 'Chị Gái Thỏ Hữu Duyên',
+    emoji: '🐰',
+    vipPerk: 'Ưu tiên góc chụp ảnh đẹp nhất & được cả hội nhường miếng ngon nhất',
+  },
+  {
+    name: 'Em Linh Mèo Lý Trí',
+    emoji: '🐱',
+    vipPerk: 'Giám đốc tài chính & cố vấn sáng suốt chốt kèo không trượt phát nào',
+  },
+  {
+    name: 'Em Gái Phương Linh',
+    emoji: '🎀',
+    vipPerk: 'Toàn quyền làm DJ chọn playlist nhạc Giáng sinh xuyên suốt buổi hẹn',
+  },
+  {
+    name: 'Em Sơn Meo Meo',
+    emoji: '🐾',
+    vipPerk: 'Miễn phí 1 ly đồ uống nóng giữ ấm & đặc quyền không cần đau đầu chọn quán',
+  },
+  {
+    name: 'Hà Vy - Mẹ Bé Xoài',
+    emoji: '🥭',
+    vipPerk: 'Ghế siêu êm hạng Thương gia & đặc quyền về sớm chăm Bé Xoài không bị phạt',
+  },
+];
+
+export const DEFAULT_VIP_PERK =
+  'Vé Thương Gia đặc biệt — miễn phí 100% tiếng cười & bộ ảnh Giáng sinh cực xinh';
+
+export function getVipPerkForName(name: string): { emoji: string; perk: string } {
+  const normalized = name.trim().toLowerCase();
+  const matched = GUEST_PRESETS.find((g) => g.name.toLowerCase() === normalized);
+  if (matched) {
+    return { emoji: matched.emoji, perk: matched.vipPerk };
+  }
+  return { emoji: '✨', perk: DEFAULT_VIP_PERK };
+}
+
+export const CHRISTMAS_MISSIONS: string[] = [
+  'Chụp 1 tấm ảnh 0.5x siêu lầy lội cùng cả hội',
+  'Khen thật lòng 1 điều ở người ngồi bên trái bạn',
+  'Đề xuất 1 món ăn hoặc tráng miệng mà cả bàn phải thử',
+  'Kể 1 kỷ niệm đáng nhớ nhất của bạn trong năm 2026',
+  'Bắt nhịp hát 1 câu nhạc Giáng sinh lúc cả nhóm nâng ly',
+  'Làm phó nháy có tâm chụp cho mỗi người 1 tấm ảnh thật xinh',
+  'Chia sẻ 1 mục tiêu nhỏ mà bạn muốn làm trong năm 2027',
+  'Tặng 1 cái high-five hoặc cái ôm Giáng sinh cho cả hội',
+  'Đoán xem ai sẽ là người đến muộn nhất hôm đi chơi',
+  'Gợi ý 1 bộ phim hoặc bài hát cực hợp vibe đêm Noel',
+  'Bật 1 bài nhạc Giáng sinh bất kỳ để mở màn buổi tụ tập',
+  'Gửi 1 câu chúc siêu có tâm cho cả hội trước khi ra về',
 ];
 
 export const TIME_OPTIONS: TimeOption[] = [
@@ -163,3 +216,17 @@ export const ACTIVITY_OPTIONS: ActivityOption[] = [
 ];
 
 export type RsvpStatus = 'going' | 'maybe' | 'declined';
+
+export interface CrewCheckIn {
+  id: string;
+  name: string;
+  status: RsvpStatus;
+  timeId: string;
+  locationIds: string[];
+  activityIds: string[];
+  note: string;
+  mission: string;
+  vipPerk: string;
+  seat: string;
+  updatedAt: string;
+}

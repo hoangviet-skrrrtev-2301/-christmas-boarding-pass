@@ -1,0 +1,125 @@
+// Vercel Serverless Function: /api/rsvp
+// Persists shared group check-ins using Upstash Redis / Vercel KV REST API.
+// Automatically reads KV_REST_API_URL + KV_REST_API_TOKEN or UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN.
+
+const REDIS_KEY = 'xmas-express-2026:checkins';
+
+function getRedisConfig() {
+  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (!url || !token) return null;
+  return { url: url.replace(/\/$/, ''), token };
+}
+
+async function redisCommand(config, commandParts) {
+  const res = await fetch(config.url, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${config.token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(commandParts),
+  });
+  if (!res.ok) {
+    throw new Error(`Redis REST error: ${res.status}`);
+  }
+  return res.json();
+}
+
+function normalizeNameKey(name) {
+  return String(name || '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, '-');
+}
+
+export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  const config = getRedisConfig();
+
+  if (!config) {
+    return res.status(200).json({
+      storage: 'none',
+      entries: [],
+    });
+  }
+
+  try {
+    if (req.method === 'GET') {
+      const data = await redisCommand(config, ['HVALS', REDIS_KEY]);
+      const rawList = Array.isArray(data?.result) ? data.result : [];
+      const entries = rawList
+        .map((item) => {
+          try {
+            return typeof item === 'string' ? JSON.parse(item) : item;
+          } catch {
+            return null;
+          }
+        })
+        .filter(Boolean)
+        .sort((a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime());
+
+      return res.status(200).json({
+        storage: 'cloud',
+        entries,
+      });
+    }
+
+    if (req.method === 'POST') {
+      const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
+      const name = String(body.name || '').trim().slice(0, 60);
+      if (!name) {
+        return res.status(400).json({ error: 'Thiếu tên hành khách' });
+      }
+
+      const fieldKey = normalizeNameKey(name) || `guest-${Date.now()}`;
+      const record = {
+        id: fieldKey,
+        name,
+        status: ['going', 'maybe', 'declined'].includes(body.status) ? body.status : 'going',
+        timeId: String(body.timeId || 'dec-24').slice(0, 30),
+        locationIds: Array.isArray(body.locationIds)
+          ? body.locationIds.map((x) => String(x).slice(0, 30)).slice(0, 8)
+          : [],
+        activityIds: Array.isArray(body.activityIds)
+          ? body.activityIds.map((x) => String(x).slice(0, 30)).slice(0, 15)
+          : [],
+        note: String(body.note || '').trim().slice(0, 120),
+        mission: String(body.mission || '').trim().slice(0, 160),
+        vipPerk: String(body.vipPerk || '').trim().slice(0, 180),
+        seat: String(body.seat || '12A').slice(0, 10),
+        updatedAt: new Date().toISOString(),
+      };
+
+      await redisCommand(config, ['HSET', REDIS_KEY, fieldKey, JSON.stringify(record)]);
+
+      const data = await redisCommand(config, ['HVALS', REDIS_KEY]);
+      const rawList = Array.isArray(data?.result) ? data.result : [];
+      const entries = rawList
+        .map((item) => {
+          try {
+            return typeof item === 'string' ? JSON.parse(item) : item;
+          } catch {
+            return null;
+          }
+        })
+        .filter(Boolean)
+        .sort((a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime());
+
+      return res.status(200).json({
+        storage: 'cloud',
+        saved: record,
+        entries,
+      });
+    }
+
+    return res.status(405).json({ error: 'Method not allowed' });
+  } catch (err) {
+    return res.status(500).json({
+      storage: 'error',
+      error: err instanceof Error ? err.message : 'Unexpected server error',
+    });
+  }
+}

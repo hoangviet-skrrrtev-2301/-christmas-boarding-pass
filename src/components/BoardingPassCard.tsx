@@ -8,6 +8,7 @@ import {
   LocationOption,
   RsvpStatus,
   TimeOption,
+  getVipPerkForName,
 } from '../data/eventData';
 
 interface BoardingPassCardProps {
@@ -17,6 +18,7 @@ interface BoardingPassCardProps {
   selectedActivityIds: string[];
   status: RsvpStatus;
   note: string;
+  mission: string;
   seat: string;
   isConfirmed: boolean;
   bookingCode: string;
@@ -58,6 +60,7 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
       selectedActivityIds,
       status,
       note,
+      mission,
       seat,
       isConfirmed,
       bookingCode,
@@ -69,6 +72,7 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
       selectedActivityIds.includes(a.id)
     );
     const statusInfo = STATUS_META[status];
+    const vipInfo = getVipPerkForName(passengerName);
 
     const destinationHeadline =
       selectedLocations.length === 0
@@ -90,7 +94,7 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
             <Snowflake className="h-4.5 w-4.5 text-[#F5D692]" />
             <div>
               <p className="font-mono text-[9px] font-semibold tracking-[0.22em] text-[#F5D692] uppercase">
-                {selectedLocations.length > 1 ? 'MULTI-STOP PASS' : 'BOARDING PASS'}
+                {selectedLocations.length > 1 ? 'MULTI-STOP VIP PASS' : 'VIP BOARDING PASS'}
               </p>
               <p className="font-serif text-base font-bold tracking-wide text-white">
                 {EVENT_CONFIG.brandName} 2026
@@ -185,6 +189,16 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
               </p>
             </div>
 
+            {/* Personalized VIP Perk */}
+            <div className="col-span-3 rounded-xl border border-[#DFC89B] bg-[#F5EBDA] px-3 py-2">
+              <p className="font-mono text-[8.5px] font-bold tracking-[0.16em] text-[#9A6E24] uppercase">
+                {vipInfo.emoji} ĐẶC QUYỀN VIP CỦA BẠN
+              </p>
+              <p className="mt-0.5 text-[11.5px] leading-snug font-semibold text-[#2A2317]">
+                {vipInfo.perk}
+              </p>
+            </div>
+
             {/* Multi-stop Route Stops */}
             <div className="col-span-3">
               <p className="font-mono text-[9px] font-semibold tracking-[0.15em] text-[#857761] uppercase">
@@ -267,35 +281,46 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
           <div className="ticket-notch-right -right-3" />
         </div>
 
-        {/* Stub Footer */}
-        <div className="flex items-center justify-between gap-3 bg-[#F3E9D6] px-5 py-3.5">
-          <div className="space-y-2">
-            <span
-              className="inline-block rounded px-2 py-0.5 font-mono text-[9px] font-bold tracking-[0.12em] text-[#FAF4E8]"
-              style={{ backgroundColor: statusInfo.bg }}
-            >
-              {statusInfo.label}
-            </span>
-            <div className="flex items-center gap-1.5">
-              {DRESS_CODE.map((c) => (
-                <span
-                  key={c.name}
-                  title={`Dress code: ${c.name}`}
-                  className="h-3 w-3 rounded-full"
-                  style={{
-                    backgroundColor: c.hex,
-                    border: `1px solid ${c.border ?? 'rgba(0,0,0,0.16)'}`,
-                  }}
-                />
-              ))}
+        {/* Stub Footer: Christmas Secret Mission + Barcode */}
+        <div className="space-y-3 bg-[#F3E9D6] px-5 py-3.5">
+          {mission && (
+            <div className="rounded-lg border border-dashed border-[#C7A974] bg-[#FAF4E8]/80 px-3 py-2">
+              <p className="font-mono text-[8.5px] font-bold tracking-[0.16em] text-[#B92B27] uppercase">
+                🎲 THỬ THÁCH GIÁNG SINH TRÊN VÉ
+              </p>
+              <p className="mt-0.5 text-[11.5px] font-semibold text-[#1B2B23]">{mission}</p>
             </div>
-          </div>
+          )}
 
-          <div className="flex flex-col items-end">
-            <BarcodeGraphic code={bookingCode} />
-            <span className="mt-0.5 font-mono text-[9px] font-semibold tracking-[0.2em] text-[#5B4F3E]">
-              {bookingCode}
-            </span>
+          <div className="flex items-center justify-between gap-3">
+            <div className="space-y-2">
+              <span
+                className="inline-block rounded px-2 py-0.5 font-mono text-[9px] font-bold tracking-[0.12em] text-[#FAF4E8]"
+                style={{ backgroundColor: statusInfo.bg }}
+              >
+                {statusInfo.label}
+              </span>
+              <div className="flex items-center gap-1.5">
+                {DRESS_CODE.map((c) => (
+                  <span
+                    key={c.name}
+                    title={`Dress code: ${c.name}`}
+                    className="h-3 w-3 rounded-full"
+                    style={{
+                      backgroundColor: c.hex,
+                      border: `1px solid ${c.border ?? 'rgba(0,0,0,0.16)'}`,
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-col items-end">
+              <BarcodeGraphic code={bookingCode} />
+              <span className="mt-0.5 font-mono text-[9px] font-semibold tracking-[0.2em] text-[#5B4F3E]">
+                {bookingCode}
+              </span>
+            </div>
           </div>
         </div>
       </div>
