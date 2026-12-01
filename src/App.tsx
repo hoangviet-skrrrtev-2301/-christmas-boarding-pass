@@ -3,10 +3,10 @@ import { AnimatePresence } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { toPng } from 'html-to-image';
 import {
+  Check,
   Copy,
   Download,
   Link2,
-  MapPin,
   Music2,
   RefreshCw,
   Snowflake,
@@ -18,6 +18,7 @@ import { CountdownBoard } from './components/CountdownBoard';
 import { BoardingPassCard } from './components/BoardingPassCard';
 import { EnvelopeIntro } from './components/EnvelopeIntro';
 import { LocationDetailModal } from './components/LocationDetailModal';
+import { LocationCarousel } from './components/LocationCarousel';
 import {
   FairyLightsBar,
   FooterWinterScene,
@@ -938,7 +939,7 @@ export function App() {
               </div>
             </div>
 
-            {/* 03. MULTI-SELECT LOCATIONS + ADDRESS & MAP POPUP */}
+            {/* 03. MULTI-SELECT LOCATIONS (Looping Horizontal Column Carousel) */}
             <div>
               <div className="mb-3.5 flex items-baseline justify-between gap-2">
                 <div>
@@ -946,7 +947,7 @@ export function App() {
                     3. Ghép địa điểm đi chơi
                   </h2>
                   <p className="mt-0.5 text-xs text-[#8AA698]">
-                    Chọn nhiều điểm theo thứ tự muốn đi
+                    Chọn nhiều điểm theo thứ tự muốn đi — lướt ngang để xem thêm
                   </p>
                 </div>
                 <span className="shrink-0 font-mono text-[11px] text-[#D8B162]">
@@ -954,86 +955,15 @@ export function App() {
                 </span>
               </div>
 
-              <div className="grid gap-2.5 sm:grid-cols-2">
-                {LOCATION_OPTIONS.map((loc) => {
-                  const orderIndex = selectedLocationIds.indexOf(loc.id);
-                  const active = orderIndex !== -1;
-                  return (
-                    <div
-                      key={loc.id}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => toggleLocation(loc.id)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          toggleLocation(loc.id);
-                        }
-                      }}
-                      className={`cursor-pointer overflow-hidden rounded-2xl border text-left transition ${
-                        active
-                          ? 'border-[#D8B162] bg-[#142D22] shadow-lg shadow-black/25'
-                          : 'border-white/[0.08] bg-white/[0.02] hover:border-white/20 hover:bg-white/[0.04]'
-                      }`}
-                    >
-                      {loc.imageUrl && (
-                        <img
-                          src={loc.imageUrl}
-                          alt={loc.name}
-                          className="h-28 w-full object-cover"
-                        />
-                      )}
-
-                      <div className="p-4">
-                        <div className="flex items-center justify-between gap-2">
-                          <h3 className="truncate text-sm font-bold text-[#FAF4E8]">
-                            {loc.name}
-                          </h3>
-                          {active ? (
-                            <span className="shrink-0 rounded-full bg-[#D8B162] px-2 py-0.5 font-mono text-[10px] font-bold text-[#0A1612]">
-                              Chặng {orderIndex + 1}
-                            </span>
-                          ) : (
-                            <span className="shrink-0 font-mono text-[10px] font-semibold text-[#7A9688]">
-                              {loc.code}
-                            </span>
-                          )}
-                        </div>
-
-                        <p className="mt-1.5 text-xs leading-relaxed text-[#95B0A2]">
-                          {loc.subtitle}
-                        </p>
-
-                        {loc.address && (
-                          <p className="mt-2 truncate text-[11px] text-[#B7CCC1]">
-                            Địa chỉ: {loc.address}
-                          </p>
-                        )}
-
-                        <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-white/[0.07] pt-2.5">
-                          <span className="font-mono text-[11px] text-[#7D9B8C]">
-                            {loc.budget} / người
-                          </span>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setActiveMapLocation(loc);
-                            }}
-                            className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium text-[#D8B162] transition hover:bg-[#D8B162]/15"
-                          >
-                            <MapPin className="h-3 w-3" />
-                            <span>Xem bản đồ</span>
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+              <LocationCarousel
+                locations={LOCATION_OPTIONS}
+                selectedLocationIds={selectedLocationIds}
+                onToggleLocation={toggleLocation}
+                onOpenMap={setActiveMapLocation}
+              />
             </div>
 
-            {/* 04. ACTIVITIES */}
+            {/* 04. ACTIVITIES — Clean, Uniform 2/3-Column Grid */}
             <div>
               <div className="mb-3.5 flex items-baseline justify-between">
                 <h2 className="font-serif text-xl font-bold text-[#FAF4E8]">
@@ -1044,7 +974,7 @@ export function App() {
                 </span>
               </div>
 
-              <div className="flex flex-wrap gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {ACTIVITY_OPTIONS.map((act) => {
                   const active = act.locked || selectedActivityIds.includes(act.id);
                   return (
@@ -1053,20 +983,22 @@ export function App() {
                       type="button"
                       onClick={() => toggleActivity(act.id)}
                       aria-pressed={active}
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium transition ${
-                        act.locked
-                          ? 'cursor-not-allowed border-[#D8B162]/80 bg-[#D8B162]/20 font-semibold text-[#FAF4E8]'
-                          : active
-                            ? 'border-[#D8B162] bg-[#D8B162]/15 text-[#FAF4E8]'
-                            : 'border-white/10 bg-white/[0.02] text-[#AFC6BA] hover:border-white/25 hover:text-white'
+                      className={`flex min-h-[46px] items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-xs leading-snug font-medium transition ${
+                        active
+                          ? 'border-[#D8B162] bg-[#142D22] text-[#FAF4E8] shadow-sm shadow-black/20'
+                          : 'border-white/[0.08] bg-white/[0.02] text-[#AFC6BA] hover:border-white/20 hover:bg-white/[0.04] hover:text-white'
                       }`}
                     >
-                      <span>{act.name}</span>
-                      {act.locked && (
-                        <span className="rounded bg-[#D8B162]/25 px-1.5 py-0.5 font-mono text-[9px] font-bold tracking-wider text-[#F5D692] uppercase">
-                          Mặc định
-                        </span>
-                      )}
+                      <span className="line-clamp-2">{act.name}</span>
+                      <span
+                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition ${
+                          active
+                            ? 'border-[#D8B162] bg-[#D8B162] text-[#0A1612]'
+                            : 'border-white/20'
+                        }`}
+                      >
+                        {active && <Check className="h-2.5 w-2.5 stroke-[3]" />}
+                      </span>
                     </button>
                   );
                 })}
