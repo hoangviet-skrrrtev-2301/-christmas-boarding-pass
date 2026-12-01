@@ -19,7 +19,6 @@ import { EnvelopeIntro } from './components/EnvelopeIntro';
 import { LocationDetailModal } from './components/LocationDetailModal';
 import {
   ACTIVITY_OPTIONS,
-  CHRISTMAS_MISSIONS,
   CrewCheckIn,
   DEFAULT_GUEST_PROFILE,
   DRESS_CODE,
@@ -28,9 +27,12 @@ import {
   GUEST_PROFILES,
   LOCATION_OPTIONS,
   LocationOption,
+  NORMAL_CHRISTMAS_MISSIONS,
   RsvpStatus,
+  SPECIAL_CRUSH_MISSION,
   TIME_OPTIONS,
   resolveGuestProfile,
+  rollWeightedPersonalMission,
 } from './data/eventData';
 import { musicBox } from './utils/musicBox';
 
@@ -101,7 +103,8 @@ export function App() {
 
   const [status, setStatus] = useState<RsvpStatus>('going');
   const [note, setNote] = useState('');
-  const [mission, setMission] = useState<string>(() => pickRandomFrom(CHRISTMAS_MISSIONS));
+  const [mission, setMission] = useState<string>(() => rollWeightedPersonalMission());
+  const [bonusMission, setBonusMission] = useState<string>('');
   const [groupMission, setGroupMission] = useState<string>(() =>
     pickRandomFrom(GROUP_MISSIONS)
   );
@@ -130,6 +133,7 @@ export function App() {
     const qStatus = params.get('status') as RsvpStatus | null;
     const qNote = params.get('note');
     const qMission = params.get('mission');
+    const qBonusMission = params.get('bmission');
     const qGroupMission = params.get('gmission');
     const qConfirmed = params.get('confirmed');
 
@@ -162,6 +166,7 @@ export function App() {
     }
     if (qNote) setNote(qNote);
     if (qMission) setMission(qMission);
+    if (qBonusMission) setBonusMission(qBonusMission);
     if (qGroupMission) setGroupMission(qGroupMission);
     if (qConfirmed === '1') setIsConfirmed(true);
   }, []);
@@ -309,10 +314,28 @@ export function App() {
     );
   };
 
+  const isCrushMissionLocked = mission === SPECIAL_CRUSH_MISSION;
+
   const handleDrawMission = () => {
-    setMission(pickRandomFrom(CHRISTMAS_MISSIONS, mission));
     setIsConfirmed(false);
-    showToast('Đã đổi thử thách cá nhân');
+    if (isCrushMissionLocked) {
+      const nextBonus = pickRandomFrom(NORMAL_CHRISTMAS_MISSIONS, bonusMission);
+      setBonusMission(nextBonus);
+      showToast(
+        bonusMission
+          ? 'Thử thách đặc biệt vẫn giữ nguyên — đã đổi thử thách kèm thêm'
+          : 'Trúng thử thách đặc biệt rồi không đổi được đâu — tặng thêm 1 thử thách nữa nhé!'
+      );
+      return;
+    }
+
+    const next = rollWeightedPersonalMission(mission);
+    setMission(next);
+    if (next === SPECIAL_CRUSH_MISSION) {
+      showToast('Chúc mừng trúng thử thách đặc biệt — đã khóa, không đổi được đâu nhé!');
+    } else {
+      showToast('Đã đổi thử thách cá nhân');
+    }
   };
 
   const handleDrawGroupMission = () => {
@@ -331,7 +354,11 @@ export function App() {
     setCustomTime(randTime.defaultTime);
     setSelectedLocationIds(chosenLocs.map((l) => l.id));
     setSelectedActivityIds(shuffledActs.slice(0, 4).map((a) => a.id));
-    setMission(pickRandomFrom(CHRISTMAS_MISSIONS, mission));
+    if (isCrushMissionLocked) {
+      setBonusMission(pickRandomFrom(NORMAL_CHRISTMAS_MISSIONS, bonusMission));
+    } else {
+      setMission(rollWeightedPersonalMission(mission));
+    }
     setGroupMission(pickRandomFrom(GROUP_MISSIONS, groupMission));
     setIsConfirmed(false);
     showToast(`Gợi ý: ${chosenLocs.map((l) => l.name).join(' → ')}`);
@@ -346,7 +373,10 @@ export function App() {
       return;
     }
 
-    const activeMission = mission || pickRandomFrom(CHRISTMAS_MISSIONS);
+    const activeMission = mission || rollWeightedPersonalMission();
+    const combinedMission = bonusMission
+      ? `${activeMission} + ${bonusMission}`
+      : activeMission;
     const activeGroupMission = groupMission || pickRandomFrom(GROUP_MISSIONS);
     if (!mission) setMission(activeMission);
     if (!groupMission) setGroupMission(activeGroupMission);
@@ -368,7 +398,7 @@ export function App() {
       locationIds: selectedLocationIds,
       activityIds: selectedActivityIds,
       note: note.trim(),
-      mission: activeMission,
+      mission: combinedMission,
       groupMission: activeGroupMission,
       vipPerk: (guestProfile ?? DEFAULT_GUEST_PROFILE).vipPerk,
       updatedAt: new Date().toISOString(),
@@ -426,6 +456,7 @@ export function App() {
     url.searchParams.set('status', status);
     if (note.trim()) url.searchParams.set('note', note.trim());
     if (mission) url.searchParams.set('mission', mission);
+    if (bonusMission) url.searchParams.set('bmission', bonusMission);
     if (groupMission) url.searchParams.set('gmission', groupMission);
     url.searchParams.set('confirmed', isConfirmed ? '1' : '0');
     return url.toString();
@@ -454,7 +485,9 @@ export function App() {
       `Thời gian: ${selectedTime.dayOfWeek}, ${selectedTime.dateLabel} · ${customTime.trim() || selectedTime.defaultTime}`,
       `Lịch trình: ${locRoute}`,
       `Hoạt động: ${actList || 'Tùy cơ ứng biến'}`,
-      mission ? `Thử thách cá nhân: ${mission}` : null,
+      mission
+        ? `Thử thách cá nhân: ${bonusMission ? `${mission} + ${bonusMission}` : mission}`
+        : null,
       groupMission ? `Thử thách Nhóm Keke: ${groupMission}` : null,
       note.trim() ? `Lời nhắn: "${note.trim()}"` : null,
       `Link vé: ${buildShareUrl()}`,
@@ -514,7 +547,16 @@ export function App() {
     setSelectedLocationIds(member.locationIds);
     setSelectedActivityIds(member.activityIds);
     setNote(member.note);
-    if (member.mission) setMission(member.mission);
+    if (member.mission) {
+      if (member.mission.includes(' + ')) {
+        const [first, ...rest] = member.mission.split(' + ');
+        setMission(first);
+        setBonusMission(rest.join(' + '));
+      } else {
+        setMission(member.mission);
+        setBonusMission('');
+      }
+    }
     if (member.groupMission) setGroupMission(member.groupMission);
     setIsConfirmed(true);
     window.scrollTo({ top: 180, behavior: 'smooth' });
@@ -963,16 +1005,23 @@ export function App() {
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.025] px-4 py-3">
                   <div className="min-w-0 flex-1">
                     <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-[#D8B162] uppercase">
-                      Thử thách cá nhân
+                      {isCrushMissionLocked
+                        ? 'Thử thách cá nhân · Đã khóa không đổi'
+                        : 'Thử thách cá nhân'}
                     </p>
                     <p className="mt-0.5 text-xs font-medium text-[#E5EFEA]">{mission}</p>
+                    {bonusMission && (
+                      <p className="mt-1.5 border-t border-white/10 pt-1.5 text-xs font-medium text-[#F5D692]">
+                        + Thử thách kèm thêm: {bonusMission}
+                      </p>
+                    )}
                   </div>
                   <button
                     type="button"
                     onClick={handleDrawMission}
                     className="shrink-0 rounded-lg border border-[#D8B162]/35 bg-[#D8B162]/10 px-3 py-1.5 text-xs font-semibold text-[#F6DA99] transition hover:bg-[#D8B162]/20"
                   >
-                    Đổi thử thách
+                    {bonusMission ? 'Đổi thử thách kèm' : 'Đổi thử thách'}
                   </button>
                 </div>
 
@@ -1028,6 +1077,7 @@ export function App() {
               status={status}
               note={note}
               mission={mission}
+              bonusMission={bonusMission}
               groupMission={groupMission}
               isConfirmed={isConfirmed}
               bookingCode={bookingCode}

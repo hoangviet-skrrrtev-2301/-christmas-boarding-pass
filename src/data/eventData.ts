@@ -127,26 +127,44 @@ export function resolveGuestProfile(nameOrSlug: string): GuestProfile | null {
   );
 }
 
-export const CHRISTMAS_MISSIONS: string[] = [
-  'Chụp 1 tấm ảnh 0.5x cùng cả hội',
-  'Khen thật lòng 1 điều ở người ngồi bên trái bạn',
+export const SPECIAL_CRUSH_MISSION =
+  'Nói về người bạn đang yêu/thích/đang để ý/từng để ý và đoán họ đang làm gì lúc này';
+
+export const NORMAL_CHRISTMAS_MISSIONS: string[] = [
+  'Tìm ra 1 cây thông/ông già Noel và chụp 1 tấm ảnh Locket cùng cả hội',
+  'Khen thật lòng 1 điều ở người ngồi bên trái và bên phải bạn',
   'Đề xuất 1 món ăn hoặc tráng miệng cả bàn phải thử',
   'Kể 1 kỷ niệm đáng nhớ nhất của bạn trong năm 2026',
-  'Bắt nhịp hát 1 câu nhạc Giáng sinh lúc nâng ly',
-  'Làm phó nháy chụp riêng cho mỗi người 1 tấm ảnh đẹp',
   'Chia sẻ 1 mục tiêu nhỏ bạn muốn làm trong năm 2027',
   'Đoán xem ai sẽ là người đến muộn nhất hôm đi chơi',
   'Gợi ý 1 bộ phim hoặc bài hát hợp không khí đêm Noel',
-  'Gửi 1 câu chúc có tâm cho cả hội trước khi ra về',
 ];
+
+// Weighted random: SPECIAL_CRUSH_MISSION has higher probability (~36% per roll)
+export function rollWeightedPersonalMission(exclude?: string): string {
+  const weightedPool: string[] = [
+    ...NORMAL_CHRISTMAS_MISSIONS.filter((m) => m !== exclude),
+    ...(exclude === SPECIAL_CRUSH_MISSION
+      ? []
+      : [
+          SPECIAL_CRUSH_MISSION,
+          SPECIAL_CRUSH_MISSION,
+          SPECIAL_CRUSH_MISSION,
+          SPECIAL_CRUSH_MISSION,
+        ]),
+  ];
+  return (
+    weightedPool[Math.floor(Math.random() * weightedPool.length)] ??
+    NORMAL_CHRISTMAS_MISSIONS[0]
+  );
+}
 
 export const GROUP_MISSIONS: string[] = [
   'Cả nhóm 6 người chụp 1 tấm ảnh tạo dáng Giáng sinh (gồm cả thành viên tham gia online qua video call)',
   'Mỗi người nói 1 điều khiến mình vui nhất khi ở bên Nhóm Keke trong năm 2026',
   'Cả hội cùng gọi và chấm điểm 1 món đồ uống hoặc món ăn mới chưa ai từng thử',
   'Quay 1 video ngắn 10 giây chúc Giáng sinh 2026 để Noel năm sau mở ra xem lại',
-  'Chơi nhanh 1 vòng nối chữ chủ đề mùa đông — ai thua làm phó nháy cho cả bàn',
-  'Cả nhóm đồng thanh đếm ngược nâng ly và lưu lại đúng khoảnh khắc đó',
+  'Cả nhóm unbox quà Giáng sinh đã được chuẩn bị',
 ];
 
 export const TIME_OPTIONS: TimeOption[] = [

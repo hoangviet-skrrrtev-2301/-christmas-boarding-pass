@@ -22,6 +22,7 @@ interface BoardingPassCardProps {
   status: RsvpStatus;
   note: string;
   mission: string;
+  bonusMission?: string;
   groupMission: string;
   isConfirmed: boolean;
   bookingCode: string;
@@ -67,6 +68,7 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
       status,
       note,
       mission,
+      bonusMission,
       groupMission,
       isConfirmed,
       bookingCode,
@@ -298,9 +300,14 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
           {mission && (
             <div className="rounded-lg border border-dashed border-[#C7A974] bg-[#FAF4E8]/85 px-3 py-2">
               <p className="font-mono text-[8.5px] font-bold tracking-[0.16em] text-[#8C6420] uppercase">
-                THỬ THÁCH CÁ NHÂN
+                {bonusMission ? 'THỬ THÁCH CÁ NHÂN (X2 KHÔNG ĐỔI)' : 'THỬ THÁCH CÁ NHÂN'}
               </p>
               <p className="mt-0.5 text-[11.5px] font-medium text-[#1B2B23]">{mission}</p>
+              {bonusMission && (
+                <p className="mt-1 border-t border-dashed border-[#D8C5A3] pt-1 text-[11.5px] font-medium text-[#1B2B23]">
+                  + {bonusMission}
+                </p>
+              )}
             </div>
           )}
 
