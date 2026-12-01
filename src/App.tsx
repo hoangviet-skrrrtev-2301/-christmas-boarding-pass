@@ -10,6 +10,7 @@ import {
   Music2,
   RefreshCw,
   Snowflake,
+  Trash2,
   VolumeX,
 } from 'lucide-react';
 import { SnowfallCanvas, SnowIntensity } from './components/SnowfallCanvas';
@@ -37,7 +38,7 @@ import {
 } from './data/eventData';
 import { musicBox } from './utils/musicBox';
 
-const LOCAL_STORAGE_KEY = 'xmas-express-keke-2026-checkins';
+const LOCAL_STORAGE_KEY = 'xmas-express-keke-2026-v2-checkins';
 const QUICK_TIME_PRESETS = ['17:00', '18:30', '19:00', '20:00'];
 
 function generateBookingCode(name: string, locCode: string, timeId: string): string {
@@ -562,6 +563,50 @@ export function App() {
     setIsConfirmed(true);
     window.scrollTo({ top: 180, behavior: 'smooth' });
     showToast(`Đang xem tấm vé của ${member.name}`);
+  };
+
+  const handleDeleteCrewMember = async (member: CrewCheckIn) => {
+    if (!window.confirm(`Xóa kết quả check-in của "${member.name}"?`)) return;
+
+    setCrewList((prev) => {
+      const next = prev.filter((item) => item.id !== member.id && item.name !== member.name);
+      saveLocalCrew(next);
+      return next;
+    });
+
+    try {
+      const res = await fetch(`/api/rsvp?id=${encodeURIComponent(member.name)}`, {
+        method: 'DELETE',
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          storage: 'cloud' | 'none';
+          entries?: CrewCheckIn[];
+        };
+        if (data.storage === 'cloud' && Array.isArray(data.entries)) {
+          setCrewList(data.entries);
+          saveLocalCrew(data.entries);
+        }
+      }
+    } catch {
+      // already deleted locally
+    }
+    showToast(`Đã xóa kết quả của ${member.name}`);
+  };
+
+  const handleClearAllCrew = async () => {
+    if (!window.confirm('Xóa toàn bộ danh sách check-in hiện tại?')) return;
+
+    setCrewList([]);
+    saveLocalCrew([]);
+    setIsConfirmed(false);
+
+    try {
+      await fetch('/api/rsvp?all=1', { method: 'DELETE' });
+    } catch {
+      // already cleared locally
+    }
+    showToast('Đã xóa toàn bộ kết quả check-in');
   };
 
   const snowLabel =
@@ -1144,15 +1189,27 @@ export function App() {
               </h2>
             </div>
 
-            <button
-              type="button"
-              onClick={() => void fetchCrewList(false)}
-              disabled={isRefreshing}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-xs font-medium text-[#C5D8CE] transition hover:border-white/25 hover:text-white disabled:opacity-60"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
-              <span>Làm mới</span>
-            </button>
+            <div className="flex items-center gap-2">
+              {crewList.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void handleClearAllCrew()}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-xs font-medium text-[#C5A4A4] transition hover:border-rose-400/40 hover:text-rose-200"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Xóa tất cả</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => void fetchCrewList(false)}
+                disabled={isRefreshing}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-xs font-medium text-[#C5D8CE] transition hover:border-white/25 hover:text-white disabled:opacity-60"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+                <span>Làm mới</span>
+              </button>
+            </div>
           </div>
 
           {groupSummary && (
@@ -1197,11 +1254,18 @@ export function App() {
                   .filter((l): l is LocationOption => Boolean(l));
 
                 return (
-                  <button
+                  <div
                     key={member.id}
-                    type="button"
+                    role="button"
+                    tabIndex={0}
                     onClick={() => handlePreviewCrewMember(member)}
-                    className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4 text-left transition hover:border-[#D8B162]/45 hover:bg-white/[0.05]"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handlePreviewCrewMember(member);
+                      }
+                    }}
+                    className="cursor-pointer rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4 text-left transition hover:border-[#D8B162]/45 hover:bg-white/[0.05]"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0">
@@ -1213,25 +1277,38 @@ export function App() {
                         </p>
                       </div>
 
-                      <span
-                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                          member.status === 'going'
-                            ? 'bg-emerald-500/15 text-emerald-300'
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                            member.status === 'going'
+                              ? 'bg-emerald-500/15 text-emerald-300'
+                              : member.status === 'online'
+                                ? 'bg-sky-500/15 text-sky-300'
+                                : member.status === 'maybe'
+                                  ? 'bg-amber-500/15 text-amber-300'
+                                  : 'bg-rose-500/15 text-rose-300'
+                          }`}
+                        >
+                          {member.status === 'going'
+                            ? 'Đi chắc'
                             : member.status === 'online'
-                              ? 'bg-sky-500/15 text-sky-300'
+                              ? 'Online'
                               : member.status === 'maybe'
-                                ? 'bg-amber-500/15 text-amber-300'
-                                : 'bg-rose-500/15 text-rose-300'
-                        }`}
-                      >
-                        {member.status === 'going'
-                          ? 'Đi chắc'
-                          : member.status === 'online'
-                            ? 'Online'
-                            : member.status === 'maybe'
-                              ? '90% đi'
-                              : 'Bận rồi'}
-                      </span>
+                                ? '90% đi'
+                                : 'Bận rồi'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void handleDeleteCrewMember(member);
+                          }}
+                          title={`Xóa kết quả của ${member.name}`}
+                          className="rounded-md p-1 text-[#7A9688] transition hover:bg-rose-500/15 hover:text-rose-300"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
 
                     {locs.length > 0 && (
@@ -1251,7 +1328,7 @@ export function App() {
                         “{member.note}”
                       </p>
                     )}
-                  </button>
+                  </div>
                 );
               })}
             </div>

@@ -2,7 +2,7 @@
 // Persists shared group check-ins using Upstash Redis / Vercel KV REST API.
 // Automatically reads KV_REST_API_URL + KV_REST_API_TOKEN or UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN.
 
-const REDIS_KEY = 'xmas-express-keke-2026:checkins';
+const REDIS_KEY = 'xmas-express-keke-2026:v2:checkins';
 
 function getRedisConfig() {
   const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
@@ -125,6 +125,41 @@ export default async function handler(req, res) {
       return res.status(200).json({
         storage: 'cloud',
         saved: record,
+        entries,
+      });
+    }
+
+    if (req.method === 'DELETE') {
+      const urlObj = new URL(req.url || '/api/rsvp', 'http://localhost');
+      const idToDelete = urlObj.searchParams.get('id');
+      const deleteAll = urlObj.searchParams.get('all') === '1';
+
+      if (deleteAll || !idToDelete) {
+        await redisCommand(config, ['DEL', REDIS_KEY]);
+        return res.status(200).json({
+          storage: 'cloud',
+          entries: [],
+        });
+      }
+
+      const fieldKey = normalizeNameKey(idToDelete);
+      await redisCommand(config, ['HDEL', REDIS_KEY, fieldKey]);
+
+      const data = await redisCommand(config, ['HVALS', REDIS_KEY]);
+      const rawList = Array.isArray(data?.result) ? data.result : [];
+      const entries = rawList
+        .map((item) => {
+          try {
+            return typeof item === 'string' ? JSON.parse(item) : item;
+          } catch {
+            return null;
+          }
+        })
+        .filter(Boolean)
+        .sort((a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime());
+
+      return res.status(200).json({
+        storage: 'cloud',
         entries,
       });
     }
