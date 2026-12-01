@@ -34,6 +34,7 @@ export interface DressCodeItem {
 
 export interface GuestProfile {
   slug: string;
+  tabLabel: string;
   name: string;
   ticketClass: string;
   accentHex: string;
@@ -63,53 +64,59 @@ export const DRESS_CODE: DressCodeItem[] = [
 export const GUEST_PROFILES: GuestProfile[] = [
   {
     slug: 'chi-gai',
-    name: 'Chị Gái',
-    ticketClass: 'FIRST CLASS · CHỊ GÁI',
+    tabLabel: 'Chị Gái',
+    name: 'Chị Gái Thỏ Hữu Duyên',
+    ticketClass: 'FIRST CLASS · THỎ HỮU DUYÊN',
     accentHex: '#A62626',
     greeting:
-      'Noel năm nay nhất định phải gặp nhau thật rực rỡ và chụp thật nhiều ảnh đẹp nhé Chị Gái ơi.',
+      'Noel năm nay hữu duyên nhất định phải gặp nhau thật rực rỡ và chụp thật nhiều ảnh đẹp nhé Chị Gái Thỏ Hữu Duyên.',
     vipPerk: 'Ưu tiên góc chụp ảnh đẹp nhất bàn.',
   },
   {
     slug: 'thuy-linh',
-    name: 'Thuỳ Linh',
-    ticketClass: 'EXECUTIVE · THUỲ LINH',
+    tabLabel: 'Thuỳ Linh',
+    name: 'Em Linh Mèo Lý Trí',
+    ticketClass: 'EXECUTIVE · MÈO LÝ TRÍ',
     accentHex: '#1D4B3B',
     greeting:
-      'Tạm gác mọi tính toán sang một bên, tối Noel này chỉ cần ăn ngon và vui hết mình cùng Nhóm Keke nha Thuỳ Linh.',
+      'Tạm gác mọi tính toán lý trí sang một bên, tối Noel này chỉ cần ăn ngon và vui hết mình cùng Nhóm Keke nha Em Linh Mèo Lý Trí.',
     vipPerk: 'Ưu tiên chọn món đầu tiên cho cả nhóm.',
   },
   {
     slug: 'phuong-linh',
-    name: 'Phương Linh',
+    tabLabel: 'Phương Linh',
+    name: 'Em Gái Phương Linh',
     ticketClass: 'ROYAL SUITE · PHƯƠNG LINH',
     accentHex: '#8C2D46',
     greeting:
-      'Lên đồ thật xinh để đi đón Giáng sinh và làm một bộ ảnh kỷ niệm cuối năm cùng Nhóm Keke nha Phương Linh.',
+      'Lên đồ thật xinh để đi đón Giáng sinh và làm một bộ ảnh kỷ niệm cuối năm cùng Nhóm Keke nha Em Gái Phương Linh.',
     vipPerk: 'Miễn phí 1 ly đồ uống nóng giữ ấm.',
   },
   {
     slug: 'meo-meo',
-    name: 'Meo Meo',
+    tabLabel: 'Meo Meo',
+    name: 'Em Sơn Meo Meo',
     ticketClass: 'VIP LOUNGE · MEO MEO',
     accentHex: '#233B57',
     greeting:
-      'Chuyến tàu Giáng sinh của Nhóm Keke đã sẵn sàng, chỉ chờ Meo Meo check-in là cả hội xuất phát.',
+      'Chuyến tàu Giáng sinh của Nhóm Keke đã sẵn sàng, chỉ chờ Em Sơn Meo Meo check-in là cả hội xuất phát.',
     vipPerk: 'Ưu tiên chọn một hoạt động chung cho cả nhóm mà chưa từng làm trước đây.',
   },
   {
     slug: 'me-be-xoai',
-    name: 'Mẹ Bé Xoài',
+    tabLabel: 'Mẹ Bé Xoài',
+    name: 'Hà Vy - Mẹ Bé Xoài',
     ticketClass: 'PRIORITY CARE · MẸ BÉ XOÀI',
     accentHex: '#965922',
     greeting:
-      'Gửi Mẹ Bé Xoài một buổi tối Giáng sinh thật ấm áp, thư giãn và đầy ắp tiếng cười cùng Nhóm Keke.',
+      'Gửi Hà Vy - Mẹ Bé Xoài một buổi tối Giáng sinh thật ấm áp, thư giãn và đầy ắp tiếng cười cùng Nhóm Keke.',
     vipPerk: 'Ghế ngồi êm nhất bàn & đặc quyền về sớm chăm Bé Xoài không bị phạt.',
   },
 ];
 
 export const DEFAULT_GUEST_PROFILE: GuestProfile = {
   slug: 'vip',
+  tabLabel: 'Keke',
   name: 'Thành Viên Keke',
   ticketClass: 'NHÓM KEKE · VIP PASS',
   accentHex: '#A62626',
@@ -122,7 +129,10 @@ export function resolveGuestProfile(nameOrSlug: string): GuestProfile | null {
   if (!key) return null;
   return (
     GUEST_PROFILES.find(
-      (g) => g.name.toLowerCase() === key || g.slug.toLowerCase() === key
+      (g) =>
+        g.name.toLowerCase() === key ||
+        g.tabLabel.toLowerCase() === key ||
+        g.slug.toLowerCase() === key
     ) ?? null
   );
 }

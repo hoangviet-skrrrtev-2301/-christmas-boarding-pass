@@ -368,7 +368,7 @@ export function App() {
     e.preventDefault();
     const cleanName = passengerName.trim();
     if (!cleanName) {
-      showToast('Hãy chọn hoặc nhập tên của bạn ở Mục 1 trước nhé');
+      showToast('Hãy chọn tên của bạn ở Mục 1 trước nhé');
       window.scrollTo({ top: 140, behavior: 'smooth' });
       return;
     }
@@ -690,14 +690,14 @@ export function App() {
         <section className="mt-12 grid items-start gap-10 lg:grid-cols-12 lg:gap-12">
           {/* LEFT: Clean Selectors */}
           <div className="space-y-10 lg:col-span-7">
-            {/* 01. GUEST PICKER */}
+            {/* 01. GUEST PICKER (Read-only selection from tabs, displays full name) */}
             <div>
               <div className="mb-3.5">
                 <h2 className="font-serif text-xl font-bold text-[#FAF4E8]">
                   1. Bạn là ai?
                 </h2>
                 <p className="mt-0.5 text-xs text-[#8AA698]">
-                  Chọn tên để mở màu vé & đặc quyền riêng của bạn trong Nhóm Keke
+                  Chọn tên của bạn để mở màu vé & đặc quyền riêng trong Nhóm Keke
                 </p>
               </div>
 
@@ -722,31 +722,34 @@ export function App() {
                         className="h-2 w-2 rounded-full"
                         style={{ backgroundColor: profile.accentHex }}
                       />
-                      <span>{profile.name}</span>
+                      <span>{profile.tabLabel}</span>
                     </button>
                   );
                 })}
               </div>
 
-              <input
-                type="text"
-                maxLength={48}
-                value={passengerName}
-                onChange={(e) => {
-                  setPassengerName(e.target.value);
-                  setIsConfirmed(false);
-                }}
-                placeholder="Hoặc tự nhập tên / biệt danh của bạn..."
-                className="mt-3 w-full rounded-xl border border-white/12 bg-white/[0.03] px-4 py-2.5 text-sm text-white placeholder-[#738F81] outline-none transition focus:border-[#D8B162]"
-              />
-
-              {guestProfile && (
-                <div className="mt-3 rounded-xl border border-[#D8B162]/25 bg-[#D8B162]/[0.06] px-4 py-3 text-xs leading-relaxed text-[#E9DFC9]">
-                  <span className="font-mono text-[10px] font-semibold tracking-wider text-[#D8B162] uppercase">
-                    Đặc quyền riêng —{' '}
-                  </span>
-                  <span>{guestProfile.vipPerk}</span>
+              {guestProfile ? (
+                <div className="mt-3.5 space-y-2 rounded-xl border border-[#D8B162]/30 bg-[#D8B162]/[0.06] px-4 py-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] font-semibold tracking-wider text-[#95B0A2] uppercase">
+                      Hành khách
+                    </span>
+                    <span className="font-mono text-[10px] font-semibold text-[#D8B162]">
+                      {guestProfile.ticketClass}
+                    </span>
+                  </div>
+                  <p className="text-base font-bold text-[#FAF4E8]">{guestProfile.name}</p>
+                  <p className="border-t border-white/10 pt-2 text-xs leading-relaxed text-[#E9DFC9]">
+                    <span className="font-mono text-[10px] font-semibold tracking-wider text-[#D8B162] uppercase">
+                      Đặc quyền riêng —{' '}
+                    </span>
+                    <span>{guestProfile.vipPerk}</span>
+                  </p>
                 </div>
+              ) : (
+                <p className="mt-3 rounded-xl border border-dashed border-white/12 bg-white/[0.02] px-4 py-3 text-xs text-[#8AA698]">
+                  Chọn 1 trong các tên phía trên để hiển thị đầy đủ tên và đặc quyền riêng của bạn.
+                </p>
               )}
             </div>
 
