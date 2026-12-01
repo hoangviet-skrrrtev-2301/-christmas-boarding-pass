@@ -12,42 +12,37 @@
   }
 
   body {
-    background-color: #091611;
-    color: #faf5ec;
+    background-color: #0a1612;
+    color: #f8f4ec;
     font-family: var(--font-sans);
     overflow-x: hidden;
   }
 }
 
-/* Subtle festive dot/paper texture for the boarding pass */
-.paper-texture {
+.paper-card {
   background-color: #faf4e8;
-  background-image: radial-gradient(rgba(180, 145, 95, 0.14) 1px, transparent 0);
-  background-size: 16px 16px;
 }
 
-/* Ticket tear-off notches */
 .ticket-notch-left,
 .ticket-notch-right {
   position: absolute;
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   border-radius: 9999px;
-  background-color: #0c1d16;
+  background-color: #0a1612;
   z-index: 10;
 }
 
-/* Custom scrollbar */
 ::-webkit-scrollbar {
-  width: 8px;
+  width: 7px;
 }
 ::-webkit-scrollbar-track {
-  background: #091611;
+  background: #0a1612;
 }
 ::-webkit-scrollbar-thumb {
-  background: #1f4234;
+  background: #1d3c2f;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #d4a853;
+  background: #d8b162;
 }

@@ -36,37 +36,34 @@ export function CountdownBoard() {
 
   if (timeLeft.isPast) {
     return (
-      <div className="inline-flex items-center gap-2 rounded-full border border-[#D4A853]/40 bg-[#132A20]/80 px-5 py-2.5 text-sm font-medium text-[#F3D28B]">
-        🎄 Giáng Sinh đã đến rồi — Chúc cả nhóm một mùa lễ thật rực rỡ!
-      </div>
+      <span className="font-mono text-xs font-medium tracking-wider text-[#E6C782]">
+        🎄 Giáng Sinh đã đến rồi!
+      </span>
     );
   }
 
-  const cells = [
-    { label: 'NGÀY', value: String(timeLeft.days).padStart(2, '0') },
-    { label: 'GIỜ', value: String(timeLeft.hours).padStart(2, '0') },
-    { label: 'PHÚT', value: String(timeLeft.minutes).padStart(2, '0') },
-    { label: 'GIÂY', value: String(timeLeft.seconds).padStart(2, '0') },
+  const parts = [
+    { label: 'ngày', value: String(timeLeft.days).padStart(2, '0') },
+    { label: 'giờ', value: String(timeLeft.hours).padStart(2, '0') },
+    { label: 'phút', value: String(timeLeft.minutes).padStart(2, '0') },
+    { label: 'giây', value: String(timeLeft.seconds).padStart(2, '0') },
   ];
 
   return (
-    <div className="inline-flex flex-col items-center gap-2.5">
-      <span className="font-mono text-[11px] font-semibold tracking-[0.22em] text-[#D4A853]/90 uppercase">
-        COUNTDOWN TO CHRISTMAS EVE • 24 DEC 2026
+    <div className="inline-flex items-center gap-3 rounded-full border border-white/10 bg-white/[0.04] px-5 py-2 backdrop-blur-md">
+      <span className="hidden font-mono text-[11px] tracking-[0.14em] text-[#D8B162] uppercase sm:inline">
+        Còn
       </span>
-      <div className="grid grid-cols-4 gap-2.5 sm:gap-3.5">
-        {cells.map((cell) => (
-          <div
-            key={cell.label}
-            className="relative flex min-w-[66px] flex-col items-center rounded-xl border border-[#D4A853]/25 bg-[#0F241B]/90 px-3 py-2.5 shadow-lg shadow-black/30 backdrop-blur-md sm:min-w-[82px] sm:py-3"
-          >
-            <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-black/35" />
-            <span className="font-mono text-2xl font-bold tracking-tight text-[#FAF5EC] sm:text-3xl">
-              {cell.value}
+      <div className="flex items-center gap-2.5 sm:gap-3.5">
+        {parts.map((p, idx) => (
+          <div key={p.label} className="flex items-baseline gap-1">
+            <span className="font-mono text-base font-bold text-[#FAF5EC] sm:text-lg">
+              {p.value}
             </span>
-            <span className="mt-1 font-mono text-[10px] font-semibold tracking-[0.16em] text-[#A8C2B5]">
-              {cell.label}
-            </span>
+            <span className="text-[11px] text-[#95B0A2]">{p.label}</span>
+            {idx < parts.length - 1 && (
+              <span className="ml-1.5 text-white/20 sm:ml-2.5">·</span>
+            )}
           </div>
         ))}
       </div>
