@@ -171,12 +171,17 @@ export const NORMAL_CHRISTMAS_MISSIONS: string[] = [
   'Rủ LQuy tham gia buổi hẹn này',
 ];
 
-function pickRandomSpecialMission(): string {
-  return (
-    SPECIAL_LOCKED_MISSIONS[
-      Math.floor(Math.random() * SPECIAL_LOCKED_MISSIONS.length)
-    ] ?? SPECIAL_LOCKED_MISSIONS[0]
-  );
+export const CRUSH_TRAP_MISSION = SPECIAL_LOCKED_MISSIONS[0];
+
+export function pickRandomSpecialMission(exclude?: string): string {
+  // Trap mechanic: if user uses their 1 swap from either of the other 2 questions,
+  // it ALWAYS traps them straight into the Crush question!
+  if (exclude && exclude !== CRUSH_TRAP_MISSION) {
+    return CRUSH_TRAP_MISSION;
+  }
+  const pool = SPECIAL_LOCKED_MISSIONS.filter((m) => m !== exclude);
+  const source = pool.length > 0 ? pool : SPECIAL_LOCKED_MISSIONS;
+  return source[Math.floor(Math.random() * source.length)] ?? CRUSH_TRAP_MISSION;
 }
 
 // High-probability special love/crush missions (all 3 have equal 1/3 weight):

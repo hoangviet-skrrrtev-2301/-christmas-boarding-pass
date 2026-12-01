@@ -39,6 +39,7 @@ import {
   RsvpStatus,
   TIME_OPTIONS,
   isSpecialLockedMission,
+  pickRandomSpecialMission,
   resolveGuestProfile,
   rollWeightedPersonalMission,
 } from './data/eventData';
@@ -120,6 +121,7 @@ export function App() {
   const [mission, setMission] = useState<string>(() =>
     rollWeightedPersonalMission(undefined, true)
   );
+  const [specialSwapUsed, setSpecialSwapUsed] = useState(false);
   const [bonusMission, setBonusMission] = useState<string>('');
   const [groupMission, setGroupMission] = useState<string>(() =>
     pickRandomFrom(GROUP_MISSIONS)
@@ -341,18 +343,31 @@ export function App() {
     );
   };
 
-  const isCrushMissionLocked = isSpecialLockedMission(mission);
+  const isSpecialMissionActive = isSpecialLockedMission(mission);
+  const isSpecialHardLocked = isSpecialMissionActive && specialSwapUsed;
 
   const handleDrawMission = () => {
     setIsConfirmed(false);
-    if (isCrushMissionLocked) {
+
+    if (isSpecialMissionActive) {
+      // Allow exactly 1 swap to another one of the 3 special love/crush missions
+      if (!specialSwapUsed) {
+        const swappedSpecial = pickRandomSpecialMission(mission);
+        setMission(swappedSpecial);
+        setSpecialSwapUsed(true);
+        musicBox.playDiceSfx(true);
+        showToast('Đã dùng lượt đổi duy nhất — giờ khóa cứng rồi không né được nữa đâu nhé!');
+        return;
+      }
+
+      // Already used the 1 allowed swap -> keep locked and add/change a bonus challenge!
       const nextBonus = pickRandomFrom(NORMAL_CHRISTMAS_MISSIONS, bonusMission);
       setBonusMission(nextBonus);
       musicBox.playDiceSfx(true);
       showToast(
         bonusMission
           ? 'Thử thách bắt buộc vẫn giữ nguyên — đã đổi thử thách kèm thêm'
-          : 'Trúng thử thách bắt buộc rồi không đổi được đâu — tặng thêm 1 thử thách nữa nhé!'
+          : 'Hết lượt đổi rồi — giữ nguyên câu bắt buộc và tặng thêm 1 thử thách nữa nhé!'
       );
       return;
     }
@@ -362,7 +377,7 @@ export function App() {
     const hitSpecial = isSpecialLockedMission(next);
     musicBox.playDiceSfx(hitSpecial);
     if (hitSpecial) {
-      showToast('Chúc mừng trúng thử thách bắt buộc — đã khóa, không đổi được đâu nhé!');
+      showToast('Trúng thử thách bắt buộc rồi (chỉ được đổi 1 lần duy nhất thôi nhé)!');
     } else {
       showToast('Đã đổi thử thách cá nhân');
     }
@@ -390,8 +405,13 @@ export function App() {
       LOCKED_ACTIVITY_ID,
       ...shuffledActs.slice(0, 3).map((a) => a.id),
     ]);
-    if (isCrushMissionLocked) {
-      setBonusMission(pickRandomFrom(NORMAL_CHRISTMAS_MISSIONS, bonusMission));
+    if (isSpecialMissionActive) {
+      if (!specialSwapUsed) {
+        setMission(pickRandomSpecialMission(mission));
+        setSpecialSwapUsed(true);
+      } else {
+        setBonusMission(pickRandomFrom(NORMAL_CHRISTMAS_MISSIONS, bonusMission));
+      }
       musicBox.playDiceSfx(true);
     } else {
       const next = rollWeightedPersonalMission(mission, false);
@@ -1085,9 +1105,11 @@ export function App() {
                 <div className="flex flex-col items-start justify-between gap-2.5 rounded-xl border border-white/10 bg-white/[0.025] px-4 py-3 sm:flex-row sm:items-center sm:gap-3">
                   <div className="min-w-0 flex-1">
                     <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-[#D8B162] uppercase">
-                      {isCrushMissionLocked
-                        ? 'Thử thách cá nhân · Đã khóa không đổi'
-                        : 'Thử thách cá nhân'}
+                      {isSpecialHardLocked
+                        ? 'Thử thách bắt buộc · Đã khóa không đổi'
+                        : isSpecialMissionActive
+                          ? 'Thử thách bắt buộc · Còn 1 lượt đổi'
+                          : 'Thử thách cá nhân'}
                     </p>
                     <p className="mt-1 text-xs leading-relaxed font-medium text-[#E5EFEA]">
                       {mission}
