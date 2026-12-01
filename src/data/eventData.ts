@@ -39,7 +39,7 @@ export const EVENT_CONFIG = {
   targetCountdownISO: '2026-12-24T19:00:00+07:00',
   heroHeadline: 'Giáng Sinh Này Đi Đâu?',
   heroSubheadline:
-    'Chọn thời gian, địa điểm và hoạt động bạn thích để nhận ngay tấm Christmas Boarding Pass mang tên mình.',
+    'Tự ghép lịch trình nhiều điểm đến và hoạt động bạn thích để nhận ngay tấm Christmas Boarding Pass mang tên mình.',
 };
 
 export const DRESS_CODE: DressCodeItem[] = [
@@ -90,28 +90,20 @@ export const TIME_OPTIONS: TimeOption[] = [
 
 export const LOCATION_OPTIONS: LocationOption[] = [
   {
-    id: 'cafe',
-    code: 'CAF',
-    name: 'Cà Phê Concept Noel',
-    subtitle: 'Cây thông lớn, cacao nóng & bánh quy gừng',
-    budget: '~100k',
-    emoji: '☕',
-  },
-  {
     id: 'bbq',
     code: 'BBQ',
-    name: 'Tiệc Nướng / Lẩu',
-    subtitle: 'Quây quần bếp nướng ấm cúng đêm đông',
+    name: 'Đi Ăn Nướng / Lẩu',
+    subtitle: 'Quây quần bếp nướng xèo xèo ấm cúng đêm đông',
     budget: '~300k',
     emoji: '🍖',
   },
   {
-    id: 'home',
-    code: 'HOM',
-    name: 'Home Party',
-    subtitle: 'Nấu ăn chung, bật nhạc & xem phim Noel',
-    budget: '~180k',
-    emoji: '🏡',
+    id: 'cafe',
+    code: 'CAF',
+    name: 'Quán Cà Phê Noel',
+    subtitle: 'Cây thông lớn, cacao nóng & góc sống ảo',
+    budget: '~100k',
+    emoji: '☕',
   },
   {
     id: 'street',
@@ -121,15 +113,45 @@ export const LOCATION_OPTIONS: LocationOption[] = [
     budget: '~120k',
     emoji: '✨',
   },
+  {
+    id: 'home',
+    code: 'HOM',
+    name: 'Home Party',
+    subtitle: 'Tự nấu ăn chung, bật nhạc & quẩy tới khuya',
+    budget: '~180k',
+    emoji: '🏡',
+  },
+  {
+    id: 'cinema',
+    code: 'CIN',
+    name: 'Rạp Chiếu Phim',
+    subtitle: 'Xem phim mùa lễ hội kèm bắp nước ấm áp',
+    budget: '~150k',
+    emoji: '🎬',
+  },
+  {
+    id: 'pub',
+    code: 'BAR',
+    name: 'Hidden Bar / Rooftop',
+    subtitle: 'Nhâm nhi cocktail đêm đông, nhạc acoustic chill',
+    budget: '~250k',
+    emoji: '🍸',
+  },
 ];
 
 export const ACTIVITY_OPTIONS: ActivityOption[] = [
   { id: 'secret-santa', name: 'Đổi quà Secret Santa', shortName: 'Secret Santa', emoji: '🎁' },
   { id: 'photobooth', name: 'Chụp Photobooth', shortName: 'Photobooth', emoji: '📸' },
   { id: 'boardgame', name: 'Boardgame / Ma Sói', shortName: 'Boardgame', emoji: '🎲' },
+  { id: 'checkin-tree', name: 'Chụp ảnh cây thông', shortName: 'Chụp ảnh Noel', emoji: '📷' },
   { id: 'movie', name: 'Xem phim Giáng Sinh', shortName: 'Phim Noel', emoji: '🎬' },
   { id: 'drinks', name: 'Cacao nóng / Mulled Wine', shortName: 'Cacao & Wine', emoji: '🍷' },
   { id: 'karaoke', name: 'Hát Acoustic / Karaoke', shortName: 'Karaoke', emoji: '🎤' },
+  { id: 'dessert', name: 'Ăn bánh ngọt / tráng miệng', shortName: 'Bánh ngọt', emoji: '🧁' },
+  { id: 'cookies', name: 'Trang trí bánh quy gừng', shortName: 'Bánh quy gừng', emoji: '🍪' },
+  { id: 'year-recap', name: 'Tổng kết năm & tâm sự', shortName: 'Tổng kết năm', emoji: '💬' },
+  { id: 'bowling', name: 'Bowling / Bida giải trí', shortName: 'Bowling / Bida', emoji: '🎳' },
+  { id: 'night-ride', name: 'Lượn phố đêm hóng gió', shortName: 'Lượn phố đêm', emoji: '🛵' },
 ];
 
 export type RsvpStatus = 'going' | 'maybe' | 'declined';

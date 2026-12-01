@@ -13,7 +13,7 @@ import {
 interface BoardingPassCardProps {
   passengerName: string;
   selectedTime: TimeOption;
-  selectedLocation: LocationOption;
+  selectedLocations: LocationOption[];
   selectedActivityIds: string[];
   status: RsvpStatus;
   note: string;
@@ -54,7 +54,7 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
     {
       passengerName,
       selectedTime,
-      selectedLocation,
+      selectedLocations,
       selectedActivityIds,
       status,
       note,
@@ -70,6 +70,15 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
     );
     const statusInfo = STATUS_META[status];
 
+    const destinationHeadline =
+      selectedLocations.length === 0
+        ? 'FLEX'
+        : selectedLocations.length === 1
+          ? selectedLocations[0].code
+          : selectedLocations.length === 2
+            ? `${selectedLocations[0].code} · ${selectedLocations[1].code}`
+            : `${selectedLocations[0].code} +${selectedLocations.length - 1}`;
+
     return (
       <div
         ref={ref}
@@ -81,7 +90,7 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
             <Snowflake className="h-4.5 w-4.5 text-[#F5D692]" />
             <div>
               <p className="font-mono text-[9px] font-semibold tracking-[0.22em] text-[#F5D692] uppercase">
-                BOARDING PASS
+                {selectedLocations.length > 1 ? 'MULTI-STOP PASS' : 'BOARDING PASS'}
               </p>
               <p className="font-serif text-base font-bold tracking-wide text-white">
                 {EVENT_CONFIG.brandName} 2026
@@ -111,18 +120,25 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
               </p>
             </div>
 
-            <div className="flex flex-1 items-center gap-2 px-3">
-              <div className="h-px flex-1 border-b border-dashed border-[#C5B293]" />
-              <Plane className="h-4 w-4 rotate-45 text-[#B92B27]" />
-              <div className="h-px flex-1 border-b border-dashed border-[#C5B293]" />
+            <div className="flex flex-1 flex-col items-center px-2">
+              <div className="flex w-full items-center gap-2">
+                <div className="h-px flex-1 border-b border-dashed border-[#C5B293]" />
+                <Plane className="h-4 w-4 rotate-45 text-[#B92B27]" />
+                <div className="h-px flex-1 border-b border-dashed border-[#C5B293]" />
+              </div>
+              {selectedLocations.length > 1 && (
+                <span className="mt-1 font-mono text-[9px] font-semibold text-[#164234]">
+                  {selectedLocations.length} CHẶNG
+                </span>
+              )}
             </div>
 
             <div className="text-right">
               <p className="font-mono text-[9px] font-semibold tracking-[0.16em] text-[#857761] uppercase">
                 TO
               </p>
-              <p className="font-mono text-2xl font-bold text-[#B92B27]">
-                {selectedLocation.code}
+              <p className="font-mono text-xl font-bold text-[#B92B27] sm:text-2xl">
+                {destinationHeadline}
               </p>
             </div>
           </div>
@@ -169,20 +185,36 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
               </p>
             </div>
 
+            {/* Multi-stop Route Stops */}
             <div className="col-span-3">
               <p className="font-mono text-[9px] font-semibold tracking-[0.15em] text-[#857761] uppercase">
-                DESTINATION
+                {selectedLocations.length > 1 ? 'ITINERARY STOPS' : 'DESTINATION'}
               </p>
-              <p className="mt-0.5 text-xs font-bold text-[#1A2F26]">
-                {selectedLocation.emoji} {selectedLocation.name}
-              </p>
+              {selectedLocations.length > 0 ? (
+                <div className="mt-1.5 flex flex-wrap items-center gap-y-1 text-xs font-bold text-[#1A2F26]">
+                  {selectedLocations.map((loc, idx) => (
+                    <span key={loc.id} className="inline-flex items-center">
+                      <span>
+                        {loc.emoji} {loc.name}
+                      </span>
+                      {idx < selectedLocations.length - 1 && (
+                        <span className="mx-1.5 font-mono text-[#B92B27]">→</span>
+                      )}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-0.5 text-xs italic text-[#857761]">
+                  Đi đâu cũng được, theo số đông!
+                </p>
+              )}
             </div>
           </div>
 
           {/* Activities */}
           <div className="mt-4 border-t border-[#E5D8BF] pt-3.5">
             <p className="font-mono text-[9px] font-semibold tracking-[0.15em] text-[#857761] uppercase">
-              ACTIVITIES
+              ACTIVITIES ({chosenActivities.length})
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {chosenActivities.length > 0 ? (

@@ -21,6 +21,7 @@ import {
   DRESS_CODE,
   EVENT_CONFIG,
   LOCATION_OPTIONS,
+  LocationOption,
   RsvpStatus,
   TIME_OPTIONS,
 } from './data/eventData';
@@ -53,10 +54,11 @@ export function App() {
   const [musicOn, setMusicOn] = useState(false);
 
   const [selectedTimeId, setSelectedTimeId] = useState<string>(TIME_OPTIONS[1].id);
-  const [selectedLocationId, setSelectedLocationId] = useState<string>(LOCATION_OPTIONS[1].id);
+  const [selectedLocationIds, setSelectedLocationIds] = useState<string[]>(['bbq', 'cafe']);
   const [selectedActivityIds, setSelectedActivityIds] = useState<string[]>([
     'secret-santa',
     'photobooth',
+    'checkin-tree',
   ]);
 
   const [passengerName, setPassengerName] = useState('');
@@ -81,7 +83,12 @@ export function App() {
 
     if (qName) setPassengerName(qName);
     if (qTime && TIME_OPTIONS.some((t) => t.id === qTime)) setSelectedTimeId(qTime);
-    if (qLoc && LOCATION_OPTIONS.some((l) => l.id === qLoc)) setSelectedLocationId(qLoc);
+    if (qLoc) {
+      const validLocs = qLoc
+        .split(',')
+        .filter((id) => LOCATION_OPTIONS.some((l) => l.id === id));
+      if (validLocs.length > 0) setSelectedLocationIds(validLocs);
+    }
     if (qAct) {
       const valid = qAct
         .split(',')
@@ -130,20 +137,34 @@ export function App() {
     [selectedTimeId]
   );
 
-  const selectedLocation = useMemo(
-    () => LOCATION_OPTIONS.find((l) => l.id === selectedLocationId) ?? LOCATION_OPTIONS[0],
-    [selectedLocationId]
-  );
+  // Preserve click order so the ticket reflects the user's hangout route (Chặng 1 -> Chặng 2...)
+  const selectedLocations = useMemo<LocationOption[]>(() => {
+    return selectedLocationIds
+      .map((id) => LOCATION_OPTIONS.find((l) => l.id === id))
+      .filter((loc): loc is LocationOption => Boolean(loc));
+  }, [selectedLocationIds]);
+
+  const primaryLocCode = selectedLocations[0]?.code ?? 'FLX';
 
   const seat = useMemo(
-    () => generateSeat(`${passengerName || 'GUEST'}-${selectedLocationId}-${selectedTimeId}`),
-    [passengerName, selectedLocationId, selectedTimeId]
+    () =>
+      generateSeat(
+        `${passengerName || 'GUEST'}-${selectedLocationIds.join(',')}-${selectedTimeId}`
+      ),
+    [passengerName, selectedLocationIds, selectedTimeId]
   );
 
   const bookingCode = useMemo(
-    () => generateBookingCode(passengerName, selectedLocation.code, selectedTimeId),
-    [passengerName, selectedLocation.code, selectedTimeId]
+    () => generateBookingCode(passengerName, primaryLocCode, selectedTimeId),
+    [passengerName, primaryLocCode, selectedTimeId]
   );
+
+  const toggleLocation = (id: string) => {
+    setIsConfirmed(false);
+    setSelectedLocationIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
 
   const toggleActivity = (id: string) => {
     setIsConfirmed(false);
@@ -154,13 +175,15 @@ export function App() {
 
   const handleRandomize = () => {
     const randTime = TIME_OPTIONS[Math.floor(Math.random() * TIME_OPTIONS.length)];
-    const randLoc = LOCATION_OPTIONS[Math.floor(Math.random() * LOCATION_OPTIONS.length)];
+    const shuffledLocs = [...LOCATION_OPTIONS].sort(() => Math.random() - 0.5);
+    const chosenLocs = shuffledLocs.slice(0, 2);
     const shuffledActs = [...ACTIVITY_OPTIONS].sort(() => Math.random() - 0.5);
+
     setSelectedTimeId(randTime.id);
-    setSelectedLocationId(randLoc.id);
-    setSelectedActivityIds(shuffledActs.slice(0, 3).map((a) => a.id));
+    setSelectedLocationIds(chosenLocs.map((l) => l.id));
+    setSelectedActivityIds(shuffledActs.slice(0, 4).map((a) => a.id));
     setIsConfirmed(false);
-    showToast(`🎲 Gợi ý: ${randTime.shortDate} · ${randLoc.name}`);
+    showToast(`🎲 Combo gợi ý: ${chosenLocs.map((l) => l.name).join(' → ')}`);
   };
 
   const handleConfirmTicket = (e: React.FormEvent) => {
@@ -183,7 +206,11 @@ export function App() {
     const url = new URL(window.location.href);
     url.searchParams.set('name', passengerName.trim() || 'Bạn Thân');
     url.searchParams.set('time', selectedTimeId);
-    url.searchParams.set('loc', selectedLocationId);
+    if (selectedLocationIds.length > 0) {
+      url.searchParams.set('loc', selectedLocationIds.join(','));
+    } else {
+      url.searchParams.delete('loc');
+    }
     url.searchParams.set('act', selectedActivityIds.join(','));
     url.searchParams.set('status', status);
     if (note.trim()) url.searchParams.set('note', note.trim());
@@ -199,6 +226,10 @@ export function App() {
         : status === 'maybe'
           ? '90% sẽ đi ✨'
           : 'Tiếc quá bận mất rồi ⛄';
+    const locRoute =
+      selectedLocations.length > 0
+        ? selectedLocations.map((l) => `${l.emoji} ${l.name}`).join(' → ')
+        : 'Đi đâu cũng được';
     const actList = ACTIVITY_OPTIONS.filter((a) => selectedActivityIds.includes(a.id))
       .map((a) => `${a.emoji} ${a.shortName}`)
       .join(', ');
@@ -207,8 +238,8 @@ export function App() {
       `🎟️ XMAS EXPRESS 2026 — BOARDING PASS`,
       `👤 ${passengerName.trim() || 'Thành viên'} (Ghế ${seat}) — ${statusText}`,
       `🗓️ ${selectedTime.dayOfWeek}, ${selectedTime.dateLabel} · ${selectedTime.time}`,
-      `📍 ${selectedLocation.emoji} ${selectedLocation.name}`,
-      `🎉 ${actList || 'Tùy cơ ứng biến'}`,
+      `📍 Lịch trình: ${locRoute}`,
+      `🎉 Hoạt động: ${actList || 'Tùy cơ ứng biến'}`,
       note.trim() ? `💌 "${note.trim()}"` : null,
       `🔗 ${buildShareUrl()}`,
     ]
@@ -405,26 +436,31 @@ export function App() {
               </div>
             </div>
 
-            {/* 02. LOCATION */}
+            {/* 02. MULTI-SELECT LOCATIONS */}
             <div>
-              <div className="mb-3.5 flex items-baseline justify-between">
-                <h2 className="font-serif text-xl font-bold text-[#FAF4E8]">
-                  2. Chọn địa điểm
-                </h2>
-                <span className="font-mono text-[11px] text-[#8AA698]">CHỌN 1</span>
+              <div className="mb-3.5 flex items-baseline justify-between gap-2">
+                <div>
+                  <h2 className="font-serif text-xl font-bold text-[#FAF4E8]">
+                    2. Ghép địa điểm đi chơi
+                  </h2>
+                  <p className="mt-0.5 text-xs text-[#8AA698]">
+                    Có thể chọn nhiều điểm theo thứ tự (vd: Đi ăn → Cà phê → Dạo phố)
+                  </p>
+                </div>
+                <span className="shrink-0 font-mono text-[11px] text-[#D8B162]">
+                  CHỌN NHIỀU ({selectedLocationIds.length})
+                </span>
               </div>
 
               <div className="grid gap-2.5 sm:grid-cols-2">
                 {LOCATION_OPTIONS.map((loc) => {
-                  const active = selectedLocationId === loc.id;
+                  const orderIndex = selectedLocationIds.indexOf(loc.id);
+                  const active = orderIndex !== -1;
                   return (
                     <button
                       key={loc.id}
                       type="button"
-                      onClick={() => {
-                        setSelectedLocationId(loc.id);
-                        setIsConfirmed(false);
-                      }}
+                      onClick={() => toggleLocation(loc.id)}
                       className={`flex items-start gap-3.5 rounded-2xl border p-4 text-left transition ${
                         active
                           ? 'border-[#D8B162] bg-[#142D22] shadow-lg shadow-black/25'
@@ -439,9 +475,15 @@ export function App() {
                           <h3 className="truncate text-sm font-bold text-[#FAF4E8]">
                             {loc.name}
                           </h3>
-                          <span className="font-mono text-[10px] font-semibold text-[#D8B162]">
-                            {loc.code}
-                          </span>
+                          {active ? (
+                            <span className="shrink-0 rounded-full bg-[#D8B162] px-2 py-0.5 font-mono text-[10px] font-bold text-[#0A1612]">
+                              Chặng {orderIndex + 1}
+                            </span>
+                          ) : (
+                            <span className="shrink-0 font-mono text-[10px] font-semibold text-[#7A9688]">
+                              {loc.code}
+                            </span>
+                          )}
                         </div>
                         <p className="mt-1 text-xs leading-relaxed text-[#95B0A2]">
                           {loc.subtitle}
@@ -462,7 +504,7 @@ export function App() {
                 <h2 className="font-serif text-xl font-bold text-[#FAF4E8]">
                   3. Hoạt động muốn chơi
                 </h2>
-                <span className="font-mono text-[11px] text-[#8AA698]">
+                <span className="font-mono text-[11px] text-[#D8B162]">
                   CHỌN NHIỀU ({selectedActivityIds.length})
                 </span>
               </div>
@@ -475,7 +517,7 @@ export function App() {
                       key={act.id}
                       type="button"
                       onClick={() => toggleActivity(act.id)}
-                      className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold transition ${
+                      className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition ${
                         active
                           ? 'border-[#D8B162] bg-[#D8B162]/15 text-[#FAF4E8]'
                           : 'border-white/10 bg-white/[0.03] text-[#AFC6BA] hover:border-white/25 hover:text-white'
@@ -574,7 +616,7 @@ export function App() {
               ref={ticketRef}
               passengerName={passengerName}
               selectedTime={selectedTime}
-              selectedLocation={selectedLocation}
+              selectedLocations={selectedLocations}
               selectedActivityIds={selectedActivityIds}
               status={status}
               note={note}
