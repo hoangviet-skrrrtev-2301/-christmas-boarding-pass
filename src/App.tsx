@@ -33,6 +33,7 @@ import {
   GROUP_MISSIONS,
   GUEST_PROFILES,
   LOCATION_OPTIONS,
+  LOCKED_ACTIVITY_ID,
   LocationOption,
   NORMAL_CHRISTMAS_MISSIONS,
   RsvpStatus,
@@ -103,6 +104,7 @@ export function App() {
   const [customTime, setCustomTime] = useState<string>(TIME_OPTIONS[1].defaultTime);
   const [selectedLocationIds, setSelectedLocationIds] = useState<string[]>(['bbq', 'cafe']);
   const [selectedActivityIds, setSelectedActivityIds] = useState<string[]>([
+    LOCKED_ACTIVITY_ID,
     'secret-santa',
     'photobooth',
     'checkin-tree',
@@ -171,7 +173,11 @@ export function App() {
       const valid = qAct
         .split(',')
         .filter((id) => ACTIVITY_OPTIONS.some((a) => a.id === id));
-      if (valid.length > 0) setSelectedActivityIds(valid);
+      if (valid.length > 0) {
+        setSelectedActivityIds(
+          valid.includes(LOCKED_ACTIVITY_ID) ? valid : [LOCKED_ACTIVITY_ID, ...valid]
+        );
+      }
     }
     if (qStatus && ['going', 'online', 'maybe', 'declined'].includes(qStatus)) {
       setStatus(qStatus);
@@ -321,6 +327,10 @@ export function App() {
   };
 
   const toggleActivity = (id: string) => {
+    if (id === LOCKED_ACTIVITY_ID) {
+      showToast('Hoạt động mặc định của Nhóm Keke rồi, không tắt được đâu nhé!');
+      return;
+    }
     setIsConfirmed(false);
     setSelectedActivityIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
@@ -365,12 +375,17 @@ export function App() {
     const randTime = TIME_OPTIONS[Math.floor(Math.random() * TIME_OPTIONS.length)];
     const shuffledLocs = [...LOCATION_OPTIONS].sort(() => Math.random() - 0.5);
     const chosenLocs = shuffledLocs.slice(0, 2);
-    const shuffledActs = [...ACTIVITY_OPTIONS].sort(() => Math.random() - 0.5);
+    const shuffledActs = ACTIVITY_OPTIONS.filter((a) => !a.locked).sort(
+      () => Math.random() - 0.5
+    );
 
     setSelectedTimeId(randTime.id);
     setCustomTime(randTime.defaultTime);
     setSelectedLocationIds(chosenLocs.map((l) => l.id));
-    setSelectedActivityIds(shuffledActs.slice(0, 4).map((a) => a.id));
+    setSelectedActivityIds([
+      LOCKED_ACTIVITY_ID,
+      ...shuffledActs.slice(0, 3).map((a) => a.id),
+    ]);
     if (isCrushMissionLocked) {
       setBonusMission(pickRandomFrom(NORMAL_CHRISTMAS_MISSIONS, bonusMission));
       musicBox.playDiceSfx(true);
@@ -569,7 +584,11 @@ export function App() {
     const matchedTime = TIME_OPTIONS.find((t) => t.id === member.timeId);
     setCustomTime(member.customTime || matchedTime?.defaultTime || '19:00');
     setSelectedLocationIds(member.locationIds);
-    setSelectedActivityIds(member.activityIds);
+    setSelectedActivityIds(
+      member.activityIds.includes(LOCKED_ACTIVITY_ID)
+        ? member.activityIds
+        : [LOCKED_ACTIVITY_ID, ...member.activityIds]
+    );
     setNote(member.note);
     setWishlist(member.wishlist || '');
     if (member.mission) {
@@ -1027,19 +1046,27 @@ export function App() {
 
               <div className="flex flex-wrap gap-2">
                 {ACTIVITY_OPTIONS.map((act) => {
-                  const active = selectedActivityIds.includes(act.id);
+                  const active = act.locked || selectedActivityIds.includes(act.id);
                   return (
                     <button
                       key={act.id}
                       type="button"
                       onClick={() => toggleActivity(act.id)}
-                      className={`rounded-full border px-3.5 py-2 text-xs font-medium transition ${
-                        active
-                          ? 'border-[#D8B162] bg-[#D8B162]/15 text-[#FAF4E8]'
-                          : 'border-white/10 bg-white/[0.02] text-[#AFC6BA] hover:border-white/25 hover:text-white'
+                      aria-pressed={active}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium transition ${
+                        act.locked
+                          ? 'cursor-not-allowed border-[#D8B162]/80 bg-[#D8B162]/20 font-semibold text-[#FAF4E8]'
+                          : active
+                            ? 'border-[#D8B162] bg-[#D8B162]/15 text-[#FAF4E8]'
+                            : 'border-white/10 bg-white/[0.02] text-[#AFC6BA] hover:border-white/25 hover:text-white'
                       }`}
                     >
-                      {act.name}
+                      <span>{act.name}</span>
+                      {act.locked && (
+                        <span className="rounded bg-[#D8B162]/25 px-1.5 py-0.5 font-mono text-[9px] font-bold tracking-wider text-[#F5D692] uppercase">
+                          Mặc định
+                        </span>
+                      )}
                     </button>
                   );
                 })}

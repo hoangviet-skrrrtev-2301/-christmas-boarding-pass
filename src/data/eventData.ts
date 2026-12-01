@@ -24,6 +24,7 @@ export interface ActivityOption {
   id: string;
   name: string;
   shortName: string;
+  locked?: boolean;
 }
 
 export interface DressCodeItem {
@@ -148,6 +149,10 @@ export const NORMAL_CHRISTMAS_MISSIONS: string[] = [
   'Chia sẻ 1 mục tiêu nhỏ bạn muốn làm trong năm 2027',
   'Đoán xem ai sẽ là người đến muộn nhất hôm đi chơi',
   'Gợi ý 1 bộ phim hoặc bài hát hợp không khí đêm Noel',
+  'Kể lại một khoảnh khắc ngớ ngẩn, lú lẫn hoặc tự làm khó bản thân trong năm 2026',
+  'Chọn 1 người bất kỳ trong nhóm, nhìn thẳng vào mắt nhau trong 15 giây; ai bật cười trước phải trả lời 1 câu hỏi "hơi nhạy cảm" do cả bàn đặt ra',
+  'Xếp hạng 6 thành viên Nhóm Keke từ "lụy tình nhất" đến "vô tâm nhất" và nêu ví dụ minh họa cho người đứng đầu bảng.',
+  'Rủ LQuy tham gia buổi hẹn này',
 ];
 
 // High-probability crush mission:
@@ -273,7 +278,15 @@ export const LOCATION_OPTIONS: LocationOption[] = [
   },
 ];
 
+export const LOCKED_ACTIVITY_ID = 'people-watching';
+
 export const ACTIVITY_OPTIONS: ActivityOption[] = [
+  {
+    id: LOCKED_ACTIVITY_ID,
+    name: 'Xem người ta yêu nhau kìa',
+    shortName: 'Xem người ta yêu nhau kìa',
+    locked: true,
+  },
   { id: 'secret-santa', name: 'Đổi quà Secret Santa', shortName: 'Secret Santa' },
   { id: 'photobooth', name: 'Chụp Photobooth', shortName: 'Photobooth' },
   { id: 'boardgame', name: 'Chơi Boardgame', shortName: 'Boardgame' },
@@ -285,7 +298,6 @@ export const ACTIVITY_OPTIONS: ActivityOption[] = [
   { id: 'year-recap', name: 'Tổng kết năm & tâm sự', shortName: 'Tổng kết năm' },
   { id: 'bowling', name: 'Chơi Bowling / Chơi Bida', shortName: 'Bowling / Bida' },
   { id: 'night-ride', name: 'Lượn phố đêm', shortName: 'Lượn phố đêm' },
-  { id: 'people-watching', name: 'Xem người khác yêu nhau', shortName: 'Xem người yêu nhau' },
 ];
 
 export type RsvpStatus = 'going' | 'online' | 'maybe' | 'declined';
