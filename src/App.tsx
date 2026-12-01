@@ -35,10 +35,10 @@ import {
   LOCATION_OPTIONS,
   LOCKED_ACTIVITY_ID,
   LocationOption,
-  NORMAL_CHRISTMAS_MISSIONS,
   RsvpStatus,
   TIME_OPTIONS,
   isSpecialLockedMission,
+  pickBonusMission,
   pickRandomSpecialMission,
   resolveGuestProfile,
   rollWeightedPersonalMission,
@@ -360,8 +360,8 @@ export function App() {
         return;
       }
 
-      // Already used the 1 allowed swap -> keep locked and add/change a bonus challenge!
-      const nextBonus = pickRandomFrom(NORMAL_CHRISTMAS_MISSIONS, bonusMission);
+      // Already used the 1 allowed swap -> keep locked and add/change a bonus challenge (including the other 2 love questions!)
+      const nextBonus = pickBonusMission(mission, bonusMission);
       setBonusMission(nextBonus);
       musicBox.playDiceSfx(true);
       showToast(
@@ -410,7 +410,7 @@ export function App() {
         setMission(pickRandomSpecialMission(mission));
         setSpecialSwapUsed(true);
       } else {
-        setBonusMission(pickRandomFrom(NORMAL_CHRISTMAS_MISSIONS, bonusMission));
+        setBonusMission(pickBonusMission(mission, bonusMission));
       }
       musicBox.playDiceSfx(true);
     } else {

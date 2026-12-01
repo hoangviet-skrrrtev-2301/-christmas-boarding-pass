@@ -187,6 +187,14 @@ export function pickRandomSpecialMission(exclude?: string): string {
 // High-probability special love/crush missions (all 3 have equal 1/3 weight):
 // - On initial load (isInitial=true): ~68% chance to land directly on one of the 3 special missions.
 // - On reroll (isInitial=false): 100% guaranteed to land on one of the 3 special missions and lock!
+export function pickBonusMission(lockedMission: string, excludeBonus?: string): string {
+  const otherSpecials = SPECIAL_LOCKED_MISSIONS.filter((m) => m !== lockedMission);
+  const fullPool = [...NORMAL_CHRISTMAS_MISSIONS, ...otherSpecials].filter(
+    (m) => m !== lockedMission && m !== excludeBonus
+  );
+  return fullPool[Math.floor(Math.random() * fullPool.length)] ?? NORMAL_CHRISTMAS_MISSIONS[0];
+}
+
 export function rollWeightedPersonalMission(exclude?: string, isInitial = false): string {
   if (!isInitial && !isSpecialLockedMission(exclude || '')) {
     return pickRandomSpecialMission();
