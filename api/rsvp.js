@@ -101,6 +101,7 @@ export default async function handler(req, res) {
           ? body.activityIds.map((x) => String(x).slice(0, 30)).slice(0, 15)
           : [],
         note: String(body.note || '').trim().slice(0, 120),
+        wishlist: String(body.wishlist || '').trim().slice(0, 160),
         mission: String(body.mission || '').trim().slice(0, 360),
         groupMission: String(body.groupMission || '').trim().slice(0, 220),
         vipPerk: String(body.vipPerk || '').trim().slice(0, 180),

@@ -18,7 +18,12 @@ import { CountdownBoard } from './components/CountdownBoard';
 import { BoardingPassCard } from './components/BoardingPassCard';
 import { EnvelopeIntro } from './components/EnvelopeIntro';
 import { LocationDetailModal } from './components/LocationDetailModal';
-import { FairyLightsBar, FooterWinterScene } from './components/ChristmasDecor';
+import {
+  FairyLightsBar,
+  FooterWinterScene,
+  SantaSleighFlyby,
+} from './components/ChristmasDecor';
+import { TicketTiltFrame } from './components/TicketTiltFrame';
 import {
   ACTIVITY_OPTIONS,
   CrewCheckIn,
@@ -105,7 +110,10 @@ export function App() {
 
   const [status, setStatus] = useState<RsvpStatus>('going');
   const [note, setNote] = useState('');
-  const [mission, setMission] = useState<string>(() => rollWeightedPersonalMission());
+  const [wishlist, setWishlist] = useState('');
+  const [mission, setMission] = useState<string>(() =>
+    rollWeightedPersonalMission(undefined, true)
+  );
   const [bonusMission, setBonusMission] = useState<string>('');
   const [groupMission, setGroupMission] = useState<string>(() =>
     pickRandomFrom(GROUP_MISSIONS)
@@ -134,6 +142,7 @@ export function App() {
     const qAct = params.get('act');
     const qStatus = params.get('status') as RsvpStatus | null;
     const qNote = params.get('note');
+    const qWish = params.get('wish');
     const qMission = params.get('mission');
     const qBonusMission = params.get('bmission');
     const qGroupMission = params.get('gmission');
@@ -167,6 +176,7 @@ export function App() {
       setStatus(qStatus);
     }
     if (qNote) setNote(qNote);
+    if (qWish) setWishlist(qWish);
     if (qMission) setMission(qMission);
     if (qBonusMission) setBonusMission(qBonusMission);
     if (qGroupMission) setGroupMission(qGroupMission);
@@ -323,6 +333,7 @@ export function App() {
     if (isCrushMissionLocked) {
       const nextBonus = pickRandomFrom(NORMAL_CHRISTMAS_MISSIONS, bonusMission);
       setBonusMission(nextBonus);
+      musicBox.playDiceSfx(true);
       showToast(
         bonusMission
           ? 'Thử thách đặc biệt vẫn giữ nguyên — đã đổi thử thách kèm thêm'
@@ -331,9 +342,11 @@ export function App() {
       return;
     }
 
-    const next = rollWeightedPersonalMission(mission);
+    const next = rollWeightedPersonalMission(mission, false);
     setMission(next);
-    if (next === SPECIAL_CRUSH_MISSION) {
+    const hitSpecial = next === SPECIAL_CRUSH_MISSION;
+    musicBox.playDiceSfx(hitSpecial);
+    if (hitSpecial) {
       showToast('Chúc mừng trúng thử thách đặc biệt — đã khóa, không đổi được đâu nhé!');
     } else {
       showToast('Đã đổi thử thách cá nhân');
@@ -343,6 +356,7 @@ export function App() {
   const handleDrawGroupMission = () => {
     setGroupMission(pickRandomFrom(GROUP_MISSIONS, groupMission));
     setIsConfirmed(false);
+    musicBox.playDiceSfx(false);
     showToast('Đã đổi thử thách cho cả Nhóm Keke');
   };
 
@@ -358,8 +372,11 @@ export function App() {
     setSelectedActivityIds(shuffledActs.slice(0, 4).map((a) => a.id));
     if (isCrushMissionLocked) {
       setBonusMission(pickRandomFrom(NORMAL_CHRISTMAS_MISSIONS, bonusMission));
+      musicBox.playDiceSfx(true);
     } else {
-      setMission(rollWeightedPersonalMission(mission));
+      const next = rollWeightedPersonalMission(mission, false);
+      setMission(next);
+      musicBox.playDiceSfx(next === SPECIAL_CRUSH_MISSION);
     }
     setGroupMission(pickRandomFrom(GROUP_MISSIONS, groupMission));
     setIsConfirmed(false);
@@ -375,7 +392,7 @@ export function App() {
       return;
     }
 
-    const activeMission = mission || rollWeightedPersonalMission();
+    const activeMission = mission || rollWeightedPersonalMission(undefined, true);
     const combinedMission = bonusMission
       ? `${activeMission} + ${bonusMission}`
       : activeMission;
@@ -384,6 +401,7 @@ export function App() {
     if (!groupMission) setGroupMission(activeGroupMission);
 
     setIsConfirmed(true);
+    musicBox.playStampSfx();
     confetti({
       particleCount: 80,
       spread: 70,
@@ -400,6 +418,7 @@ export function App() {
       locationIds: selectedLocationIds,
       activityIds: selectedActivityIds,
       note: note.trim(),
+      wishlist: wishlist.trim(),
       mission: combinedMission,
       groupMission: activeGroupMission,
       vipPerk: (guestProfile ?? DEFAULT_GUEST_PROFILE).vipPerk,
@@ -457,6 +476,7 @@ export function App() {
     url.searchParams.set('act', selectedActivityIds.join(','));
     url.searchParams.set('status', status);
     if (note.trim()) url.searchParams.set('note', note.trim());
+    if (wishlist.trim()) url.searchParams.set('wish', wishlist.trim());
     if (mission) url.searchParams.set('mission', mission);
     if (bonusMission) url.searchParams.set('bmission', bonusMission);
     if (groupMission) url.searchParams.set('gmission', groupMission);
@@ -491,6 +511,7 @@ export function App() {
         ? `Thử thách cá nhân: ${bonusMission ? `${mission} + ${bonusMission}` : mission}`
         : null,
       groupMission ? `Thử thách Nhóm Keke: ${groupMission}` : null,
+      wishlist.trim() ? `Wishlist: ${wishlist.trim()}` : null,
       note.trim() ? `Lời nhắn: "${note.trim()}"` : null,
       `Link vé: ${buildShareUrl()}`,
     ]
@@ -549,6 +570,7 @@ export function App() {
     setSelectedLocationIds(member.locationIds);
     setSelectedActivityIds(member.activityIds);
     setNote(member.note);
+    setWishlist(member.wishlist || '');
     if (member.mission) {
       if (member.mission.includes(' + ')) {
         const [first, ...rest] = member.mission.split(' + ');
@@ -615,6 +637,7 @@ export function App() {
   return (
     <div className="relative min-h-screen bg-[#0A1612] text-[#F8F4EC]">
       <SnowfallCanvas intensity={snowIntensity} />
+      <SantaSleighFlyby />
 
       <AnimatePresence>
         {showEnvelope && (
@@ -1042,17 +1065,31 @@ export function App() {
                 ))}
               </div>
 
-              <input
-                type="text"
-                maxLength={90}
-                value={note}
-                onChange={(e) => {
-                  setNote(e.target.value);
-                  setIsConfirmed(false);
-                }}
-                placeholder="Lời nhắn gửi Nhóm Keke (tùy chọn)..."
-                className="w-full rounded-xl border border-white/12 bg-white/[0.03] px-4 py-3 text-sm text-white placeholder-[#738F81] outline-none transition focus:border-[#D8B162]"
-              />
+              <div className="space-y-3">
+                <input
+                  type="text"
+                  maxLength={140}
+                  value={wishlist}
+                  onChange={(e) => {
+                    setWishlist(e.target.value);
+                    setIsConfirmed(false);
+                  }}
+                  placeholder="Wishlist Giáng sinh: điều bạn mong muốn / gợi ý quà Secret Santa (tùy chọn)..."
+                  className="w-full rounded-xl border border-white/12 bg-white/[0.03] px-4 py-3 text-sm text-white placeholder-[#738F81] outline-none transition focus:border-[#D8B162]"
+                />
+
+                <input
+                  type="text"
+                  maxLength={90}
+                  value={note}
+                  onChange={(e) => {
+                    setNote(e.target.value);
+                    setIsConfirmed(false);
+                  }}
+                  placeholder="Lời nhắn gửi Nhóm Keke (tùy chọn)..."
+                  className="w-full rounded-xl border border-white/12 bg-white/[0.03] px-4 py-3 text-sm text-white placeholder-[#738F81] outline-none transition focus:border-[#D8B162]"
+                />
+              </div>
 
               {/* Personal & Group Missions */}
               <div className="space-y-2.5">
@@ -1120,22 +1157,24 @@ export function App() {
               <span className="text-xs text-[#8AA698]">Tự cập nhật khi chọn</span>
             </div>
 
-            <BoardingPassCard
-              ref={ticketRef}
-              passengerName={passengerName}
-              guestProfile={guestProfile}
-              selectedTime={selectedTime}
-              customTime={customTime}
-              selectedLocations={selectedLocations}
-              selectedActivityIds={selectedActivityIds}
-              status={status}
-              note={note}
-              mission={mission}
-              bonusMission={bonusMission}
-              groupMission={groupMission}
-              isConfirmed={isConfirmed}
-              bookingCode={bookingCode}
-            />
+            <TicketTiltFrame>
+              <BoardingPassCard
+                ref={ticketRef}
+                passengerName={passengerName}
+                guestProfile={guestProfile}
+                selectedTime={selectedTime}
+                customTime={customTime}
+                selectedLocations={selectedLocations}
+                selectedActivityIds={selectedActivityIds}
+                status={status}
+                note={note}
+                mission={mission}
+                bonusMission={bonusMission}
+                groupMission={groupMission}
+                isConfirmed={isConfirmed}
+                bookingCode={bookingCode}
+              />
+            </TicketTiltFrame>
 
             {/* Export Actions */}
             <div className="mt-4 grid grid-cols-3 gap-2">
@@ -1314,6 +1353,12 @@ export function App() {
                     {locs.length > 0 && (
                       <p className="mt-3 text-xs font-medium text-[#D6E4DD]">
                         {locs.map((l) => l.name).join(' → ')}
+                      </p>
+                    )}
+
+                    {member.wishlist && (
+                      <p className="mt-2 line-clamp-2 text-[11px] text-[#E9D7AC]">
+                        Wishlist: {member.wishlist}
                       </p>
                     )}
 

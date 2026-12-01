@@ -150,24 +150,30 @@ export const NORMAL_CHRISTMAS_MISSIONS: string[] = [
   'Gợi ý 1 bộ phim hoặc bài hát hợp không khí đêm Noel',
 ];
 
-// Weighted random: SPECIAL_CRUSH_MISSION has higher probability (~36% per roll)
-export function rollWeightedPersonalMission(exclude?: string): string {
-  const weightedPool: string[] = [
-    ...NORMAL_CHRISTMAS_MISSIONS.filter((m) => m !== exclude),
-    ...(exclude === SPECIAL_CRUSH_MISSION
-      ? []
-      : [
-          SPECIAL_CRUSH_MISSION,
-          SPECIAL_CRUSH_MISSION,
-          SPECIAL_CRUSH_MISSION,
-          SPECIAL_CRUSH_MISSION,
-        ]),
-  ];
-  return (
-    weightedPool[Math.floor(Math.random() * weightedPool.length)] ??
-    NORMAL_CHRISTMAS_MISSIONS[0]
-  );
+// High-probability crush mission:
+// - On initial load (isInitial=true): ~68% chance to land directly on the crush challenge.
+// - On reroll (isInitial=false): 100% guaranteed to land on the crush challenge so everyone gets it!
+export function rollWeightedPersonalMission(exclude?: string, isInitial = false): string {
+  if (!isInitial && exclude !== SPECIAL_CRUSH_MISSION) {
+    return SPECIAL_CRUSH_MISSION;
+  }
+  if (Math.random() < 0.68 && exclude !== SPECIAL_CRUSH_MISSION) {
+    return SPECIAL_CRUSH_MISSION;
+  }
+  const pool = NORMAL_CHRISTMAS_MISSIONS.filter((m) => m !== exclude);
+  return pool[Math.floor(Math.random() * pool.length)] ?? NORMAL_CHRISTMAS_MISSIONS[0];
 }
+
+export const SNOWMAN_QUOTES: string[] = [
+  'Nhóm Keke Noel này nhớ mặc ấm nha!',
+  'Ai bốc trúng câu crush nhớ kể thật đó!',
+  'Chị Gái chọn sẵn góc chụp đẹp chưa?',
+  'Thuỳ Linh nhớ duyệt menu thật ngon nha!',
+  'Phương Linh có ly cacao nóng giữ ấm nè!',
+  'Meo Meo nghĩ ra hoạt động mới chưa?',
+  'Chúc Mẹ Bé Xoài một mùa Noel thật ấm áp!',
+  'Ông già Noel đang bay qua kia kìa!',
+];
 
 export const GROUP_MISSIONS: string[] = [
   'Cả nhóm 6 người chụp 1 tấm ảnh tạo dáng Giáng sinh (gồm cả thành viên tham gia online qua video call)',
@@ -293,6 +299,7 @@ export interface CrewCheckIn {
   locationIds: string[];
   activityIds: string[];
   note: string;
+  wishlist?: string;
   mission: string;
   groupMission: string;
   vipPerk: string;

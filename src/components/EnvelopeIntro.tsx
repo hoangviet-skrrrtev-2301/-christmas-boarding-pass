@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { EVENT_CONFIG } from '../data/eventData';
 import { FairyLightsBar, IntroWinterScene } from './ChristmasDecor';
+import { musicBox } from '../utils/musicBox';
 
 interface EnvelopeIntroProps {
   recipientName?: string;
@@ -14,6 +15,9 @@ export function EnvelopeIntro({ recipientName, onOpen }: EnvelopeIntroProps) {
   const triggerOpen = (withMusic: boolean) => {
     if (opening) return;
     setOpening(true);
+    if (withMusic) {
+      musicBox.playEnvelopeChime();
+    }
     window.setTimeout(() => {
       onOpen(withMusic);
     }, 950);
