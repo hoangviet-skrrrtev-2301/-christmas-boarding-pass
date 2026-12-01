@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import confetti from 'canvas-confetti';
-import { toPng } from 'html-to-image';
 import {
   Check,
   Copy,
@@ -44,6 +43,7 @@ import {
   rollWeightedPersonalMission,
 } from './data/eventData';
 import { musicBox } from './utils/musicBox';
+import { renderBoardingPassPng } from './utils/exportTicketPng';
 
 const LOCAL_STORAGE_KEY = 'xmas-express-keke-2026-v2-checkins';
 const QUICK_TIME_PRESETS = ['17:00', '18:30', '19:00', '20:00'];
@@ -553,13 +553,23 @@ export function App() {
   };
 
   const handleDownloadTicket = async () => {
-    if (!ticketRef.current || isDownloading) return;
+    if (isDownloading) return;
     setIsDownloading(true);
     try {
-      const dataUrl = await toPng(ticketRef.current, {
-        cacheBust: true,
-        pixelRatio: 2,
-        backgroundColor: '#0A1612',
+      const dataUrl = await renderBoardingPassPng({
+        passengerName,
+        guestProfile,
+        selectedTime,
+        customTime,
+        selectedLocations,
+        selectedActivityIds,
+        status,
+        note,
+        mission,
+        bonusMission,
+        groupMission,
+        isConfirmed,
+        bookingCode,
       });
       const link = document.createElement('a');
       const slug = (passengerName.trim() || 'keke')
@@ -570,7 +580,7 @@ export function App() {
       link.download = `xmas-keke-pass-${slug}.png`;
       link.href = dataUrl;
       link.click();
-      showToast('Đã tải ảnh vé PNG');
+      showToast('Đã tải ảnh vé HD sắc nét!');
     } catch {
       showToast('Bạn có thể chụp màn hình tấm vé nhé');
     } finally {
