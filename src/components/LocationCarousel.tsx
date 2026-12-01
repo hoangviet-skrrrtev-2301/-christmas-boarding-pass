@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, MapPin } from 'lucide-react';
 import { LocationOption } from '../data/eventData';
 
@@ -9,12 +10,12 @@ interface LocationCarouselProps {
   onOpenMap: (loc: LocationOption) => void;
 }
 
-const COL_GAP = 12;
+const COL_GAP = 14;
 
 /**
- * Zero-rerender 60fps GPU-accelerated infinite-loop multi-column carousel (2 rows per column).
- * Finger drag writes directly to trackRef.style.transform for native-app touch smoothness,
- * while seamless cloned edges loop infinitely in both directions.
+ * Compact 3-row × 1-column infinite-loop horizontal carousel.
+ * Features compact card width, smooth GPU-accelerated button & swipe transitions,
+ * subtle depth focus on the active column, and seamless infinite looping.
  */
 export function LocationCarousel({
   locations,
@@ -34,26 +35,29 @@ export function LocationCarousel({
   const totalCols = columns.length;
   const canLoop = totalCols > 1;
 
+  // Cloned track for seamless infinite wrap: [last, ...all, first, second]
   const trackColumns = useMemo(() => {
-    if (!canLoop) return columns.map((items, i) => ({ key: `col-${i}`, items }));
+    if (!canLoop) {
+      return columns.map((items, i) => ({ key: `col-${i}`, logicalIdx: i, items }));
+    }
     return [
-      { key: 'clone-prev', items: columns[totalCols - 1] },
-      ...columns.map((items, i) => ({ key: `col-${i}`, items })),
-      { key: 'clone-next-0', items: columns[0] },
-      { key: 'clone-next-1', items: columns[1 % totalCols] },
+      { key: 'clone-prev', logicalIdx: totalCols - 1, items: columns[totalCols - 1] },
+      ...columns.map((items, i) => ({ key: `col-${i}`, logicalIdx: i, items })),
+      { key: 'clone-next-0', logicalIdx: 0, items: columns[0] },
+      { key: 'clone-next-1', logicalIdx: 1 % totalCols, items: columns[1 % totalCols] },
     ];
   }, [canLoop, columns, totalCols]);
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
-  const trackRef = useRef<HTMLDivElement | null>(null);
   const [viewportWidth, setViewportWidth] = useState(0);
 
+  // trackIdx = 1 maps to logical column 0 when canLoop is true
   const [trackIdx, setTrackIdx] = useState(canLoop ? 1 : 0);
-  const [animate, setAnimate] = useState(true);
+  const [instantSnap, setInstantSnap] = useState(false);
+  const [dragPx, setDragPx] = useState(0);
 
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const dragAxisRef = useRef<'x' | 'y' | null>(null);
-  const dragDeltaRef = useRef(0);
   const didDragRef = useRef(false);
 
   useEffect(() => {
@@ -69,88 +73,70 @@ export function LocationCarousel({
     return () => ro.disconnect();
   }, []);
 
-  // Always show 1 column (3 stacked rows) + a subtle peek of the next column on the right
+  // Compact card width so options stay sleek and adjacent column peeks cleanly beside it
   const safeViewportW =
     viewportWidth > 0 ? Math.min(viewportWidth, window.innerWidth - 24) : 0;
   const colWidth =
     safeViewportW > 0
-      ? Math.floor(safeViewportW * (safeViewportW >= 520 ? 0.88 : 0.86))
-      : 280;
+      ? safeViewportW >= 500
+        ? Math.min(340, Math.floor(safeViewportW * 0.68))
+        : Math.min(286, Math.floor(safeViewportW * 0.78))
+      : 270;
+
   const stepPx = colWidth + COL_GAP;
-  const baseTranslateX = -(trackIdx * stepPx);
+  const targetX = -(trackIdx * stepPx) + dragPx;
 
   const activeLogicalCol = canLoop
     ? (trackIdx - 1 + totalCols * 4) % totalCols
     : 0;
 
-  const slideTo = (nextTrackIdx: number) => {
+  const goPrev = () => {
     if (!canLoop) return;
-    setAnimate(true);
-    setTrackIdx(nextTrackIdx);
+    setInstantSnap(false);
+    setTrackIdx((prev) => (prev <= 0 ? totalCols - 1 : prev - 1));
   };
 
-  const handlePrev = () => {
+  const goNext = () => {
     if (!canLoop) return;
-    if (trackIdx <= 0) {
-      setAnimate(false);
-      setTrackIdx(totalCols);
-      return;
-    }
-    slideTo(trackIdx - 1);
+    setInstantSnap(false);
+    setTrackIdx((prev) => (prev >= totalCols + 1 ? 2 : prev + 1));
   };
 
-  const handleNext = () => {
+  const jumpToCol = (logicalIdx: number) => {
     if (!canLoop) return;
+    setInstantSnap(false);
+    setTrackIdx(logicalIdx + 1);
+  };
+
+  const handleSlideComplete = () => {
+    if (!canLoop || dragPx !== 0) return;
     if (trackIdx >= totalCols + 1) {
-      setAnimate(false);
-      setTrackIdx(1);
-      return;
-    }
-    slideTo(trackIdx + 1);
-  };
-
-  const handleJumpToCol = (logicalIdx: number) => {
-    if (!canLoop) return;
-    slideTo(logicalIdx + 1);
-  };
-
-  const handleTransitionEnd = (e: React.TransitionEvent<HTMLDivElement>) => {
-    if (e.target !== trackRef.current || e.propertyName !== 'transform') return;
-    if (!canLoop) return;
-
-    if (trackIdx >= totalCols + 1) {
-      setAnimate(false);
+      setInstantSnap(true);
       setTrackIdx(1);
     } else if (trackIdx <= 0) {
-      setAnimate(false);
+      setInstantSnap(true);
       setTrackIdx(totalCols);
     }
   };
 
   useEffect(() => {
-    if (!animate) {
-      const id = window.requestAnimationFrame(() => {
-        window.requestAnimationFrame(() => {
-          setAnimate(true);
-        });
-      });
-      return () => window.cancelAnimationFrame(id);
+    if (instantSnap) {
+      const raf = window.requestAnimationFrame(() => setInstantSnap(false));
+      return () => window.cancelAnimationFrame(raf);
     }
-  }, [animate]);
+  }, [instantSnap]);
 
-  // Direct DOM transform during touch drag -> 0 React re-renders per frame!
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     if (!canLoop) return;
     const t = e.touches[0];
     if (!t) return;
     touchStartRef.current = { x: t.clientX, y: t.clientY };
     dragAxisRef.current = null;
-    dragDeltaRef.current = 0;
     didDragRef.current = false;
   };
 
   const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (!canLoop || !touchStartRef.current || !trackRef.current) return;
+    if (!canLoop || !touchStartRef.current) return;
     const t = e.touches[0];
     if (!t) return;
 
@@ -163,37 +149,30 @@ export function LocationCarousel({
 
     if (dragAxisRef.current === 'x') {
       didDragRef.current = true;
-      dragDeltaRef.current = dx;
-      trackRef.current.style.transition = 'none';
-      trackRef.current.style.transform = `translate3d(${baseTranslateX + dx}px, 0, 0)`;
+      setInstantSnap(true);
+      setDragPx(dx);
     }
   };
 
-  const handleTouchEnd = () => {
+  const finishTouch = () => {
     if (!canLoop || !touchStartRef.current) return;
-    const dx = dragDeltaRef.current;
+    const dx = dragPx;
     touchStartRef.current = null;
     dragAxisRef.current = null;
-    dragDeltaRef.current = 0;
 
-    if (trackRef.current) {
-      trackRef.current.style.transition =
-        'transform 420ms cubic-bezier(0.22, 1, 0.36, 1)';
-    }
+    setInstantSnap(false);
+    setDragPx(0);
 
-    const threshold = Math.min(54, colWidth * 0.18);
+    const threshold = Math.min(48, colWidth * 0.18);
     if (dx < -threshold) {
-      handleNext();
+      goNext();
     } else if (dx > threshold) {
-      handlePrev();
-    } else if (trackRef.current) {
-      // Snap back smoothly to current column
-      trackRef.current.style.transform = `translate3d(${baseTranslateX}px, 0, 0)`;
+      goPrev();
     }
 
     window.setTimeout(() => {
       didDragRef.current = false;
-    }, 70);
+    }, 60);
   };
 
   const renderCard = (loc: LocationOption) => {
@@ -218,7 +197,7 @@ export function LocationCarousel({
         className={`flex h-full cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border text-left transition-colors duration-200 ${
           active
             ? 'border-[#D8B162] bg-[#142D22] ring-1 ring-[#D8B162]/30'
-            : 'border-white/[0.08] bg-white/[0.02] hover:border-white/20 hover:bg-white/[0.04]'
+            : 'border-white/[0.08] bg-white/[0.025] hover:border-white/20 hover:bg-white/[0.045]'
         }`}
       >
         {loc.imageUrl && (
@@ -231,10 +210,12 @@ export function LocationCarousel({
           />
         )}
 
-        <div className="flex flex-1 flex-col justify-between p-3.5 sm:p-4">
+        <div className="flex flex-1 flex-col justify-between p-3.5">
           <div>
             <div className="flex items-start justify-between gap-2">
-              <h3 className="text-sm leading-snug font-bold text-[#FAF4E8]">{loc.name}</h3>
+              <h3 className="text-[13.5px] leading-snug font-bold text-[#FAF4E8]">
+                {loc.name}
+              </h3>
               {active ? (
                 <span className="shrink-0 rounded-full bg-[#D8B162] px-2 py-0.5 font-mono text-[10px] font-bold text-[#0A1612]">
                   Chặng {orderIndex + 1}
@@ -246,7 +227,7 @@ export function LocationCarousel({
               )}
             </div>
 
-            <p className="mt-1 line-clamp-1 text-xs text-[#95B0A2]">{loc.subtitle}</p>
+            <p className="mt-1 line-clamp-1 text-[11.5px] text-[#95B0A2]">{loc.subtitle}</p>
           </div>
 
           <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-white/[0.07] pt-2">
@@ -259,7 +240,7 @@ export function LocationCarousel({
                 e.stopPropagation();
                 onOpenMap(loc);
               }}
-              className="inline-flex min-h-[28px] shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium text-[#D8B162] transition hover:bg-[#D8B162]/15"
+              className="inline-flex min-h-[26px] shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium text-[#D8B162] transition hover:bg-[#D8B162]/15"
             >
               <MapPin className="h-3 w-3" />
               <span>Bản đồ</span>
@@ -276,49 +257,59 @@ export function LocationCarousel({
         ref={viewportRef}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
+        onTouchEnd={finishTouch}
+        onTouchCancel={finishTouch}
         className="relative w-full min-w-0 overflow-hidden touch-pan-y"
       >
-        <div
-          ref={trackRef}
-          onTransitionEnd={handleTransitionEnd}
+        <motion.div
+          animate={{ x: targetX }}
+          transition={
+            instantSnap
+              ? { duration: 0 }
+              : { duration: 0.48, ease: [0.22, 1, 0.36, 1] }
+          }
+          onAnimationComplete={handleSlideComplete}
           style={{
             display: 'flex',
             gap: `${COL_GAP}px`,
-            transform: `translate3d(${baseTranslateX}px, 0, 0)`,
-            transition: animate
-              ? 'transform 420ms cubic-bezier(0.22, 1, 0.36, 1)'
-              : 'none',
             willChange: 'transform',
           }}
         >
-          {trackColumns.map((col) => (
-            <div
-              key={col.key}
-              style={{ width: `${colWidth}px`, flex: `0 0 ${colWidth}px` }}
-              className="grid grid-rows-3 gap-2.5"
-            >
-              {col.items.map((loc) => renderCard(loc))}
-            </div>
-          ))}
-        </div>
+          {trackColumns.map((col, idx) => {
+            const isFocused = idx === trackIdx;
+            return (
+              <motion.div
+                key={col.key}
+                animate={{
+                  opacity: isFocused ? 1 : 0.62,
+                  scale: isFocused ? 1 : 0.975,
+                }}
+                transition={{ duration: 0.35, ease: 'easeOut' }}
+                style={{ width: `${colWidth}px`, flex: `0 0 ${colWidth}px` }}
+                className="grid grid-rows-3 gap-2.5"
+              >
+                {col.items.map((loc) => renderCard(loc))}
+              </motion.div>
+            );
+          })}
+        </motion.div>
 
         {canLoop && (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 right-0 w-9 bg-gradient-to-l from-[#0A1612] via-[#0A1612]/60 to-transparent"
+            className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[#0A1612] via-[#0A1612]/65 to-transparent"
           />
         )}
       </div>
 
       {canLoop && (
-        <div className="mt-3 flex items-center justify-between gap-2">
+        <div className="mt-3.5 flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5">
             {columns.map((_, idx) => (
               <button
                 key={idx}
                 type="button"
-                onClick={() => handleJumpToCol(idx)}
+                onClick={() => jumpToCol(idx)}
                 aria-label={`Xem cột địa điểm ${idx + 1}`}
                 className={`h-1.5 rounded-full transition-all duration-300 ${
                   idx === activeLogicalCol
@@ -328,24 +319,24 @@ export function LocationCarousel({
               />
             ))}
             <span className="ml-1.5 truncate font-mono text-[10px] text-[#7D9B8C]">
-              Lướt ngang ({locations.length} điểm)
+              Cột {activeLogicalCol + 1}/{totalCols} · {locations.length} điểm
             </span>
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
-              onClick={handlePrev}
-              aria-label="Địa điểm trước"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/12 bg-white/[0.04] text-[#D8E5DE] transition hover:border-[#D8B162]/60 hover:text-white active:scale-95 sm:h-8 sm:w-8"
+              onClick={goPrev}
+              aria-label="Cột địa điểm trước"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/[0.05] text-[#FAF4E8] transition hover:border-[#D8B162]/70 hover:bg-white/10 active:scale-95 sm:h-8 sm:w-8"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
             <button
               type="button"
-              onClick={handleNext}
-              aria-label="Địa điểm tiếp theo"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/12 bg-white/[0.04] text-[#D8E5DE] transition hover:border-[#D8B162]/60 hover:text-white active:scale-95 sm:h-8 sm:w-8"
+              onClick={goNext}
+              aria-label="Cột địa điểm tiếp theo"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/[0.05] text-[#FAF4E8] transition hover:border-[#D8B162]/70 hover:bg-white/10 active:scale-95 sm:h-8 sm:w-8"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
