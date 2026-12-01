@@ -20,6 +20,7 @@ import {
   ACTIVITY_OPTIONS,
   DRESS_CODE,
   EVENT_CONFIG,
+  GUEST_PRESETS,
   LOCATION_OPTIONS,
   LocationOption,
   RsvpStatus,
@@ -541,16 +542,45 @@ export function App() {
                 4. Xác nhận tham gia
               </h2>
 
+              <div>
+                <p className="mb-2 text-xs text-[#8AA698]">
+                  Chọn nhanh tên của bạn hoặc tự nhập bên dưới:
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {GUEST_PRESETS.map((preset) => {
+                    const active = passengerName.trim() === preset;
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => {
+                          setPassengerName(preset);
+                          setIsConfirmed(false);
+                        }}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                          active
+                            ? 'border-[#D8B162] bg-[#D8B162]/20 text-[#FAF4E8]'
+                            : 'border-white/10 bg-white/[0.03] text-[#AFC6BA] hover:border-white/25 hover:text-white'
+                        }`}
+                      >
+                        <span>{preset}</span>
+                        {active && <Check className="h-3.5 w-3.5 text-[#D8B162]" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div className="grid gap-3 sm:grid-cols-2">
                 <input
                   type="text"
-                  maxLength={32}
+                  maxLength={48}
                   value={passengerName}
                   onChange={(e) => {
                     setPassengerName(e.target.value);
                     setIsConfirmed(false);
                   }}
-                  placeholder="Tên hoặc biệt danh của bạn *"
+                  placeholder="Hoặc tự nhập tên / biệt danh *"
                   className="w-full rounded-xl border border-white/12 bg-white/[0.04] px-4 py-3 text-sm text-white placeholder-[#7A9688] outline-none transition focus:border-[#D8B162]"
                 />
 

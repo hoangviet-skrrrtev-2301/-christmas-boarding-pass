@@ -49,6 +49,14 @@ export const DRESS_CODE: DressCodeItem[] = [
   { name: 'Nâu be', hex: '#C69F73' },
 ];
 
+export const GUEST_PRESETS: string[] = [
+  'Chị Gái Thỏ Hữu Duyên',
+  'Em Linh Mèo Lý Trí',
+  'Em Gái Phương Linh',
+  'Em Sơn Meo Meo',
+  'Hà Vy - Mẹ Bé Xoài',
+];
+
 export const TIME_OPTIONS: TimeOption[] = [
   {
     id: 'dec-23',
