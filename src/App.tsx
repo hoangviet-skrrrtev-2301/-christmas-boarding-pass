@@ -697,8 +697,8 @@ export function App() {
         }}
       />
 
-      {/* Minimal Header */}
-      <header className="sticky top-0 z-40 border-b border-white/[0.07] bg-[#0A1612]/85 backdrop-blur-xl">
+      {/* Minimal Header — crisp opaque on mobile for 60fps scroll, translucent blur on desktop */}
+      <header className="sticky top-0 z-40 border-b border-white/[0.07] bg-[#0A1612]/95 sm:bg-[#0A1612]/85 sm:backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3.5 py-2.5 sm:px-6 sm:py-3">
           <div className="flex min-w-0 items-center gap-2">
             <span
@@ -806,10 +806,10 @@ export function App() {
         </section>
 
         {/* Main 2-Column Interactive Studio */}
-        <section className="mt-12 grid items-start gap-10 lg:grid-cols-12 lg:gap-12">
+        <section className="mt-9 grid items-start gap-8 sm:mt-12 lg:grid-cols-12 lg:gap-12">
           {/* LEFT: Clean Selectors */}
-          <div className="space-y-10 lg:col-span-7">
-            {/* 01. GUEST PICKER (Read-only selection from tabs, displays full name) */}
+          <div className="space-y-8 sm:space-y-10 lg:col-span-7">
+            {/* 01. GUEST PICKER (Read-only selection from 6 balanced tabs, displays full name) */}
             <div>
               <div className="mb-3.5">
                 <h2 className="font-serif text-xl font-bold text-[#FAF4E8]">
@@ -820,7 +820,7 @@ export function App() {
                 </p>
               </div>
 
-              <div className="flex flex-wrap gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                 {GUEST_PROFILES.map((profile) => {
                   const active = passengerName.trim() === profile.name;
                   return (
@@ -831,17 +831,17 @@ export function App() {
                         setPassengerName(profile.name);
                         setIsConfirmed(false);
                       }}
-                      className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold transition ${
+                      className={`inline-flex min-h-[40px] items-center justify-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition sm:min-h-0 sm:justify-start sm:px-4 ${
                         active
                           ? 'border-[#D8B162] bg-[#163427] text-[#FAF4E8]'
                           : 'border-white/10 bg-white/[0.03] text-[#AFC6BA] hover:border-white/25 hover:text-white'
                       }`}
                     >
                       <span
-                        className="h-2 w-2 rounded-full"
+                        className="h-2 w-2 shrink-0 rounded-full"
                         style={{ backgroundColor: profile.accentHex }}
                       />
-                      <span>{profile.tabLabel}</span>
+                      <span className="truncate">{profile.tabLabel}</span>
                     </button>
                   );
                 })}
@@ -1024,7 +1024,7 @@ export function App() {
                 5. Chốt kèo & đóng dấu vé
               </h2>
 
-              <div className="flex flex-wrap gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                 {(
                   [
                     { id: 'going', label: 'Chắc chắn đi' },
@@ -1040,7 +1040,7 @@ export function App() {
                       setStatus(opt.id);
                       setIsConfirmed(false);
                     }}
-                    className={`rounded-full border px-4 py-2 text-xs font-semibold transition ${
+                    className={`min-h-[40px] rounded-full border px-3.5 py-2 text-center text-xs font-semibold transition sm:min-h-0 sm:px-4 ${
                       status === opt.id
                         ? 'border-[#D8B162] bg-[#163427] text-[#FAF4E8]'
                         : 'border-white/10 bg-white/[0.03] text-[#9CB5A8] hover:border-white/25'
@@ -1079,16 +1079,18 @@ export function App() {
 
               {/* Personal & Group Missions */}
               <div className="space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.025] px-4 py-3">
+                <div className="flex flex-col items-start justify-between gap-2.5 rounded-xl border border-white/10 bg-white/[0.025] px-4 py-3 sm:flex-row sm:items-center sm:gap-3">
                   <div className="min-w-0 flex-1">
                     <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-[#D8B162] uppercase">
                       {isCrushMissionLocked
                         ? 'Thử thách cá nhân · Đã khóa không đổi'
                         : 'Thử thách cá nhân'}
                     </p>
-                    <p className="mt-0.5 text-xs font-medium text-[#E5EFEA]">{mission}</p>
+                    <p className="mt-1 text-xs leading-relaxed font-medium text-[#E5EFEA]">
+                      {mission}
+                    </p>
                     {bonusMission && (
-                      <p className="mt-1.5 border-t border-white/10 pt-1.5 text-xs font-medium text-[#F5D692]">
+                      <p className="mt-1.5 border-t border-white/10 pt-1.5 text-xs leading-relaxed font-medium text-[#F5D692]">
                         + Thử thách kèm thêm: {bonusMission}
                       </p>
                     )}
@@ -1096,23 +1098,25 @@ export function App() {
                   <button
                     type="button"
                     onClick={handleDrawMission}
-                    className="shrink-0 rounded-lg border border-[#D8B162]/35 bg-[#D8B162]/10 px-3 py-1.5 text-xs font-semibold text-[#F6DA99] transition hover:bg-[#D8B162]/20"
+                    className="min-h-[34px] shrink-0 self-end rounded-lg border border-[#D8B162]/35 bg-[#D8B162]/10 px-3 py-1.5 text-xs font-semibold text-[#F6DA99] transition hover:bg-[#D8B162]/20 sm:self-center"
                   >
                     {bonusMission ? 'Đổi thử thách kèm' : 'Đổi thử thách'}
                   </button>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.025] px-4 py-3">
+                <div className="flex flex-col items-start justify-between gap-2.5 rounded-xl border border-white/10 bg-white/[0.025] px-4 py-3 sm:flex-row sm:items-center sm:gap-3">
                   <div className="min-w-0 flex-1">
                     <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-[#8BD3B2] uppercase">
                       Thử thách cho cả Nhóm Keke
                     </p>
-                    <p className="mt-0.5 text-xs font-medium text-[#E5EFEA]">{groupMission}</p>
+                    <p className="mt-1 text-xs leading-relaxed font-medium text-[#E5EFEA]">
+                      {groupMission}
+                    </p>
                   </div>
                   <button
                     type="button"
                     onClick={handleDrawGroupMission}
-                    className="shrink-0 rounded-lg border border-white/15 bg-white/[0.05] px-3 py-1.5 text-xs font-semibold text-[#D8E8E0] transition hover:border-white/30"
+                    className="min-h-[34px] shrink-0 self-end rounded-lg border border-white/15 bg-white/[0.05] px-3 py-1.5 text-xs font-semibold text-[#D8E8E0] transition hover:border-white/30 sm:self-center"
                   >
                     Đổi thử thách nhóm
                   </button>

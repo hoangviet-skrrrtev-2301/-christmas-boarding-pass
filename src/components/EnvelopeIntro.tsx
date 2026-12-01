@@ -53,18 +53,16 @@ export function EnvelopeIntro({ recipientName, onOpen }: EnvelopeIntroProps) {
           />
         </svg>
         {[
-          { top: '16%', left: '15%', delay: 0 },
-          { top: '24%', left: '26%', delay: 0.7 },
-          { top: '19%', left: '74%', delay: 1.2 },
-          { top: '34%', left: '84%', delay: 0.4 },
-          { top: '40%', left: '12%', delay: 1.5 },
+          { top: '16%', left: '15%', delay: '0s' },
+          { top: '24%', left: '26%', delay: '0.7s' },
+          { top: '19%', left: '74%', delay: '1.2s' },
+          { top: '34%', left: '84%', delay: '0.4s' },
+          { top: '40%', left: '12%', delay: '1.5s' },
         ].map((star, idx) => (
-          <motion.span
+          <span
             key={idx}
-            animate={{ opacity: [0.25, 0.9, 0.25], scale: [0.9, 1.2, 0.9] }}
-            transition={{ duration: 3, repeat: Infinity, delay: star.delay }}
-            style={{ top: star.top, left: star.left }}
-            className="absolute h-1.5 w-1.5 rounded-full bg-[#F8E2A6] shadow-[0_0_8px_rgba(248,226,166,0.9)]"
+            style={{ top: star.top, left: star.left, animationDelay: star.delay }}
+            className="animate-fairy-bulb absolute h-1.5 w-1.5 rounded-full bg-[#F8E2A6]"
           />
         ))}
       </div>

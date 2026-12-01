@@ -9,13 +9,21 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
   }
 
   body {
     background-color: #0a1612;
     color: #f8f4ec;
     font-family: var(--font-sans);
-    overflow-x: hidden;
+    overflow-x: clip;
+  }
+
+  button,
+  a,
+  [role="button"] {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
   }
 }
 
@@ -31,6 +39,64 @@
   border-radius: 9999px;
   background-color: #0a1612;
   z-index: 10;
+}
+
+/* Pure GPU-composited animations (zero JS frame overhead on mobile) */
+@keyframes fairy-twinkle {
+  0%,
+  100% {
+    opacity: 0.48;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.animate-fairy-bulb {
+  animation: fairy-twinkle 2.8s ease-in-out infinite;
+  will-change: opacity;
+}
+
+@keyframes santa-glide {
+  0% {
+    transform: translate3d(-260px, 14px, 0);
+    opacity: 0;
+  }
+  5% {
+    opacity: 0.9;
+  }
+  25% {
+    transform: translate3d(26vw, 2px, 0);
+    opacity: 0.92;
+  }
+  50% {
+    transform: translate3d(58vw, 15px, 0);
+    opacity: 0.9;
+  }
+  72% {
+    transform: translate3d(92vw, 4px, 0);
+    opacity: 0.85;
+  }
+  82% {
+    transform: translate3d(115vw, 12px, 0);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(115vw, 12px, 0);
+    opacity: 0;
+  }
+}
+
+.animate-santa-glide {
+  animation: santa-glide 19s linear infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fairy-bulb,
+  .animate-santa-glide {
+    animation: none;
+  }
 }
 
 ::-webkit-scrollbar {

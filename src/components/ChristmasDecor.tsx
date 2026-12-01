@@ -4,30 +4,15 @@ import confetti from 'canvas-confetti';
 import { SNOWMAN_QUOTES } from '../data/eventData';
 import { musicBox } from '../utils/musicBox';
 
-/** Looping Santa & Reindeer Sleigh gliding across the winter night sky (works on both Intro & Main page) */
+/** Looping Santa & Reindeer Sleigh gliding across the winter night sky (pure CSS GPU-composited) */
 export function SantaSleighFlyby() {
   return (
     <div
       aria-hidden="true"
       className="pointer-events-none fixed inset-x-0 top-12 z-[55] h-20 overflow-hidden select-none sm:top-16 sm:h-28"
     >
-      <motion.div
-        initial={{ x: '-220px', y: 12, opacity: 0 }}
-        animate={{
-          x: ['-220px', '112vw'],
-          y: [14, 4, 16, 6, 12],
-          opacity: [0, 0.85, 0.9, 0.82, 0],
-        }}
-        transition={{
-          duration: 12,
-          repeat: Infinity,
-          repeatDelay: 7,
-          ease: 'linear',
-          times: [0, 1],
-        }}
-        className="w-[150px] sm:w-[240px]"
-      >
-        <svg viewBox="0 0 260 72" className="h-auto w-full drop-shadow-[0_0_10px_rgba(246,213,133,0.45)]">
+      <div className="animate-santa-glide w-[145px] sm:w-[235px]">
+        <svg viewBox="0 0 260 72" className="h-auto w-full">
           <defs>
             <linearGradient id="santaTrail" x1="0" y1="0" x2="1" y2="0">
               <stop offset="0%" stopColor="#F6D585" stopOpacity="0" />
@@ -101,28 +86,28 @@ export function SantaSleighFlyby() {
             <circle cx="33" cy="10" r="2.3" fill="#FF4B45" />
           </g>
         </svg>
-      </motion.div>
+      </div>
     </div>
   );
 }
 
-/** Delicate glowing warm fairy lights draping along the top edge */
+/** Delicate glowing warm fairy lights draping along the top edge (zero SVG blur filter for 60fps mobile) */
 export function FairyLightsBar({ className = '' }: { className?: string }) {
   const bulbs = [
-    { cx: 60, cy: 26, color: '#F7D68A', delay: 0 },
-    { cx: 145, cy: 38, color: '#E35B52', delay: 0.45 },
-    { cx: 235, cy: 32, color: '#F7D68A', delay: 0.9 },
-    { cx: 330, cy: 20, color: '#FFF3D1', delay: 0.2 },
-    { cx: 425, cy: 34, color: '#F7D68A', delay: 0.7 },
-    { cx: 520, cy: 40, color: '#E35B52', delay: 1.15 },
-    { cx: 615, cy: 30, color: '#F7D68A', delay: 0.35 },
-    { cx: 710, cy: 20, color: '#FFF3D1', delay: 0.8 },
-    { cx: 805, cy: 35, color: '#F7D68A', delay: 0.15 },
-    { cx: 900, cy: 39, color: '#E35B52', delay: 0.6 },
-    { cx: 995, cy: 28, color: '#F7D68A', delay: 1.05 },
-    { cx: 1090, cy: 22, color: '#FFF3D1', delay: 0.5 },
-    { cx: 1180, cy: 35, color: '#F7D68A', delay: 0.95 },
-    { cx: 1265, cy: 28, color: '#E35B52', delay: 0.25 },
+    { cx: 60, cy: 26, color: '#F7D68A', delay: '0s' },
+    { cx: 145, cy: 38, color: '#E35B52', delay: '0.45s' },
+    { cx: 235, cy: 32, color: '#F7D68A', delay: '0.9s' },
+    { cx: 330, cy: 20, color: '#FFF3D1', delay: '0.2s' },
+    { cx: 425, cy: 34, color: '#F7D68A', delay: '0.7s' },
+    { cx: 520, cy: 40, color: '#E35B52', delay: '1.15s' },
+    { cx: 615, cy: 30, color: '#F7D68A', delay: '0.35s' },
+    { cx: 710, cy: 20, color: '#FFF3D1', delay: '0.8s' },
+    { cx: 805, cy: 35, color: '#F7D68A', delay: '0.15s' },
+    { cx: 900, cy: 39, color: '#E35B52', delay: '0.6s' },
+    { cx: 995, cy: 28, color: '#F7D68A', delay: '1.05s' },
+    { cx: 1090, cy: 22, color: '#FFF3D1', delay: '0.5s' },
+    { cx: 1180, cy: 35, color: '#F7D68A', delay: '0.95s' },
+    { cx: 1265, cy: 28, color: '#E35B52', delay: '0.25s' },
   ];
 
   return (
@@ -130,17 +115,7 @@ export function FairyLightsBar({ className = '' }: { className?: string }) {
       aria-hidden="true"
       className={`pointer-events-none w-full overflow-hidden select-none ${className}`}
     >
-      <svg viewBox="0 0 1320 62" preserveAspectRatio="none" className="h-11 w-full sm:h-14">
-        <defs>
-          <filter id="bulbGlow" x="-120%" y="-120%" width="340%" height="340%">
-            <feGaussianBlur stdDeviation="4.5" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-        </defs>
-
+      <svg viewBox="0 0 1320 62" preserveAspectRatio="none" className="h-10 w-full sm:h-14">
         <path
           d="M 0 14 Q 165 50 330 16 Q 520 52 710 16 Q 900 50 1090 18 Q 1205 44 1320 16"
           fill="none"
@@ -166,20 +141,10 @@ export function FairyLightsBar({ className = '' }: { className?: string }) {
               rx="0.8"
               fill="#8D6E37"
             />
-            <motion.circle
-              cx={b.cx}
-              cy={b.cy + 4}
-              r="4.2"
-              fill={b.color}
-              filter="url(#bulbGlow)"
-              animate={{ opacity: [0.45, 1, 0.55] }}
-              transition={{
-                duration: 2.8,
-                repeat: Infinity,
-                delay: b.delay,
-                ease: 'easeInOut',
-              }}
-            />
+            <g className="animate-fairy-bulb" style={{ animationDelay: b.delay }}>
+              <circle cx={b.cx} cy={b.cy + 4} r="9.5" fill={b.color} opacity="0.22" />
+              <circle cx={b.cx} cy={b.cy + 4} r="4.2" fill={b.color} />
+            </g>
           </g>
         ))}
       </svg>
