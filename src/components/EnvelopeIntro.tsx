@@ -28,7 +28,7 @@ export function EnvelopeIntro({ recipientName, onOpen }: EnvelopeIntroProps) {
       initial={{ opacity: 1 }}
       animate={{ opacity: opening ? 0 : 1 }}
       transition={{ duration: 0.45, delay: opening ? 0.55 : 0 }}
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden bg-[#08130F] px-5"
+      className="fixed inset-0 z-50 flex min-h-[100dvh] flex-col items-center justify-center overflow-x-hidden overflow-y-auto bg-[#08130F] px-5 pt-14 pb-36 sm:pt-16 sm:pb-24"
     >
       {/* Warm candlelit ambient vignette */}
       <div
@@ -79,19 +79,19 @@ export function EnvelopeIntro({ recipientName, onOpen }: EnvelopeIntroProps) {
         className="relative z-10 flex w-full max-w-[440px] flex-col items-center text-center"
       >
         {/* Editorial Heading */}
-        <p className="font-mono text-[10px] font-semibold tracking-[0.32em] text-[#D8B162]/90 uppercase">
+        <p className="font-mono text-[10px] font-semibold tracking-[0.26em] text-[#D8B162]/90 uppercase sm:tracking-[0.32em]">
           {EVENT_CONFIG.brandName} · DECEMBER 2026
         </p>
-        <h1 className="mt-3 font-serif text-3xl font-semibold tracking-tight text-[#FAF4E8] sm:text-4xl">
+        <h1 className="mt-2.5 font-serif text-2xl font-semibold tracking-tight text-[#FAF4E8] sm:mt-3 sm:text-4xl">
           {recipientName ? `Riêng gửi ${recipientName}` : 'Thư Mời Giáng Sinh'}
         </h1>
-        <p className="mt-2.5 text-xs leading-relaxed text-[#9BB4A7] sm:text-sm">
+        <p className="mt-2 max-w-[300px] text-xs leading-relaxed text-[#9BB4A7] sm:mt-2.5 sm:max-w-none sm:text-sm">
           Chạm vào dấu sáp để mở tấm Boarding Pass dành riêng cho bạn
         </p>
 
         {/* Luxury Stationery Envelope with 3D Perspective */}
         <div
-          className="relative mt-10 w-full max-w-[360px]"
+          className="relative mt-7 w-full max-w-[290px] sm:mt-10 sm:max-w-[360px]"
           style={{ perspective: '1100px' }}
         >
           <button
@@ -311,11 +311,11 @@ export function EnvelopeIntro({ recipientName, onOpen }: EnvelopeIntroProps) {
         </div>
 
         {/* Clean Text Actions */}
-        <div className="mt-9 flex flex-col items-center gap-3">
+        <div className="mt-6 flex flex-col items-center gap-3 sm:mt-9">
           <button
             type="button"
             onClick={() => triggerOpen(true)}
-            className="rounded-full border border-[#F0D38C]/50 bg-gradient-to-b from-[#DFB868] to-[#C2953F] px-8 py-2.5 text-xs font-bold tracking-wide text-[#181207] shadow-[0_12px_30px_-8px_rgba(216,177,98,0.55)] transition hover:brightness-110 active:scale-[0.98]"
+            className="min-h-[42px] rounded-full border border-[#F0D38C]/50 bg-gradient-to-b from-[#DFB868] to-[#C2953F] px-7 py-2.5 text-xs font-bold tracking-wide text-[#181207] shadow-[0_12px_30px_-8px_rgba(216,177,98,0.55)] transition hover:brightness-110 active:scale-[0.98] sm:px-8"
           >
             Mở thư mời (kèm nhạc Noel)
           </button>
@@ -323,7 +323,7 @@ export function EnvelopeIntro({ recipientName, onOpen }: EnvelopeIntroProps) {
           <button
             type="button"
             onClick={() => triggerOpen(false)}
-            className="text-xs text-[#7E998B] transition hover:text-[#FAF4E8]"
+            className="py-1 text-xs text-[#7E998B] transition hover:text-[#FAF4E8]"
           >
             Mở không nhạc
           </button>

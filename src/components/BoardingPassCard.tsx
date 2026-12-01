@@ -43,7 +43,11 @@ function BarcodeGraphic({ code }: { code: string }) {
   }
   let x = 0;
   return (
-    <svg viewBox="0 0 168 36" className="h-9 w-[168px]" aria-label={`Mã vé ${code}`}>
+    <svg
+      viewBox="0 0 168 36"
+      className="h-8 w-[126px] sm:h-9 sm:w-[168px]"
+      aria-label={`Mã vé ${code}`}
+    >
       {bars.map((w, idx) => {
         const currentX = x;
         x += w + (idx % 2 === 0 ? 1.8 : 2.5);
@@ -99,18 +103,18 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
       >
         {/* Personalized Accent Header */}
         <div
-          className="flex items-center justify-between px-5 py-3.5 text-[#FAF4E8] transition-colors duration-300"
+          className="flex items-center justify-between gap-2 px-4 py-3.5 text-[#FAF4E8] transition-colors duration-300 sm:px-5"
           style={{ backgroundColor: profile.accentHex }}
         >
-          <div>
-            <p className="font-mono text-[9px] font-semibold tracking-[0.2em] text-[#F5D692] uppercase">
+          <div className="min-w-0">
+            <p className="truncate font-mono text-[9px] font-semibold tracking-[0.16em] text-[#F5D692] uppercase sm:tracking-[0.2em]">
               {profile.ticketClass}
             </p>
-            <p className="mt-0.5 font-serif text-base font-bold tracking-wide text-white">
+            <p className="mt-0.5 truncate font-serif text-sm font-bold tracking-wide text-white sm:text-base">
               {EVENT_CONFIG.brandName} · {EVENT_CONFIG.hostName.toUpperCase()}
             </p>
           </div>
-          <div className="text-right font-mono">
+          <div className="shrink-0 text-right font-mono">
             <p className="text-[9px] tracking-[0.16em] text-white/75 uppercase">FLIGHT</p>
             <p className="text-xs font-bold tracking-wider text-white">
               {EVENT_CONFIG.flightNumber}
@@ -121,23 +125,23 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
         <div className="h-1 w-full bg-gradient-to-r from-[#B8893A] via-[#F2D58E] to-[#B8893A]" />
 
         {/* Body */}
-        <div className="relative px-5 pt-5 pb-5">
+        <div className="relative px-4 pt-4 pb-5 sm:px-5 sm:pt-5">
           {/* Route */}
           <div className="flex items-center justify-between gap-2 border-b border-[#E5D8BF] pb-4">
-            <div>
+            <div className="shrink-0">
               <p className="font-mono text-[9px] font-semibold tracking-[0.16em] text-[#857761] uppercase">
                 FROM
               </p>
-              <p className="font-mono text-2xl font-bold text-[#16382B]">
+              <p className="font-mono text-xl font-bold text-[#16382B] sm:text-2xl">
                 {EVENT_CONFIG.originCode}
               </p>
             </div>
 
-            <div className="flex flex-1 flex-col items-center px-2">
-              <div className="flex w-full items-center gap-2">
+            <div className="flex flex-1 flex-col items-center px-1.5 sm:px-2">
+              <div className="flex w-full items-center gap-1.5 sm:gap-2">
                 <div className="h-px flex-1 border-b border-dashed border-[#C5B293]" />
                 <Plane
-                  className="h-4 w-4 rotate-45 transition-colors duration-300"
+                  className="h-3.5 w-3.5 shrink-0 rotate-45 transition-colors duration-300 sm:h-4 sm:w-4"
                   style={{ color: profile.accentHex }}
                 />
                 <div className="h-px flex-1 border-b border-dashed border-[#C5B293]" />
@@ -149,12 +153,12 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
               )}
             </div>
 
-            <div className="text-right">
+            <div className="shrink-0 text-right">
               <p className="font-mono text-[9px] font-semibold tracking-[0.16em] text-[#857761] uppercase">
                 TO
               </p>
               <p
-                className="font-mono text-xl font-bold transition-colors duration-300 sm:text-2xl"
+                className="font-mono text-lg font-bold transition-colors duration-300 sm:text-2xl"
                 style={{ color: profile.accentHex }}
               >
                 {destinationHeadline}
@@ -296,7 +300,7 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
         </div>
 
         {/* Stub Footer: Personal Mission + Group Mission + Barcode */}
-        <div className="space-y-2.5 bg-[#F3E9D6] px-5 py-3.5">
+        <div className="space-y-2.5 bg-[#F3E9D6] px-4 py-3.5 sm:px-5">
           {mission && (
             <div className="rounded-lg border border-dashed border-[#C7A974] bg-[#FAF4E8]/85 px-3 py-2">
               <p className="font-mono text-[8.5px] font-bold tracking-[0.16em] text-[#8C6420] uppercase">

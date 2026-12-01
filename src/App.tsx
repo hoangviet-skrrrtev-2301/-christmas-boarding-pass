@@ -131,6 +131,7 @@ export function App() {
   const [isDownloading, setIsDownloading] = useState(false);
 
   const ticketRef = useRef<HTMLDivElement | null>(null);
+  const ticketPanelRef = useRef<HTMLDivElement | null>(null);
 
   // Hydrate ticket from shared URL query params
   useEffect(() => {
@@ -635,7 +636,7 @@ export function App() {
     snowIntensity === 'light' ? 'Tuyết nhẹ' : snowIntensity === 'heavy' ? 'Tuyết dày' : 'Tắt tuyết';
 
   return (
-    <div className="relative min-h-screen bg-[#0A1612] text-[#F8F4EC]">
+    <div className="relative min-h-screen overflow-x-clip bg-[#0A1612] text-[#F8F4EC]">
       <SnowfallCanvas intensity={snowIntensity} />
       <SantaSleighFlyby />
 
@@ -667,32 +668,34 @@ export function App() {
       />
 
       {/* Minimal Header */}
-      <header className="sticky top-0 z-40 border-b border-white/[0.07] bg-[#0A1612]/80 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-2.5">
+      <header className="sticky top-0 z-40 border-b border-white/[0.07] bg-[#0A1612]/85 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3.5 py-2.5 sm:px-6 sm:py-3">
+          <div className="flex min-w-0 items-center gap-2">
             <span
-              className="h-2.5 w-2.5 rounded-full transition-colors duration-300"
+              className="h-2.5 w-2.5 shrink-0 rounded-full transition-colors duration-300"
               style={{ backgroundColor: guestProfile?.accentHex ?? '#A62626' }}
             />
-            <span className="font-serif text-base font-bold tracking-wide text-[#FAF4E8]">
+            <span className="truncate font-serif text-sm font-bold tracking-wide text-[#FAF4E8] sm:text-base">
               {EVENT_CONFIG.hostName}
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={handleRandomize}
-              className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-[#D8E5DE] transition hover:border-[#D8B162]/50 hover:text-white"
+              className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-medium text-[#D8E5DE] transition hover:border-[#D8B162]/50 hover:text-white sm:px-3 sm:text-xs"
             >
-              Gợi ý ngẫu nhiên
+              <span className="sm:hidden">Gợi ý</span>
+              <span className="hidden sm:inline">Gợi ý ngẫu nhiên</span>
             </button>
 
             <button
               type="button"
               onClick={cycleSnow}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-[#D8E5DE] transition hover:border-white/25 hover:text-white"
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] p-2 text-xs font-medium text-[#D8E5DE] transition hover:border-white/25 hover:text-white sm:px-3 sm:py-1.5"
               title="Chế độ tuyết rơi"
+              aria-label={`Tuyết rơi: ${snowLabel}`}
             >
               <Snowflake className="h-3.5 w-3.5 text-[#9FD5F5]" />
               <span className="hidden sm:inline">{snowLabel}</span>
@@ -701,12 +704,13 @@ export function App() {
             <button
               type="button"
               onClick={toggleMusic}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1.5 rounded-full border p-2 text-xs font-medium transition sm:px-3 sm:py-1.5 ${
                 musicOn
                   ? 'border-[#D8B162]/60 bg-[#D8B162]/15 text-[#F6DA99]'
                   : 'border-white/10 bg-white/[0.04] text-[#D8E5DE] hover:border-white/25'
               }`}
               title="Bật/tắt nhạc hộp Giáng sinh"
+              aria-label={musicOn ? 'Tắt nhạc Noel' : 'Bật nhạc Noel'}
             >
               {musicOn ? (
                 <Music2 className="h-3.5 w-3.5 animate-pulse" />
@@ -715,27 +719,38 @@ export function App() {
               )}
               <span className="hidden sm:inline">{musicOn ? 'Đang phát' : 'Nhạc Noel'}</span>
             </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                ticketPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+              }
+              style={{ backgroundColor: guestProfile?.accentHex ?? '#A62626' }}
+              className="rounded-full px-3 py-1.5 text-[11px] font-bold text-white shadow-sm lg:hidden"
+            >
+              Xem vé
+            </button>
           </div>
         </div>
       </header>
 
       {/* Top delicate festive fairy lights right under sticky header */}
-      <div className="relative z-10 -mb-6 sm:-mb-8">
+      <div className="relative z-10 -mb-5 sm:-mb-8">
         <FairyLightsBar />
       </div>
 
-      <main className="relative z-10 mx-auto max-w-6xl px-4 pt-10 pb-20 sm:px-6 sm:pt-14">
+      <main className="relative z-10 mx-auto max-w-6xl px-4 pt-8 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-14 sm:pb-20">
         {/* Personalized Editorial Hero */}
         <section className="mx-auto max-w-2xl text-center">
-          <p className="font-mono text-[11px] font-semibold tracking-[0.22em] text-[#D8B162] uppercase">
+          <p className="font-mono text-[10px] font-semibold tracking-[0.2em] text-[#D8B162] uppercase sm:text-[11px] sm:tracking-[0.22em]">
             {guestProfile ? guestProfile.ticketClass : 'NHÓM KEKE · GIÁNG SINH 2026'}
           </p>
-          <h1 className="mt-3 font-serif text-4xl font-bold tracking-tight text-[#FAF4E8] sm:text-5xl">
+          <h1 className="mt-2.5 font-serif text-3xl leading-tight font-bold tracking-tight text-[#FAF4E8] sm:mt-3 sm:text-5xl">
             {passengerName.trim()
               ? `Chào ${passengerName.trim()}`
               : EVENT_CONFIG.heroHeadline}
           </h1>
-          <p className="mt-3.5 text-sm leading-relaxed text-[#A8C0B4] sm:text-base">
+          <p className="mt-3 text-xs leading-relaxed text-[#A8C0B4] sm:mt-3.5 sm:text-base">
             {guestProfile ? guestProfile.greeting : EVENT_CONFIG.heroSubheadline}
           </p>
 
@@ -836,7 +851,7 @@ export function App() {
                 <span className="font-mono text-[11px] text-[#8AA698]">CHỌN 1 NGÀY</span>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
                 {TIME_OPTIONS.map((item) => {
                   const active = selectedTimeId === item.id;
                   return (
@@ -844,19 +859,21 @@ export function App() {
                       key={item.id}
                       type="button"
                       onClick={() => handleSelectDate(item.id)}
-                      className={`rounded-2xl border p-4 text-left transition ${
+                      className={`rounded-2xl border p-3 text-left transition sm:p-4 ${
                         active
                           ? 'border-[#D8B162] bg-[#142D22] shadow-lg shadow-black/25'
                           : 'border-white/[0.08] bg-white/[0.02] hover:border-white/20 hover:bg-white/[0.04]'
                       }`}
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono text-base font-bold text-[#FAF4E8]">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-mono text-sm font-bold text-[#FAF4E8] sm:text-base">
                           {item.shortDate}
                         </span>
-                        <span className="text-[11px] text-[#8AA698]">{item.dayOfWeek}</span>
+                        <span className="text-[10px] text-[#8AA698] sm:text-[11px]">
+                          {item.dayOfWeek}
+                        </span>
                       </div>
-                      <p className="mt-2 text-xs leading-snug font-medium text-[#D5E3DC]">
+                      <p className="mt-1.5 text-[11.5px] leading-snug font-medium text-[#D5E3DC] sm:mt-2 sm:text-xs">
                         {item.title}
                       </p>
                     </button>
@@ -865,8 +882,8 @@ export function App() {
               </div>
 
               {/* Custom Time Picker Row */}
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.025] px-4 py-3">
-                <div className="flex flex-wrap items-center gap-2">
+              <div className="mt-3 flex flex-col gap-3 rounded-xl border border-white/10 bg-white/[0.025] px-3.5 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-4">
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                   <span className="text-xs text-[#95B0A2]">Khung giờ:</span>
                   {QUICK_TIME_PRESETS.map((preset) => (
                     <button
@@ -876,7 +893,7 @@ export function App() {
                         setCustomTime(preset);
                         setIsConfirmed(false);
                       }}
-                      className={`rounded-lg border px-2.5 py-1 font-mono text-xs transition ${
+                      className={`min-h-[34px] rounded-lg border px-2.5 py-1 font-mono text-xs transition ${
                         customTime === preset
                           ? 'border-[#D8B162] bg-[#D8B162]/20 font-bold text-[#FAF4E8]'
                           : 'border-white/10 text-[#A7BFB3] hover:border-white/25'
@@ -887,8 +904,8 @@ export function App() {
                   ))}
                 </div>
 
-                <label className="inline-flex items-center gap-2 text-xs text-[#95B0A2]">
-                  <span>Tự chọn:</span>
+                <label className="flex items-center justify-between gap-2 text-xs text-[#95B0A2] sm:justify-start">
+                  <span>Tự chọn giờ:</span>
                   <input
                     type="time"
                     value={customTime}
@@ -896,7 +913,7 @@ export function App() {
                       setCustomTime(e.target.value);
                       setIsConfirmed(false);
                     }}
-                    className="rounded-lg border border-white/15 bg-[#0E2119] px-2.5 py-1 font-mono text-xs font-semibold text-[#FAF4E8] outline-none focus:border-[#D8B162]"
+                    className="min-h-[36px] rounded-lg border border-white/15 bg-[#0E2119] px-2.5 py-1 font-mono text-[16px] font-semibold text-[#FAF4E8] outline-none focus:border-[#D8B162] sm:text-xs"
                   />
                 </label>
               </div>
@@ -1074,8 +1091,8 @@ export function App() {
                     setWishlist(e.target.value);
                     setIsConfirmed(false);
                   }}
-                  placeholder="Wishlist Giáng sinh: điều bạn mong muốn / gợi ý quà Secret Santa (tùy chọn)..."
-                  className="w-full rounded-xl border border-white/12 bg-white/[0.03] px-4 py-3 text-sm text-white placeholder-[#738F81] outline-none transition focus:border-[#D8B162]"
+                  placeholder="Wishlist Giáng sinh: điều bạn mong muốn / gợi ý quà (tùy chọn)..."
+                  className="w-full rounded-xl border border-white/12 bg-white/[0.03] px-4 py-3 text-[16px] text-white placeholder-[#738F81] outline-none transition focus:border-[#D8B162] sm:text-sm"
                 />
 
                 <input
@@ -1087,7 +1104,7 @@ export function App() {
                     setIsConfirmed(false);
                   }}
                   placeholder="Lời nhắn gửi Nhóm Keke (tùy chọn)..."
-                  className="w-full rounded-xl border border-white/12 bg-white/[0.03] px-4 py-3 text-sm text-white placeholder-[#738F81] outline-none transition focus:border-[#D8B162]"
+                  className="w-full rounded-xl border border-white/12 bg-white/[0.03] px-4 py-3 text-[16px] text-white placeholder-[#738F81] outline-none transition focus:border-[#D8B162] sm:text-sm"
                 />
               </div>
 
@@ -1149,7 +1166,7 @@ export function App() {
           </div>
 
           {/* RIGHT: Sticky Live Boarding Pass */}
-          <div className="lg:sticky lg:top-24 lg:col-span-5">
+          <div ref={ticketPanelRef} className="scroll-mt-20 lg:sticky lg:top-24 lg:col-span-5">
             <div className="mb-3 flex items-center justify-between">
               <span className="font-mono text-[11px] font-semibold tracking-[0.18em] text-[#D8B162] uppercase">
                 LIVE BOARDING PASS
@@ -1176,22 +1193,22 @@ export function App() {
               />
             </TicketTiltFrame>
 
-            {/* Export Actions */}
-            <div className="mt-4 grid grid-cols-3 gap-2">
+            {/* Export Actions — spacious touch layout on mobile */}
+            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
               <button
                 type="button"
                 onClick={handleDownloadTicket}
                 disabled={isDownloading}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#D8B162]/40 bg-[#D8B162]/15 px-3 py-2.5 text-xs font-semibold text-[#F6DA99] transition hover:bg-[#D8B162]/25 disabled:opacity-60"
+                className="col-span-2 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#D8B162]/40 bg-[#D8B162]/15 px-3 py-2.5 text-xs font-semibold text-[#F6DA99] transition hover:bg-[#D8B162]/25 disabled:opacity-60 sm:col-span-1 sm:min-h-0"
               >
                 <Download className="h-3.5 w-3.5" />
-                <span>{isDownloading ? 'Đang tải...' : 'Tải PNG'}</span>
+                <span>{isDownloading ? 'Đang tải...' : 'Tải ảnh PNG'}</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleCopySummary}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.05] px-3 py-2.5 text-xs font-semibold text-[#FAF4E8] transition hover:bg-white/10"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.05] px-3 py-2.5 text-xs font-semibold text-[#FAF4E8] transition hover:bg-white/10 sm:min-h-0"
               >
                 <Copy className="h-3.5 w-3.5" />
                 <span>Copy gửi nhóm</span>
@@ -1200,7 +1217,7 @@ export function App() {
               <button
                 type="button"
                 onClick={handleCopyShareLink}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.05] px-3 py-2.5 text-xs font-semibold text-[#FAF4E8] transition hover:bg-white/10"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.05] px-3 py-2.5 text-xs font-semibold text-[#FAF4E8] transition hover:bg-white/10 sm:min-h-0"
               >
                 <Link2 className="h-3.5 w-3.5" />
                 <span>Copy link</span>
@@ -1387,10 +1404,10 @@ export function App() {
         </footer>
       </main>
 
-      {/* Minimal Toast */}
+      {/* Minimal Toast (safe-area aware on mobile) */}
       {toast && (
-        <div className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 px-4">
-          <div className="rounded-full border border-[#D8B162]/40 bg-[#12291F]/95 px-4 py-2 text-xs font-medium text-[#FAF4E8] shadow-xl backdrop-blur-md">
+        <div className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 text-center">
+          <div className="inline-block rounded-2xl border border-[#D8B162]/40 bg-[#12291F]/95 px-4 py-2.5 text-xs leading-snug font-medium text-[#FAF4E8] shadow-xl backdrop-blur-md">
             {toast}
           </div>
         </div>

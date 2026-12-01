@@ -50,19 +50,19 @@ export function CountdownBoard() {
   ];
 
   return (
-    <div className="inline-flex items-center gap-3 rounded-full border border-white/10 bg-white/[0.04] px-5 py-2 backdrop-blur-md">
+    <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-2 backdrop-blur-md sm:gap-3 sm:px-5">
       <span className="hidden font-mono text-[11px] tracking-[0.14em] text-[#D8B162] uppercase sm:inline">
         Còn
       </span>
-      <div className="flex items-center gap-2.5 sm:gap-3.5">
+      <div className="flex items-center gap-2 sm:gap-3.5">
         {parts.map((p, idx) => (
-          <div key={p.label} className="flex items-baseline gap-1">
-            <span className="font-mono text-base font-bold text-[#FAF5EC] sm:text-lg">
+          <div key={p.label} className="flex items-baseline gap-0.5 sm:gap-1">
+            <span className="font-mono text-sm font-bold text-[#FAF5EC] sm:text-lg">
               {p.value}
             </span>
-            <span className="text-[11px] text-[#95B0A2]">{p.label}</span>
+            <span className="text-[10px] text-[#95B0A2] sm:text-[11px]">{p.label}</span>
             {idx < parts.length - 1 && (
-              <span className="ml-1.5 text-white/20 sm:ml-2.5">·</span>
+              <span className="ml-1 text-white/20 sm:ml-2.5">·</span>
             )}
           </div>
         ))}

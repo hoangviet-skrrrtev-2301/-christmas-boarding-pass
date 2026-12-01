@@ -46,7 +46,7 @@ export function LocationDetailModal({ location, onClose }: LocationDetailModalPr
         exit={{ opacity: 0, scale: 0.96, y: 12 }}
         transition={{ duration: 0.2 }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg overflow-hidden rounded-2xl border border-white/15 bg-[#0F2019] text-[#FAF4E8] shadow-2xl"
+        className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/15 bg-[#0F2019] text-[#FAF4E8] shadow-2xl"
       >
         {/* Optional Venue Photo */}
         {location.imageUrl && (

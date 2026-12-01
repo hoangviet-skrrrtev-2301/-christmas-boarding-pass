@@ -9,14 +9,14 @@ export function SantaSleighFlyby() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-x-0 top-14 z-[55] h-28 overflow-hidden select-none sm:top-16"
+      className="pointer-events-none fixed inset-x-0 top-12 z-[55] h-20 overflow-hidden select-none sm:top-16 sm:h-28"
     >
       <motion.div
-        initial={{ x: '-260px', y: 16, opacity: 0 }}
+        initial={{ x: '-220px', y: 12, opacity: 0 }}
         animate={{
-          x: ['-260px', '112vw'],
-          y: [18, 4, 20, 6, 14],
-          opacity: [0, 0.88, 0.92, 0.85, 0],
+          x: ['-220px', '112vw'],
+          y: [14, 4, 16, 6, 12],
+          opacity: [0, 0.85, 0.9, 0.82, 0],
         }}
         transition={{
           duration: 12,
@@ -25,7 +25,7 @@ export function SantaSleighFlyby() {
           ease: 'linear',
           times: [0, 1],
         }}
-        className="w-[210px] sm:w-[250px]"
+        className="w-[150px] sm:w-[240px]"
       >
         <svg viewBox="0 0 260 72" className="h-auto w-full drop-shadow-[0_0_10px_rgba(246,213,133,0.45)]">
           <defs>
@@ -231,9 +231,19 @@ function useTalkingSnowman() {
 }
 
 /** Standalone Interactive Talking Snowman SVG */
-function InteractiveSnowman({ size = 'md' }: { size?: 'md' | 'sm' }) {
+function InteractiveSnowman({
+  size = 'md',
+  bubbleAlign = 'center',
+}: {
+  size?: 'md' | 'sm';
+  bubbleAlign?: 'right' | 'center';
+}) {
   const { quote, visible, hopKey, handleTap } = useTalkingSnowman();
-  const dim = size === 'md' ? 'h-32 w-28 sm:h-36 sm:w-32' : 'h-24 w-20';
+  const dim = size === 'md' ? 'h-24 w-20 sm:h-36 sm:w-32' : 'h-20 w-18 sm:h-24 sm:w-20';
+  const bubblePos =
+    bubbleAlign === 'right'
+      ? 'right-0 sm:right-auto sm:left-1/2 sm:-translate-x-1/2'
+      : 'left-1/2 -translate-x-1/2';
 
   return (
     <div className="relative flex flex-col items-center">
@@ -246,7 +256,7 @@ function InteractiveSnowman({ size = 'md' }: { size?: 'md' | 'sm' }) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.95 }}
             transition={{ duration: 0.28 }}
-            className="pointer-events-none absolute -top-11 right-0 z-20 w-max max-w-[215px] rounded-xl border border-[#D8B162]/35 bg-[#12271E]/95 px-3 py-1.5 text-center text-[11px] font-medium text-[#FAF4E8] shadow-lg backdrop-blur-md sm:-top-12 sm:right-auto"
+            className={`pointer-events-none absolute -top-11 z-20 w-max max-w-[185px] rounded-xl border border-[#D8B162]/35 bg-[#12271E]/95 px-2.5 py-1.5 text-center text-[10.5px] leading-snug font-medium text-[#FAF4E8] shadow-lg backdrop-blur-md sm:-top-12 sm:max-w-[220px] sm:px-3 sm:text-[11px] ${bubblePos}`}
           >
             <span>{quote}</span>
           </motion.div>
@@ -338,7 +348,7 @@ export function IntroWinterScene() {
       <svg
         viewBox="0 0 1440 280"
         preserveAspectRatio="xMidYMax slice"
-        className="h-[185px] w-full sm:h-[245px]"
+        className="h-[135px] w-full sm:h-[240px]"
         aria-hidden="true"
       >
         <defs>
@@ -434,8 +444,8 @@ export function IntroWinterScene() {
       </svg>
 
       {/* Interactive Talking Snowman standing right on the snow crest */}
-      <div className="pointer-events-none absolute right-5 bottom-4 z-20 sm:right-[12%] sm:bottom-7">
-        <InteractiveSnowman size="md" />
+      <div className="pointer-events-none absolute right-3 bottom-2 z-20 sm:right-[12%] sm:bottom-7">
+        <InteractiveSnowman size="md" bubbleAlign="right" />
       </div>
     </div>
   );

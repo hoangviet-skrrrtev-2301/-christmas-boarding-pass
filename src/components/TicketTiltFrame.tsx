@@ -12,6 +12,8 @@ export function TicketTiltFrame({ children }: TicketTiltFrameProps) {
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50, active: false });
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    // Keep touch scrolling on phones smooth without accidental tilt jitter
+    if (e.pointerType !== 'mouse') return;
     const rect = e.currentTarget.getBoundingClientRect();
     const px = (e.clientX - rect.left) / rect.width; // 0 -> 1
     const py = (e.clientY - rect.top) / rect.height; // 0 -> 1
