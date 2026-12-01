@@ -108,10 +108,19 @@ export const GUEST_PROFILES: GuestProfile[] = [
     tabLabel: 'Mẹ Bé Xoài',
     name: 'Hà Vy - Mẹ Bé Xoài',
     ticketClass: 'PRIORITY CARE · MẸ BÉ XOÀI',
-    accentHex: '#965922',
+    accentHex: '#8C4E27',
     greeting:
       'Gửi Hà Vy - Mẹ Bé Xoài một buổi tối Giáng sinh thật ấm áp, thư giãn và đầy ắp tiếng cười cùng Nhóm Keke.',
     vipPerk: 'Ghế ngồi êm nhất bàn & đặc quyền về sớm chăm Bé Xoài không bị phạt.',
+  },
+  {
+    slug: 'meo-cam',
+    tabLabel: 'Mèo Cam',
+    name: 'Mèo Cam - Mèo Pallas',
+    ticketClass: 'VIP PASS · MÈO PALLAS',
+    accentHex: '#C28F14',
+    greeting: 'Mèo Cam của ai đó sống thật vui vẻ và hạnh phúc trong năm 2027 nhé',
+    vipPerk: 'Không có',
   },
 ];
 
