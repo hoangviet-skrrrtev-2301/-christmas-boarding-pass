@@ -85,10 +85,12 @@ export function LocationDetailModal({ location, onClose }: LocationDetailModalPr
               <span className="text-[#8AA698]">Địa chỉ: </span>
               {location.address || 'Chưa cập nhật'}
             </p>
-            <p className="text-[#D8E5DE]">
-              <span className="text-[#8AA698]">Chi phí dự kiến: </span>
-              {location.budget} / người
-            </p>
+            {location.budget && (
+              <p className="text-[#D8E5DE]">
+                <span className="text-[#8AA698]">Chi phí dự kiến: </span>
+                {location.budget} / người
+              </p>
+            )}
           </div>
 
           {/* Embedded Google Map Preview */}

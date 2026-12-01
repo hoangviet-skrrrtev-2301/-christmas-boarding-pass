@@ -22,10 +22,11 @@ export function LocationCarousel({
   onToggleLocation,
   onOpenMap,
 }: LocationCarouselProps) {
+  // Group locations into vertical columns of 3 rows each (3 hàng 1 cột)
   const columns = useMemo<LocationOption[][]>(() => {
     const cols: LocationOption[][] = [];
-    for (let i = 0; i < locations.length; i += 2) {
-      cols.push(locations.slice(i, i + 2));
+    for (let i = 0; i < locations.length; i += 3) {
+      cols.push(locations.slice(i, i + 3));
     }
     return cols;
   }, [locations]);
@@ -68,15 +69,13 @@ export function LocationCarousel({
     return () => ro.disconnect();
   }, []);
 
-  const isWide = viewportWidth >= 520;
+  // Always show 1 column (3 stacked rows) + a subtle peek of the next column on the right
   const safeViewportW =
     viewportWidth > 0 ? Math.min(viewportWidth, window.innerWidth - 24) : 0;
   const colWidth =
     safeViewportW > 0
-      ? isWide
-        ? Math.floor((safeViewportW - COL_GAP) * 0.475)
-        : Math.floor(safeViewportW * 0.85)
-      : 260;
+      ? Math.floor(safeViewportW * (safeViewportW >= 520 ? 0.88 : 0.86))
+      : 280;
   const stepPx = colWidth + COL_GAP;
   const baseTranslateX = -(trackIdx * stepPx);
 
@@ -247,18 +246,12 @@ export function LocationCarousel({
               )}
             </div>
 
-            <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[#95B0A2]">
-              {loc.subtitle}
-            </p>
-
-            {loc.address && (
-              <p className="mt-2 truncate text-[11px] text-[#B7CCC1]">{loc.address}</p>
-            )}
+            <p className="mt-1 line-clamp-1 text-xs text-[#95B0A2]">{loc.subtitle}</p>
           </div>
 
-          <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/[0.07] pt-2.5">
-            <span className="font-mono text-[11px] text-[#7D9B8C]">
-              {loc.budget} / người
+          <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-white/[0.07] pt-2">
+            <span className="min-w-0 truncate text-[11px] text-[#B7CCC1]">
+              {loc.address || (loc.budget ? `${loc.budget} / người` : '')}
             </span>
             <button
               type="button"
@@ -266,7 +259,7 @@ export function LocationCarousel({
                 e.stopPropagation();
                 onOpenMap(loc);
               }}
-              className="inline-flex min-h-[28px] items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium text-[#D8B162] transition hover:bg-[#D8B162]/15"
+              className="inline-flex min-h-[28px] shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium text-[#D8B162] transition hover:bg-[#D8B162]/15"
             >
               <MapPin className="h-3 w-3" />
               <span>Bản đồ</span>
@@ -303,7 +296,7 @@ export function LocationCarousel({
             <div
               key={col.key}
               style={{ width: `${colWidth}px`, flex: `0 0 ${colWidth}px` }}
-              className="grid grid-rows-2 gap-2.5 sm:gap-3"
+              className="grid grid-rows-3 gap-2.5"
             >
               {col.items.map((loc) => renderCard(loc))}
             </div>

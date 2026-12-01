@@ -13,7 +13,7 @@ export interface LocationOption {
   code: string;
   name: string;
   subtitle: string;
-  budget: string;
+  budget?: string;
   address?: string;
   mapUrl?: string;
   mapEmbedUrl?: string;
@@ -237,53 +237,68 @@ export const TIME_OPTIONS: TimeOption[] = [
 ];
 
 export const LOCATION_OPTIONS: LocationOption[] = [
+  // Cột 1 (3 hàng)
   {
-    id: 'bbq',
-    code: 'BBQ',
-    name: 'Đi Ăn Nướng / Lẩu',
-    subtitle: 'Quây quần bếp nướng ấm cúng đêm đông',
-    budget: '~300k',
-    address: 'Đang chờ cập nhật địa chỉ quán',
+    id: 'mothaiba-vivid',
+    code: 'PBM',
+    name: 'Photobooth Mothaiba Vivid',
+    subtitle: 'Chụp ảnh Photobooth lưu kỷ niệm Giáng sinh',
+    address: '171 Trích Sài, Tây Hồ, Hà Nội',
+    mapUrl: 'https://share.google/V0QVv2VjZP7qayk6s',
+    mapEmbedUrl:
+      'https://www.google.com/maps?q=Photobooth+Mothaiba+Vivid+171+Trich+Sai+Ha+Noi&output=embed',
   },
   {
-    id: 'cafe',
-    code: 'CAF',
-    name: 'Quán Cà Phê Noel',
-    subtitle: 'Cây thông lớn, cacao nóng & góc chụp ảnh',
-    budget: '~100k',
-    address: 'Đang chờ cập nhật địa chỉ quán',
+    id: 'photo-palette',
+    code: 'PPL',
+    name: 'Photo Palette',
+    subtitle: 'Photobooth nhiều concept xinh & phụ kiện Noel',
+    address: '6 Dương Khuê, Cầu Giấy, Hà Nội',
+    mapUrl: 'https://share.google/25moTRGdxz5IOKpog',
+    mapEmbedUrl:
+      'https://www.google.com/maps?q=Photo+Palette+6+Duong+Khue+Ha+Noi&output=embed',
   },
   {
-    id: 'street',
-    code: 'STR',
-    name: 'Dạo Phố & Nhà Thờ',
-    subtitle: 'Ngắm phố lên đèn, ăn vặt & chụp ảnh film',
-    budget: '~120k',
-    address: 'Đang chờ cập nhật địa chỉ cụ thể',
-  },
-  {
-    id: 'home',
-    code: 'HOM',
-    name: 'Home Party',
-    subtitle: 'Nấu ăn chung, bật nhạc & quẩy tới khuya',
-    budget: '~180k',
-    address: 'Đang chờ chốt địa điểm',
-  },
-  {
-    id: 'cinema',
+    id: 'beta-my-dinh',
     code: 'CIN',
-    name: 'Rạp Chiếu Phim',
-    subtitle: 'Xem phim mùa lễ hội kèm bắp nước ấm áp',
-    budget: '~150k',
-    address: 'Đang chờ cập nhật cụm rạp',
+    name: 'Rạp phim Beta Cinemas Mỹ Đình',
+    subtitle: 'Xem phim mùa lễ hội cùng bắp nước ấm áp',
+    address: 'Beta Cinemas Mỹ Đình, Hà Nội',
+    mapUrl: 'https://share.google/1XdzOe6r2N7RnrJMA',
+    mapEmbedUrl:
+      'https://www.google.com/maps?q=Beta+Cinemas+My+Dinh+Ha+Noi&output=embed',
+  },
+
+  // Cột 2 (3 hàng)
+  {
+    id: 'kf-pool-arena',
+    code: 'KFP',
+    name: 'KF Pool Arena',
+    subtitle: 'Chơi bida cực cuốn cùng cả Nhóm Keke',
+    address: '20 ngõ 165 Cầu Giấy, Hà Nội',
+    mapUrl: 'https://share.google/J6g0omoa893nv47T0',
+    mapEmbedUrl:
+      'https://www.google.com/maps?q=KF+Pool+Arena+20+ngo+165+Cau+Giay+Ha+Noi&output=embed',
   },
   {
-    id: 'pub',
-    code: 'BAR',
-    name: 'Hidden Bar / Rooftop',
-    subtitle: 'Nhâm nhi cocktail đêm đông, nhạc nhẹ chill',
-    budget: '~250k',
-    address: 'Đang chờ cập nhật địa chỉ quán',
+    id: 'timezone-bowling',
+    code: 'BWL',
+    name: 'Bowling — Timezone GO! Thăng Long',
+    subtitle: 'Đấu bowling & chơi game giải trí hết mình',
+    address: 'Timezone GO! Thăng Long, 222 Trần Duy Hưng, Hà Nội',
+    mapUrl: 'https://share.google/it6Jf1nmMd1MiL9DV',
+    mapEmbedUrl:
+      'https://www.google.com/maps?q=Timezone+GO+Thang+Long+Ha+Noi&output=embed',
+  },
+  {
+    id: 'playik-music-box',
+    code: 'MBX',
+    name: 'Playik Music Box Dịch Vọng Hậu',
+    subtitle: 'Hát karaoke phòng riêng Music Box cực chill',
+    address: '2 ngõ 82 Dịch Vọng Hậu, Cầu Giấy, Hà Nội',
+    mapUrl: 'https://share.google/C7duxtFkaXc059BjU',
+    mapEmbedUrl:
+      'https://www.google.com/maps?q=Playik+Music+Box+2+ngo+82+Dich+Vong+Hau+Ha+Noi&output=embed',
   },
 ];
 
