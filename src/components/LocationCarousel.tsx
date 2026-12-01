@@ -69,12 +69,14 @@ export function LocationCarousel({
   }, []);
 
   const isWide = viewportWidth >= 520;
+  const safeViewportW =
+    viewportWidth > 0 ? Math.min(viewportWidth, window.innerWidth - 24) : 0;
   const colWidth =
-    viewportWidth > 0
+    safeViewportW > 0
       ? isWide
-        ? Math.floor((viewportWidth - COL_GAP) * 0.475)
-        : Math.floor(viewportWidth * 0.85)
-      : 280;
+        ? Math.floor((safeViewportW - COL_GAP) * 0.475)
+        : Math.floor(safeViewportW * 0.85)
+      : 260;
   const stepPx = colWidth + COL_GAP;
   const baseTranslateX = -(trackIdx * stepPx);
 
@@ -276,13 +278,13 @@ export function LocationCarousel({
   };
 
   return (
-    <div className="relative">
+    <div className="relative w-full min-w-0">
       <div
         ref={viewportRef}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
-        className="relative overflow-hidden touch-pan-y"
+        className="relative w-full min-w-0 overflow-hidden touch-pan-y"
       >
         <div
           ref={trackRef}

@@ -806,9 +806,9 @@ export function App() {
         </section>
 
         {/* Main 2-Column Interactive Studio */}
-        <section className="mt-9 grid items-start gap-8 sm:mt-12 lg:grid-cols-12 lg:gap-12">
+        <section className="mt-9 grid grid-cols-1 items-start gap-8 sm:mt-12 lg:grid-cols-12 lg:gap-12">
           {/* LEFT: Clean Selectors */}
-          <div className="space-y-8 sm:space-y-10 lg:col-span-7">
+          <div className="min-w-0 w-full space-y-8 sm:space-y-10 lg:col-span-7">
             {/* 01. GUEST PICKER (Read-only selection from 6 balanced tabs, displays full name) */}
             <div>
               <div className="mb-3.5">
@@ -1139,7 +1139,10 @@ export function App() {
           </div>
 
           {/* RIGHT: Sticky Live Boarding Pass */}
-          <div ref={ticketPanelRef} className="scroll-mt-20 lg:sticky lg:top-24 lg:col-span-5">
+          <div
+            ref={ticketPanelRef}
+            className="min-w-0 w-full scroll-mt-20 lg:sticky lg:top-24 lg:col-span-5"
+          >
             <div className="mb-3 flex items-center justify-between">
               <span className="font-mono text-[11px] font-semibold tracking-[0.18em] text-[#D8B162] uppercase">
                 LIVE BOARDING PASS
@@ -1275,7 +1278,7 @@ export function App() {
               </p>
             </div>
           ) : (
-            <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {crewList.map((member) => {
                 const time = TIME_OPTIONS.find((t) => t.id === member.timeId);
                 const locs = (member.locationIds || [])
@@ -1294,7 +1297,7 @@ export function App() {
                         handlePreviewCrewMember(member);
                       }
                     }}
-                    className="cursor-pointer rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4 text-left transition hover:border-[#D8B162]/45 hover:bg-white/[0.05]"
+                    className="min-w-0 cursor-pointer rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4 text-left transition hover:border-[#D8B162]/45 hover:bg-white/[0.05]"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0">
