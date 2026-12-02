@@ -310,7 +310,7 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
   ctx.textAlign = 'right';
   ctx.fillStyle = 'rgba(255,255,255,0.78)';
   ctx.font = '600 10px "JetBrains Mono", monospace';
-  ctx.fillText('FLIGHT', CARD_X + CARD_W - INNER_PAD, CARD_Y + 28);
+  ctx.fillText('TRAIN', CARD_X + CARD_W - INNER_PAD, CARD_Y + 28);
   ctx.fillStyle = '#FFFFFF';
   ctx.font = '700 15px "JetBrains Mono", monospace';
   ctx.fillText(EVENT_CONFIG.flightNumber, CARD_X + CARD_W - INNER_PAD, CARD_Y + 50);
@@ -353,15 +353,31 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
   ctx.stroke();
   ctx.restore();
 
-  // Simple crisp plane icon in center
+  // Crisp Christmas Express train front emblem in center
+  ctx.save();
+  roundRectPath(ctx, lineMidX - 7, lineY - 8, 14, 14, 3);
   ctx.fillStyle = profile.accentHex;
-  ctx.beginPath();
-  ctx.moveTo(lineMidX + 8, lineY);
-  ctx.lineTo(lineMidX - 5, lineY - 6);
-  ctx.lineTo(lineMidX - 2, lineY);
-  ctx.lineTo(lineMidX - 5, lineY + 6);
-  ctx.closePath();
   ctx.fill();
+  // Train cabin windshield
+  roundRectPath(ctx, lineMidX - 4.5, lineY - 5.5, 9, 4.5, 1.2);
+  ctx.fillStyle = '#FAF4E8';
+  ctx.fill();
+  // Warm golden twin headlights
+  ctx.fillStyle = '#F5D692';
+  ctx.beginPath();
+  ctx.arc(lineMidX - 3, lineY + 2.5, 1.3, 0, Math.PI * 2);
+  ctx.arc(lineMidX + 3, lineY + 2.5, 1.3, 0, Math.PI * 2);
+  ctx.fill();
+  // Rail wheels / track legs
+  ctx.strokeStyle = profile.accentHex;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(lineMidX - 4.5, lineY + 6);
+  ctx.lineTo(lineMidX - 6.5, lineY + 9);
+  ctx.moveTo(lineMidX + 4.5, lineY + 6);
+  ctx.lineTo(lineMidX + 6.5, lineY + 9);
+  ctx.stroke();
+  ctx.restore();
 
   if (data.selectedLocations.length > 1) {
     ctx.textAlign = 'center';
@@ -391,14 +407,14 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
 
   y += 54;
 
-  // DATE / TIME / GATE
+  // DATE / TIME / PLATFORM
   const colW = CONTENT_W / 3;
   ctx.fillStyle = '#857761';
   ctx.font = '600 10px "JetBrains Mono", monospace';
   ctx.fillText('DATE', CARD_X + INNER_PAD, y + 8);
   ctx.fillText('TIME', CARD_X + INNER_PAD + colW, y + 8);
   ctx.textAlign = 'right';
-  ctx.fillText('GATE', CARD_X + CARD_W - INNER_PAD, y + 8);
+  ctx.fillText('PLATFORM', CARD_X + CARD_W - INNER_PAD, y + 8);
   ctx.textAlign = 'left';
 
   ctx.font = '700 15px "JetBrains Mono", monospace';

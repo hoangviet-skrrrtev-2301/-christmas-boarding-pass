@@ -1,6 +1,6 @@
 import { forwardRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plane } from 'lucide-react';
+import { TrainFront } from 'lucide-react';
 import {
   ACTIVITY_OPTIONS,
   DEFAULT_GUEST_PROFILE,
@@ -117,7 +117,7 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
             </p>
           </div>
           <div className="shrink-0 text-right font-mono">
-            <p className="text-[9px] tracking-[0.16em] text-white/75 uppercase">FLIGHT</p>
+            <p className="text-[9px] tracking-[0.16em] text-white/75 uppercase">TRAIN</p>
             <p className="text-xs font-bold tracking-wider text-white">
               {EVENT_CONFIG.flightNumber}
             </p>
@@ -142,8 +142,8 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
             <div className="flex flex-1 flex-col items-center px-1.5 sm:px-2">
               <div className="flex w-full items-center gap-1.5 sm:gap-2">
                 <div className="h-px flex-1 border-b border-dashed border-[#C5B293]" />
-                <Plane
-                  className="h-3.5 w-3.5 shrink-0 rotate-45 transition-colors duration-300 sm:h-4 sm:w-4"
+                <TrainFront
+                  className="h-3.5 w-3.5 shrink-0 transition-colors duration-300 sm:h-4 sm:w-4"
                   style={{ color: profile.accentHex }}
                 />
                 <div className="h-px flex-1 border-b border-dashed border-[#C5B293]" />
@@ -200,7 +200,7 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
             </div>
             <div className="text-right">
               <p className="font-mono text-[9px] font-semibold tracking-[0.15em] text-[#857761] uppercase">
-                GATE
+                PLATFORM
               </p>
               <p className="mt-0.5 font-mono text-xs font-bold text-[#164234]">
                 {selectedTime.gate}

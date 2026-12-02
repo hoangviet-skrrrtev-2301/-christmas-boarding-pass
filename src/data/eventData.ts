@@ -277,7 +277,7 @@ export const TIME_OPTIONS: TimeOption[] = [
     dayOfWeek: 'Thứ Tư',
     defaultTime: '19:00',
     title: 'Đón Noel sớm',
-    gate: 'G23',
+    gate: 'P23',
   },
   {
     id: 'dec-24',
@@ -286,7 +286,7 @@ export const TIME_OPTIONS: TimeOption[] = [
     dayOfWeek: 'Thứ Năm',
     defaultTime: '18:30',
     title: 'Đón Đêm Giáng Sinh cùng nhau',
-    gate: 'G24',
+    gate: 'P24',
   },
   {
     id: 'dec-25',
@@ -295,7 +295,7 @@ export const TIME_OPTIONS: TimeOption[] = [
     dayOfWeek: 'Thứ Sáu',
     defaultTime: '16:30',
     title: 'Vẫn là đúng ngày - vẫn vui chơi cùng nhau',
-    gate: 'G25',
+    gate: 'P25',
   },
   {
     id: 'dec-26',
@@ -304,7 +304,7 @@ export const TIME_OPTIONS: TimeOption[] = [
     dayOfWeek: 'Thứ Bảy',
     defaultTime: '19:30',
     title: 'Cuối tuần chơi tới khuya',
-    gate: 'G26',
+    gate: 'P26',
   },
   {
     id: 'dec-27',
@@ -313,7 +313,7 @@ export const TIME_OPTIONS: TimeOption[] = [
     dayOfWeek: 'Chủ Nhật',
     defaultTime: '10:00',
     title: 'Đi cùng nhau cả ngày',
-    gate: 'G27',
+    gate: 'P27',
   },
 ];
 

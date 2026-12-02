@@ -155,7 +155,8 @@ export function computeMemberChallengeDifficulty(member: CrewCheckIn): {
  */
 export function computeGroupVoteSummary(
   crewList: CrewCheckIn[],
-  memberWeights?: Record<string, number>
+  memberWeights?: Record<string, number>,
+  locationsPool: LocationOption[] = LOCATION_OPTIONS
 ): GroupVoteSummary {
   const activeMembers = crewList.filter((c) => c.status !== 'declined');
   const totalWeight = activeMembers.reduce((sum, m) => {
@@ -215,7 +216,7 @@ export function computeGroupVoteSummary(
     };
   }).sort((a, b) => b.score - a.score || b.rawVotes - a.rawVotes);
 
-  const allVotedLocations: Array<RankedItem<LocationOption>> = LOCATION_OPTIONS.map((item) => {
+  const allVotedLocations: Array<RankedItem<LocationOption>> = locationsPool.map((item) => {
     const data = locMap.get(item.id) ?? { score: 0, rawVotes: 0, voters: [] };
     return {
       item,
@@ -287,7 +288,8 @@ export function computeGroupVoteSummary(
  */
 export function computeUltimateVoteSummary(
   crewList: CrewCheckIn[],
-  serverRevealed: boolean
+  serverRevealed: boolean,
+  locationsPool: LocationOption[] = LOCATION_OPTIONS
 ): UltimateVoteSummary {
   const requiredForReveal = 6;
 
@@ -336,7 +338,8 @@ export function computeUltimateVoteSummary(
 
   const weightedSummary = computeGroupVoteSummary(
     orderedCrew,
-    isRevealed ? weightMap : undefined
+    isRevealed ? weightMap : undefined,
+    locationsPool
   );
 
   // Overall top tie (kept for compatibility)

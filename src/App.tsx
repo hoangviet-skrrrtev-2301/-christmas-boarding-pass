@@ -7,6 +7,7 @@ import {
   Copy,
   Download,
   Link2,
+  MapPin,
   Music2,
   Plus,
   RefreshCw,
@@ -282,7 +283,7 @@ export function App() {
     if (qLoc) {
       const validLocs = qLoc
         .split(',')
-        .filter((id) => LOCATION_OPTIONS.some((l) => l.id === id));
+        .filter((id) => LOCATION_OPTIONS.some((l) => l.id === id) || id.startsWith('sug_'));
       if (validLocs.length > 0) setSelectedLocationIds(validLocs);
     }
     if (qAct) {
@@ -427,11 +428,38 @@ export function App() {
     [selectedTimeId]
   );
 
+  const customLocations = useMemo<LocationOption[]>(() => {
+    return venueSuggestions.map((s) => {
+      const profile = resolveGuestProfile(s.suggestedBy);
+      const query = s.address ? `${s.name}, ${s.address}` : s.name;
+      return {
+        id: s.id,
+        code: s.category === 'eat' ? 'AN+' : s.category === 'cafe' ? 'CF+' : 'VC+',
+        category: s.category,
+        name: s.name,
+        subtitle: `Gợi ý bởi ${profile?.tabLabel ?? s.suggestedBy}`,
+        address: s.address || undefined,
+        mapUrl:
+          s.mapUrl ||
+          `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`,
+        mapEmbedUrl: `https://maps.google.com/maps?q=${encodeURIComponent(query)}&hl=vi&z=16&output=embed`,
+        tiktokUrl: s.tiktokUrl || undefined,
+        isCustom: true,
+        suggestedBy: s.suggestedBy,
+      };
+    });
+  }, [venueSuggestions]);
+
+  const allLocations = useMemo<LocationOption[]>(
+    () => [...LOCATION_OPTIONS, ...customLocations],
+    [customLocations]
+  );
+
   const selectedLocations = useMemo<LocationOption[]>(() => {
     return selectedLocationIds
-      .map((id) => LOCATION_OPTIONS.find((l) => l.id === id))
+      .map((id) => allLocations.find((l) => l.id === id))
       .filter((loc): loc is LocationOption => Boolean(loc));
-  }, [selectedLocationIds]);
+  }, [selectedLocationIds, allLocations]);
 
   const primaryLocCode = selectedLocations[0]?.code ?? 'FLX';
 
@@ -440,10 +468,13 @@ export function App() {
     [passengerName, primaryLocCode, selectedTimeId]
   );
 
-  const groupSummary = useMemo(() => computeGroupVoteSummary(crewList), [crewList]);
+  const groupSummary = useMemo(
+    () => computeGroupVoteSummary(crewList, undefined, allLocations),
+    [crewList, allLocations]
+  );
   const ultimateSummary = useMemo(
-    () => computeUltimateVoteSummary(crewList, isUltimateRevealed),
-    [crewList, isUltimateRevealed]
+    () => computeUltimateVoteSummary(crewList, isUltimateRevealed, allLocations),
+    [crewList, isUltimateRevealed, allLocations]
   );
 
   // Rule 4: Check if the currently selected guest has already submitted & locked their vote
@@ -1019,14 +1050,17 @@ export function App() {
       if (res.ok) {
         const data = (await res.json()) as {
           storage?: 'cloud' | 'none';
+          saved?: VenueSuggestion;
           entries?: VenueSuggestion[];
         };
+        let addedId = data.saved?.id || '';
         if (data.storage === 'cloud' && Array.isArray(data.entries)) {
           setVenueSuggestions(data.entries);
           saveLocalSuggestions(data.entries);
         } else {
+          addedId = `sug_local_${Date.now()}`;
           const localItem: VenueSuggestion = {
-            id: `local_sug_${Date.now()}`,
+            id: addedId,
             category: suggestCategory,
             name: cleanName,
             address: cleanAddr,
@@ -1042,20 +1076,26 @@ export function App() {
           });
         }
 
+        if (addedId && !isVoteLocked) {
+          setSelectedLocationIds((prev) => (prev.includes(addedId) ? prev : [...prev, addedId]));
+          setIsConfirmed(false);
+        }
+
         setSuggestName('');
         setSuggestAddress('');
         setSuggestLink('');
         setShowSuggestForm(false);
         showToast(
-          `Đã gửi gợi ý “${cleanName}” — xem ở mục riêng trong bảng kết quả nhé!`
+          `Đã thêm “${cleanName}” — cả nhóm đã có thể chọn vote & tính điểm Ultimate Vote!`
         );
       } else {
         const err = (await res.json().catch(() => ({}))) as { error?: string };
         showToast(err.error || 'Chưa thể lưu gợi ý lúc này, thử lại nhé');
       }
     } catch {
+      const addedId = `sug_local_${Date.now()}`;
       const localItem: VenueSuggestion = {
-        id: `local_sug_${Date.now()}`,
+        id: addedId,
         category: suggestCategory,
         name: cleanName,
         address: cleanAddr,
@@ -1069,11 +1109,15 @@ export function App() {
         saveLocalSuggestions(next);
         return next;
       });
+      if (!isVoteLocked) {
+        setSelectedLocationIds((prev) => (prev.includes(addedId) ? prev : [...prev, addedId]));
+        setIsConfirmed(false);
+      }
       setSuggestName('');
       setSuggestAddress('');
       setSuggestLink('');
       setShowSuggestForm(false);
-      showToast(`Đã lưu gợi ý “${cleanName}” vào bảng kết quả!`);
+      showToast(`Đã thêm “${cleanName}” vào danh sách bình chọn!`);
     } finally {
       setIsSavingSuggestion(false);
     }
@@ -1082,6 +1126,7 @@ export function App() {
   const handleDeleteSuggestion = async (suggestion: VenueSuggestion) => {
     if (!window.confirm(`Xóa gợi ý "${suggestion.name}"?`)) return;
 
+    setSelectedLocationIds((prev) => prev.filter((id) => id !== suggestion.id));
     setVenueSuggestions((prev) => {
       const next = prev.filter((item) => item.id !== suggestion.id);
       saveLocalSuggestions(next);
@@ -1531,7 +1576,93 @@ export function App() {
                 onOpenMap={setActiveMapLocation}
               />
 
-              {/* Member Custom Venue Suggestion Drawer (displayed in its own section on Results popup) */}
+              {/* Selectable custom venue cards (separate from the 4-column carousel so layout never shifts) */}
+              {customLocations.length > 0 && (
+                <div className="mt-4 space-y-2">
+                  <p className="font-mono text-[10px] font-semibold tracking-[0.16em] text-[#9BB4A7] uppercase">
+                    GỢI Ý THÊM TỪ THÀNH VIÊN · BẤM ĐỂ CHỌN VOTE ({customLocations.length})
+                  </p>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {customLocations.map((loc) => {
+                      const orderIndex = selectedLocationIds.indexOf(loc.id);
+                      const active = orderIndex !== -1;
+                      const catLabel = LOCATION_CATEGORY_META[loc.category].label;
+                      return (
+                        <div
+                          key={loc.id}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => toggleLocation(loc.id)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              toggleLocation(loc.id);
+                            }
+                          }}
+                          className={`flex cursor-pointer flex-col justify-between rounded-2xl border p-3.5 text-left transition ${
+                            active
+                              ? 'border-[#D8B162] bg-[#142D22] ring-1 ring-[#D8B162]/30'
+                              : 'border-white/[0.08] bg-white/[0.025] hover:border-white/20 hover:bg-white/[0.045]'
+                          }`}
+                        >
+                          <div>
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <span className="inline-block rounded bg-white/[0.07] px-1.5 py-0.5 font-mono text-[9px] font-semibold text-[#D8B162] uppercase">
+                                  {catLabel}
+                                </span>
+                                <h3 className="mt-1 text-[13.5px] leading-snug font-bold text-[#FAF4E8]">
+                                  {loc.name}
+                                </h3>
+                              </div>
+                              {active && (
+                                <span className="shrink-0 rounded-full bg-[#D8B162] px-2 py-0.5 font-mono text-[10px] font-bold text-[#0A1612]">
+                                  Chặng {orderIndex + 1}
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-1 truncate text-[11px] text-[#95B0A2]">
+                              {loc.address || loc.subtitle}
+                            </p>
+                          </div>
+
+                          <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-white/[0.07] pt-2">
+                            <span className="truncate text-[10.5px] text-[#7E998B]">
+                              {loc.subtitle}
+                            </span>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              {loc.tiktokUrl && (
+                                <a
+                                  href={loc.tiktokUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="inline-flex min-h-[28px] items-center rounded-lg border border-pink-400/25 bg-pink-500/10 px-2 py-0.5 text-[10.5px] font-semibold text-pink-200 transition hover:bg-pink-500/20"
+                                >
+                                  TikTok
+                                </a>
+                              )}
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setActiveMapLocation(loc);
+                                }}
+                                className="inline-flex min-h-[28px] items-center gap-1 rounded-lg border border-[#D8B162]/25 bg-[#D8B162]/10 px-2 py-0.5 text-[10.5px] font-semibold text-[#F5D692] transition hover:bg-[#D8B162]/20"
+                              >
+                                <MapPin className="h-3 w-3" />
+                                <span>Bản đồ</span>
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Member Custom Venue Suggestion Drawer (also listed in its own section on Results popup) */}
               <div className="mt-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <button
@@ -2148,7 +2279,7 @@ export function App() {
               {crewList.map((member) => {
                 const time = TIME_OPTIONS.find((t) => t.id === member.timeId);
                 const locs = (member.locationIds || [])
-                  .map((id) => LOCATION_OPTIONS.find((l) => l.id === id))
+                  .map((id) => allLocations.find((l) => l.id === id))
                   .filter((l): l is LocationOption => Boolean(l));
 
                 return (
