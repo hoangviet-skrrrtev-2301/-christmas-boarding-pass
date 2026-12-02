@@ -8,9 +8,26 @@ export interface TimeOption {
   gate: string;
 }
 
+export type LocationCategory = 'eat' | 'cafe' | 'play';
+
+export interface LocationCategoryMeta {
+  key: LocationCategory;
+  label: string;
+  shortLabel: string;
+}
+
+export const LOCATION_CATEGORY_ORDER: LocationCategory[] = ['eat', 'cafe', 'play'];
+
+export const LOCATION_CATEGORY_META: Record<LocationCategory, LocationCategoryMeta> = {
+  eat: { key: 'eat', label: 'Quán ăn', shortLabel: 'Ăn uống' },
+  cafe: { key: 'cafe', label: 'Quán cà phê', shortLabel: 'Cà phê' },
+  play: { key: 'play', label: 'Vui chơi', shortLabel: 'Vui chơi' },
+};
+
 export interface LocationOption {
   id: string;
   code: string;
+  category: LocationCategory;
   name: string;
   subtitle: string;
   budget?: string;
@@ -18,6 +35,7 @@ export interface LocationOption {
   mapUrl?: string;
   mapEmbedUrl?: string;
   imageUrl?: string;
+  isPlaceholder?: boolean;
 }
 
 export interface ActivityOption {
@@ -288,10 +306,11 @@ export const TIME_OPTIONS: TimeOption[] = [
 ];
 
 export const LOCATION_OPTIONS: LocationOption[] = [
-  // Cột 1 (3 hàng)
+  // Cột 1 (3 hàng) — Vui chơi 1
   {
     id: 'mothaiba-vivid',
     code: 'PBM',
+    category: 'play',
     name: 'Photobooth Mothaiba Vivid',
     subtitle: 'Chụp ảnh Photobooth lưu kỷ niệm Giáng sinh',
     address: '171 Trích Sài, Tây Hồ, Hà Nội',
@@ -302,6 +321,7 @@ export const LOCATION_OPTIONS: LocationOption[] = [
   {
     id: 'photo-palette',
     code: 'PPL',
+    category: 'play',
     name: 'Photo Palette',
     subtitle: 'Photobooth nhiều concept xinh & phụ kiện Noel',
     address: '6 Dương Khuê, Cầu Giấy, Hà Nội',
@@ -312,6 +332,7 @@ export const LOCATION_OPTIONS: LocationOption[] = [
   {
     id: 'beta-my-dinh',
     code: 'CIN',
+    category: 'play',
     name: 'Rạp phim Beta Cinemas Mỹ Đình',
     subtitle: 'Xem phim mùa lễ hội cùng bắp nước ấm áp',
     address: 'Beta Cinemas Mỹ Đình, Hà Nội',
@@ -320,10 +341,11 @@ export const LOCATION_OPTIONS: LocationOption[] = [
       'https://www.google.com/maps?q=Beta+Cinemas+My+Dinh+Ha+Noi&output=embed',
   },
 
-  // Cột 2 (3 hàng)
+  // Cột 2 (3 hàng) — Vui chơi 2
   {
     id: 'kf-pool-arena',
     code: 'KFP',
+    category: 'play',
     name: 'KF Pool Arena',
     subtitle: 'Chơi bida cực cuốn cùng cả Nhóm Keke',
     address: '20 ngõ 165 Cầu Giấy, Hà Nội',
@@ -334,6 +356,7 @@ export const LOCATION_OPTIONS: LocationOption[] = [
   {
     id: 'timezone-bowling',
     code: 'BWL',
+    category: 'play',
     name: 'Bowling — Timezone GO! Thăng Long',
     subtitle: 'Đấu bowling & chơi game giải trí hết mình',
     address: 'Timezone GO! Thăng Long, 222 Trần Duy Hưng, Hà Nội',
@@ -344,12 +367,71 @@ export const LOCATION_OPTIONS: LocationOption[] = [
   {
     id: 'playik-music-box',
     code: 'MBX',
+    category: 'play',
     name: 'Playik Music Box Dịch Vọng Hậu',
     subtitle: 'Hát karaoke phòng riêng Music Box cực chill',
     address: '2 ngõ 82 Dịch Vọng Hậu, Cầu Giấy, Hà Nội',
     mapUrl: 'https://share.google/C7duxtFkaXc059BjU',
     mapEmbedUrl:
       'https://www.google.com/maps?q=Playik+Music+Box+2+ngo+82+Dich+Vong+Hau+Ha+Noi&output=embed',
+  },
+
+  // Cột 3 (3 hàng) — Quán ăn (giữ chỗ cập nhật)
+  {
+    id: 'eat-slot-1',
+    code: 'AN1',
+    category: 'eat',
+    name: 'Quán ăn #1',
+    subtitle: 'Gợi ý ăn tối Giáng sinh cho cả Nhóm Keke',
+    address: 'Đang cập nhật địa chỉ',
+    isPlaceholder: true,
+  },
+  {
+    id: 'eat-slot-2',
+    code: 'AN2',
+    category: 'eat',
+    name: 'Quán ăn #2',
+    subtitle: 'Gợi ý ăn tối Giáng sinh cho cả Nhóm Keke',
+    address: 'Đang cập nhật địa chỉ',
+    isPlaceholder: true,
+  },
+  {
+    id: 'eat-slot-3',
+    code: 'AN3',
+    category: 'eat',
+    name: 'Quán ăn #3',
+    subtitle: 'Gợi ý ăn tối Giáng sinh cho cả Nhóm Keke',
+    address: 'Đang cập nhật địa chỉ',
+    isPlaceholder: true,
+  },
+
+  // Cột 4 (3 hàng) — Quán cà phê (giữ chỗ cập nhật)
+  {
+    id: 'cafe-slot-1',
+    code: 'CF1',
+    category: 'cafe',
+    name: 'Quán cà phê #1',
+    subtitle: 'Không gian cà phê Noel ấm áp & chụp ảnh xinh',
+    address: 'Đang cập nhật địa chỉ',
+    isPlaceholder: true,
+  },
+  {
+    id: 'cafe-slot-2',
+    code: 'CF2',
+    category: 'cafe',
+    name: 'Quán cà phê #2',
+    subtitle: 'Không gian cà phê Noel ấm áp & chụp ảnh xinh',
+    address: 'Đang cập nhật địa chỉ',
+    isPlaceholder: true,
+  },
+  {
+    id: 'cafe-slot-3',
+    code: 'CF3',
+    category: 'cafe',
+    name: 'Quán cà phê #3',
+    subtitle: 'Không gian cà phê Noel ấm áp & chụp ảnh xinh',
+    address: 'Đang cập nhật địa chỉ',
+    isPlaceholder: true,
   },
 ];
 

@@ -4,7 +4,10 @@ import {
   ChallengeDifficultyInfo,
   CrewCheckIn,
   GroupMissionMeta,
+  LOCATION_CATEGORY_META,
+  LOCATION_CATEGORY_ORDER,
   LOCATION_OPTIONS,
+  LocationCategory,
   LocationOption,
   TIME_OPTIONS,
   TimeOption,
@@ -21,6 +24,15 @@ export interface RankedItem<T> {
   percent: number;
 }
 
+export interface CategoryVoteGroup {
+  category: LocationCategory;
+  label: string;
+  shortLabel: string;
+  winner: RankedItem<LocationOption> | null;
+  tiedWinners: Array<RankedItem<LocationOption>>;
+  ranked: Array<RankedItem<LocationOption>>;
+}
+
 export interface GroupVoteSummary {
   totalCheckedIn: number;
   activeVoters: number;
@@ -30,7 +42,8 @@ export interface GroupVoteSummary {
   declinedCount: number;
   topTime: RankedItem<TimeOption> | null;
   rankedTimes: Array<RankedItem<TimeOption>>;
-  topLocations: Array<RankedItem<LocationOption>>; // Top 4
+  topLocations: Array<RankedItem<LocationOption>>;
+  categoryGroups: CategoryVoteGroup[]; // Strictly grouped: Quán ăn, Quán cà phê, Vui chơi
   topActivities: Array<RankedItem<ActivityOption>>; // Top 5
 }
 
@@ -60,6 +73,7 @@ export interface UltimateVoteSummary {
   memberWeights: MemberWeightBreakdown[];
   weightedSummary: GroupVoteSummary;
   tiedTopLocations: Array<RankedItem<LocationOption>>;
+  tiedCategoryGroups: CategoryVoteGroup[];
   leadingGroupMission: {
     meta: GroupMissionMeta;
     votes: number;
@@ -136,8 +150,8 @@ export function computeMemberChallengeDifficulty(member: CrewCheckIn): {
 }
 
 /**
- * Computes ranked dates, Top 4 locations, and Top 5 activities.
- * Supports unweighted voting (default = 1 per member) or Ultimate Vote (`memberWeights`).
+ * Computes ranked dates, category-grouped venues (Quán ăn / Quán cà phê / Vui chơi),
+ * overall Top 4 locations, and Top 5 activities.
  */
 export function computeGroupVoteSummary(
   crewList: CrewCheckIn[],
@@ -201,7 +215,7 @@ export function computeGroupVoteSummary(
     };
   }).sort((a, b) => b.score - a.score || b.rawVotes - a.rawVotes);
 
-  const topLocations: Array<RankedItem<LocationOption>> = LOCATION_OPTIONS.map((item) => {
+  const allVotedLocations: Array<RankedItem<LocationOption>> = LOCATION_OPTIONS.map((item) => {
     const data = locMap.get(item.id) ?? { score: 0, rawVotes: 0, voters: [] };
     return {
       item,
@@ -212,8 +226,28 @@ export function computeGroupVoteSummary(
     };
   })
     .filter((entry) => entry.rawVotes > 0)
-    .sort((a, b) => b.score - a.score || b.rawVotes - a.rawVotes)
-    .slice(0, 4);
+    .sort((a, b) => b.score - a.score || b.rawVotes - a.rawVotes);
+
+  const topLocations = allVotedLocations.slice(0, 4);
+
+  // Strictly compare venues within each category: Quán ăn vs Quán ăn, Cà phê vs Cà phê, Vui chơi vs Vui chơi
+  const categoryGroups: CategoryVoteGroup[] = LOCATION_CATEGORY_ORDER.map((category) => {
+    const meta = LOCATION_CATEGORY_META[category];
+    const ranked = allVotedLocations.filter((entry) => entry.item.category === category);
+    const topScore = ranked[0]?.score ?? 0;
+    const tied =
+      ranked.length >= 2 ? ranked.filter((entry) => entry.score === topScore) : [];
+    const tiedWinners = tied.length >= 2 ? tied : [];
+
+    return {
+      category,
+      label: meta.label,
+      shortLabel: meta.shortLabel,
+      winner: ranked[0] ?? null,
+      tiedWinners,
+      ranked,
+    };
+  });
 
   const topActivities: Array<RankedItem<ActivityOption>> = ACTIVITY_OPTIONS.map((item) => {
     const data = actMap.get(item.id) ?? { score: 0, rawVotes: 0, voters: [] };
@@ -239,6 +273,7 @@ export function computeGroupVoteSummary(
     topTime: rankedTimes[0]?.rawVotes > 0 ? rankedTimes[0] : null,
     rankedTimes,
     topLocations,
+    categoryGroups,
     topActivities,
   };
 }
@@ -247,8 +282,8 @@ export function computeGroupVoteSummary(
  * Full Ultimate Vote engine:
  *   W_i = D_i * T_i
  *   S_j = sum(V_ij * W_i)
- * Automatically detects ties at #1 (Rule 6) and summarizes the collective group mission bonus
- * separately without inflating individual weights.
+ * Ranks venues strictly within each category (Quán ăn / Quán cà phê / Vui chơi)
+ * so the final outing always has 1 Eat + 1 Cafe + 1 Play, with per-category tie detection.
  */
 export function computeUltimateVoteSummary(
   crewList: CrewCheckIn[],
@@ -304,7 +339,7 @@ export function computeUltimateVoteSummary(
     isRevealed ? weightMap : undefined
   );
 
-  // Rule 6: Detect exact top-score tie among locations
+  // Overall top tie (kept for compatibility)
   let tiedTopLocations: Array<RankedItem<LocationOption>> = [];
   if (isRevealed && weightedSummary.topLocations.length >= 2) {
     const bestScore = weightedSummary.topLocations[0].score;
@@ -313,6 +348,11 @@ export function computeUltimateVoteSummary(
       tiedTopLocations = tied;
     }
   }
+
+  // Per-category ties (Rule 6 applied cleanly within Quán ăn / Quán cà phê / Vui chơi)
+  const tiedCategoryGroups = isRevealed
+    ? weightedSummary.categoryGroups.filter((g) => g.tiedWinners.length >= 2)
+    : [];
 
   // Collective group mission (informational reward only — never added to W_i)
   const groupCounts = new Map<string, number>();
@@ -340,6 +380,7 @@ export function computeUltimateVoteSummary(
     memberWeights,
     weightedSummary,
     tiedTopLocations,
+    tiedCategoryGroups,
     leadingGroupMission,
   };
 }

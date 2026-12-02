@@ -551,8 +551,15 @@ export function App() {
       return;
     }
     const randTime = TIME_OPTIONS[Math.floor(Math.random() * TIME_OPTIONS.length)];
-    const shuffledLocs = [...LOCATION_OPTIONS].sort(() => Math.random() - 0.5);
-    const chosenLocs = shuffledLocs.slice(0, 2);
+    const pickOneByCategory = (cat: 'eat' | 'cafe' | 'play') => {
+      const pool = LOCATION_OPTIONS.filter((l) => l.category === cat);
+      return pool[Math.floor(Math.random() * pool.length)];
+    };
+    const chosenLocs = [
+      pickOneByCategory('eat'),
+      pickOneByCategory('cafe'),
+      pickOneByCategory('play'),
+    ].filter((l): l is LocationOption => Boolean(l));
     const shuffledActs = ACTIVITY_OPTIONS.filter((a) => !a.locked).sort(
       () => Math.random() - 0.5
     );
@@ -1698,13 +1705,13 @@ export function App() {
                     <strong className="text-[#F5D692]">
                       {groupSummary.topTime?.item.shortDate}
                     </strong>
-                    {groupSummary.topLocations.length > 0 && (
+                    {groupSummary.categoryGroups.some((g) => g.winner) && (
                       <>
                         {' · '}
                         <strong className="text-[#FAF4E8]">
-                          {groupSummary.topLocations
-                            .slice(0, 2)
-                            .map((l) => l.item.name)
+                          {groupSummary.categoryGroups
+                            .map((g) => g.winner?.item.name)
+                            .filter(Boolean)
                             .join(' → ')}
                         </strong>
                       </>
@@ -1753,14 +1760,14 @@ export function App() {
                     {groupSummary.topTime?.item.shortDate ?? '—'}
                   </strong>
                 </span>
-                {groupSummary.topLocations.length > 0 && (
+                {groupSummary.categoryGroups.some((g) => g.winner) && (
                   <span className="text-[#9CB5A8]">
-                    Top điểm đến:{' '}
+                    Lịch trình dẫn đầu:{' '}
                     <strong className="text-[#FAF4E8]">
-                      {groupSummary.topLocations
-                        .slice(0, 2)
-                        .map((l) => l.item.name)
-                        .join(' + ')}
+                      {groupSummary.categoryGroups
+                        .map((g) => g.winner?.item.name)
+                        .filter(Boolean)
+                        .join(' → ')}
                     </strong>
                   </span>
                 )}
