@@ -1,0 +1,293 @@
+import { useEffect } from 'react';
+import { motion } from 'framer-motion';
+import { BarChart3, X } from 'lucide-react';
+import { GroupVoteSummary } from '../utils/voteSummary';
+
+interface GroupSummaryModalProps {
+  summary: GroupVoteSummary;
+  onClose: () => void;
+}
+
+export function GroupSummaryModal({ summary, onClose }: GroupSummaryModalProps) {
+  useEffect(() => {
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [onClose]);
+
+  const maxLocVotes = summary.topLocations[0]?.rawVotes || 1;
+  const maxActVotes = summary.topActivities[0]?.rawVotes || 1;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      onClick={onClose}
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 px-4 py-5 backdrop-blur-sm"
+    >
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95, y: 14 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.96, y: 10 }}
+        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+        onClick={(e) => e.stopPropagation()}
+        className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#D8B162]/35 bg-[#0D1E17] text-[#FAF4E8] shadow-[0_28px_80px_rgba(0,0,0,0.8)]"
+      >
+        {/* Sticky Modal Header */}
+        <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-white/10 bg-[#0D1E17]/95 px-5 py-4 backdrop-blur-md sm:px-6">
+          <div>
+            <div className="flex items-center gap-2">
+              <BarChart3 className="h-4 w-4 text-[#D8B162]" />
+              <span className="font-mono text-[10px] font-bold tracking-[0.2em] text-[#D8B162] uppercase">
+                NHÓM KEKE · BẢNG TỔNG KẾT
+              </span>
+            </div>
+            <h3 className="mt-1 font-serif text-xl font-bold text-[#FAF4E8] sm:text-2xl">
+              Kết Quả Bình Chọn Giáng Sinh 2026
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Đóng bảng tổng kết"
+            className="rounded-lg border border-white/10 p-1.5 text-[#9BB4A7] transition hover:border-white/25 hover:text-white"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="space-y-6 p-5 sm:p-6">
+          {/* Quick Stat Overview */}
+          <div className="grid grid-cols-3 gap-2.5">
+            <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-3">
+              <p className="font-mono text-[9.5px] tracking-[0.14em] text-[#8AA698] uppercase">
+                ĐÃ CHECK-IN
+              </p>
+              <p className="mt-1 font-mono text-xl font-bold text-[#FAF4E8]">
+                {summary.totalCheckedIn}
+                <span className="text-xs font-normal text-[#7E998B]">/6</span>
+              </p>
+              <p className="mt-0.5 text-[10.5px] text-[#9BB4A7]">
+                {summary.goingCount} trực tiếp
+                {summary.onlineCount > 0 ? ` · ${summary.onlineCount} online` : ''}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-[#D8B162]/30 bg-[#D8B162]/[0.07] px-3.5 py-3">
+              <p className="font-mono text-[9.5px] tracking-[0.14em] text-[#D8B162] uppercase">
+                NGÀY DẪN ĐẦU
+              </p>
+              <p className="mt-1 font-mono text-xl font-bold text-[#FAF4E8]">
+                {summary.topTime ? summary.topTime.item.shortDate : '—'}
+              </p>
+              <p className="mt-0.5 text-[10.5px] text-[#E6D4AC]">
+                {summary.topTime
+                  ? `${summary.topTime.item.dayOfWeek} · ${summary.topTime.rawVotes} phiếu`
+                  : 'Chưa có phiếu'}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-3">
+              <p className="font-mono text-[9.5px] tracking-[0.14em] text-[#8AA698] uppercase">
+                TRẠNG THÁI
+              </p>
+              <p className="mt-1 text-sm font-bold text-emerald-300">
+                {summary.totalCheckedIn >= 6 ? 'Full Crew 6/6' : 'Đang tổng hợp'}
+              </p>
+              <p className="mt-1 text-[10.5px] text-[#9BB4A7]">
+                {summary.activeVoters} người tham gia vote
+              </p>
+            </div>
+          </div>
+
+          {/* Date Breakdown Strip */}
+          <div>
+            <p className="mb-2.5 font-mono text-[10px] font-bold tracking-[0.18em] text-[#9BB4A7] uppercase">
+              BÌNH CHỌN NGÀY HẸN
+            </p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {summary.rankedTimes.map((entry, idx) => {
+                const isLead = idx === 0 && entry.rawVotes > 0;
+                return (
+                  <div
+                    key={entry.item.id}
+                    className={`rounded-xl border px-3 py-2.5 ${
+                      isLead
+                        ? 'border-[#D8B162]/55 bg-[#183528]'
+                        : 'border-white/[0.08] bg-white/[0.02]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-xs font-bold text-[#FAF4E8]">
+                        {entry.item.shortDate}
+                      </span>
+                      <span
+                        className={`font-mono text-[11px] font-bold ${
+                          isLead ? 'text-[#F5D692]' : 'text-[#8AA698]'
+                        }`}
+                      >
+                        {entry.rawVotes} phiếu
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-[10.5px] text-[#8AA698]">{entry.item.dayOfWeek}</p>
+                    {entry.voters.length > 0 && (
+                      <p className="mt-1 truncate text-[10px] text-[#C4D7CD]">
+                        {entry.voters.join(', ')}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* TOP 4 LOCATIONS */}
+          <div>
+            <div className="mb-3 flex items-baseline justify-between">
+              <p className="font-mono text-[10px] font-bold tracking-[0.18em] text-[#D8B162] uppercase">
+                TOP 4 ĐỊA ĐIỂM ĐƯỢC VOTE CAO NHẤT
+              </p>
+              <span className="text-[11px] text-[#7E998B]">
+                Trên {summary.activeVoters} người vote
+              </span>
+            </div>
+
+            {summary.topLocations.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-white/10 py-5 text-center text-xs text-[#7E998B]">
+                Chưa có địa điểm nào được bình chọn.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {summary.topLocations.map((entry, idx) => {
+                  const barWidth = Math.max(12, Math.round((entry.rawVotes / maxLocVotes) * 100));
+                  return (
+                    <div
+                      key={entry.item.id}
+                      className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-3.5"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span
+                            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md font-mono text-[11px] font-bold ${
+                              idx === 0
+                                ? 'bg-[#D8B162] text-[#0A1612]'
+                                : 'bg-white/10 text-[#E2ECE7]'
+                            }`}
+                          >
+                            #{idx + 1}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-bold text-[#FAF4E8]">
+                              {entry.item.name}
+                            </p>
+                            {entry.item.address && (
+                              <p className="truncate text-[10.5px] text-[#8AA698]">
+                                {entry.item.address}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="shrink-0 text-right font-mono">
+                          <span className="text-sm font-bold text-[#F5D692]">
+                            {entry.rawVotes}
+                          </span>
+                          <span className="text-[10px] text-[#8AA698]"> phiếu</span>
+                        </div>
+                      </div>
+
+                      <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-white/[0.08]">
+                        <div
+                          className={`h-full rounded-full transition-all duration-500 ${
+                            idx === 0
+                              ? 'bg-gradient-to-r from-[#D8B162] to-[#F5D692]'
+                              : 'bg-gradient-to-r from-[#2D7A58] to-[#52B788]'
+                          }`}
+                          style={{ width: `${barWidth}%` }}
+                        />
+                      </div>
+
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {entry.voters.map((voter) => (
+                          <span
+                            key={voter}
+                            className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] font-medium text-[#CFE0D7]"
+                          >
+                            {voter}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* TOP 5 ACTIVITIES */}
+          <div>
+            <div className="mb-3 flex items-baseline justify-between">
+              <p className="font-mono text-[10px] font-bold tracking-[0.18em] text-[#8BD3B2] uppercase">
+                TOP 5 HOẠT ĐỘNG ĐƯỢC LỰA CHỌN NHIỀU NHẤT
+              </p>
+              <span className="text-[11px] text-[#7E998B]">Xếp theo số phiếu</span>
+            </div>
+
+            {summary.topActivities.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-white/10 py-5 text-center text-xs text-[#7E998B]">
+                Chưa có hoạt động nào được bình chọn.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {summary.topActivities.map((entry, idx) => {
+                  const barWidth = Math.max(12, Math.round((entry.rawVotes / maxActVotes) * 100));
+                  return (
+                    <div
+                      key={entry.item.id}
+                      className="rounded-xl border border-white/[0.08] bg-white/[0.025] px-3.5 py-3"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span
+                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded font-mono text-[10px] font-bold ${
+                              idx === 0
+                                ? 'bg-[#52B788] text-[#08150F]'
+                                : 'bg-white/10 text-[#DCE7E1]'
+                            }`}
+                          >
+                            {idx + 1}
+                          </span>
+                          <span className="truncate text-xs font-bold text-[#FAF4E8] sm:text-sm">
+                            {entry.item.name}
+                          </span>
+                        </div>
+
+                        <span className="shrink-0 font-mono text-xs font-bold text-[#9CE0BE]">
+                          {entry.rawVotes} phiếu
+                        </span>
+                      </div>
+
+                      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-[#2D7A58] to-[#8BD3B2] transition-all duration-500"
+                          style={{ width: `${barWidth}%` }}
+                        />
+                      </div>
+
+                      <p className="mt-1.5 text-[10.5px] text-[#9BB4A7]">
+                        Chọn bởi: {entry.voters.join(', ')}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+}

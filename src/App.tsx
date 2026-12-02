@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import {
+  BarChart3,
   Check,
   Copy,
   Download,
@@ -17,6 +18,7 @@ import { CountdownBoard } from './components/CountdownBoard';
 import { BoardingPassCard } from './components/BoardingPassCard';
 import { EnvelopeIntro } from './components/EnvelopeIntro';
 import { LocationDetailModal } from './components/LocationDetailModal';
+import { GroupSummaryModal } from './components/GroupSummaryModal';
 import { LocationCarousel } from './components/LocationCarousel';
 import {
   ChristmasWreathCrest,
@@ -49,6 +51,7 @@ import {
 } from './data/eventData';
 import { musicBox } from './utils/musicBox';
 import { renderBoardingPassPng } from './utils/exportTicketPng';
+import { computeGroupVoteSummary } from './utils/voteSummary';
 
 const LOCAL_STORAGE_KEY = 'xmas-express-keke-2026-v2-checkins';
 const QUICK_TIME_PRESETS = ['17:00', '18:30', '19:00', '20:00'];
@@ -139,6 +142,7 @@ export function App() {
 
   const [activeMapLocation, setActiveMapLocation] = useState<LocationOption | null>(null);
   const [showLockedActivityAlert, setShowLockedActivityAlert] = useState(false);
+  const [showSummaryModal, setShowSummaryModal] = useState(false);
 
   const [crewList, setCrewList] = useState<CrewCheckIn[]>(() => loadLocalCrew());
   const [storageMode, setStorageMode] = useState<'loading' | 'cloud' | 'local'>('loading');
@@ -343,46 +347,7 @@ export function App() {
     [passengerName, primaryLocCode, selectedTimeId]
   );
 
-  const groupSummary = useMemo(() => {
-    const activeMembers = crewList.filter((c) => c.status !== 'declined');
-    if (activeMembers.length === 0) return null;
-
-    const timeCount: Record<string, number> = {};
-    const locCount: Record<string, number> = {};
-    const actCount: Record<string, number> = {};
-
-    for (const m of activeMembers) {
-      timeCount[m.timeId] = (timeCount[m.timeId] || 0) + 1;
-      for (const l of m.locationIds || []) {
-        locCount[l] = (locCount[l] || 0) + 1;
-      }
-      for (const a of m.activityIds || []) {
-        actCount[a] = (actCount[a] || 0) + 1;
-      }
-    }
-
-    const topTimeId = Object.entries(timeCount).sort((a, b) => b[1] - a[1])[0]?.[0];
-    const topLocIds = Object.entries(locCount)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 2)
-      .map(([id]) => id);
-    const topActIds = Object.entries(actCount)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 3)
-      .map(([id]) => id);
-
-    return {
-      goingCount: crewList.filter((c) => c.status === 'going').length,
-      onlineCount: crewList.filter((c) => c.status === 'online').length,
-      topTime: TIME_OPTIONS.find((t) => t.id === topTimeId),
-      topLocations: topLocIds
-        .map((id) => LOCATION_OPTIONS.find((l) => l.id === id))
-        .filter((l): l is LocationOption => Boolean(l)),
-      topActivities: topActIds
-        .map((id) => ACTIVITY_OPTIONS.find((a) => a.id === id))
-        .filter((a): a is (typeof ACTIVITY_OPTIONS)[number] => Boolean(a)),
-    };
-  }, [crewList]);
+  const groupSummary = useMemo(() => computeGroupVoteSummary(crewList), [crewList]);
 
   const handleSelectDate = (timeOptionId: string) => {
     const found = TIME_OPTIONS.find((t) => t.id === timeOptionId);
@@ -844,6 +809,15 @@ export function App() {
           <LocationDetailModal
             location={activeMapLocation}
             onClose={() => setActiveMapLocation(null)}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {showSummaryModal && (
+          <GroupSummaryModal
+            summary={groupSummary}
+            onClose={() => setShowSummaryModal(false)}
           />
         )}
       </AnimatePresence>
@@ -1542,67 +1516,88 @@ export function App() {
                 <h3 className="mt-1 font-serif text-xl font-bold text-[#FAF4E8]">
                   Cả 6 thành viên Nhóm Keke đã lên tàu đầy đủ!
                 </h3>
-                {groupSummary && (
+                {groupSummary.activeVoters > 0 && (
                   <p className="mt-1.5 text-xs leading-relaxed text-[#D8E5DE]">
-                    Lịch trình hot nhất:{' '}
+                    Lịch trình dẫn đầu:{' '}
                     <strong className="text-[#F5D692]">
-                      {groupSummary.topTime?.shortDate}
+                      {groupSummary.topTime?.item.shortDate}
                     </strong>
                     {groupSummary.topLocations.length > 0 && (
                       <>
                         {' · '}
                         <strong className="text-[#FAF4E8]">
-                          {groupSummary.topLocations.map((l) => l.name).join(' → ')}
+                          {groupSummary.topLocations
+                            .slice(0, 2)
+                            .map((l) => l.item.name)
+                            .join(' → ')}
                         </strong>
-                      </>
-                    )}
-                    {groupSummary.topActivities.length > 0 && (
-                      <>
-                        {' · '}
-                        <span>
-                          {groupSummary.topActivities.map((a) => a.shortName).join(', ')}
-                        </span>
                       </>
                     )}
                   </p>
                 )}
               </div>
 
-              <button
-                type="button"
-                onClick={fireFullCrewFireworks}
-                className="shrink-0 rounded-xl bg-[#D8B162] px-4 py-2.5 text-xs font-bold text-[#0A1612] shadow-md transition hover:bg-[#E7C378] active:scale-95"
-              >
-                Bắn pháo hoa mừng 6/6
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowSummaryModal(true)}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#D8B162]/50 bg-[#D8B162]/15 px-4 py-2.5 text-xs font-bold text-[#F5D692] transition hover:bg-[#D8B162]/25"
+                >
+                  <BarChart3 className="h-3.5 w-3.5" />
+                  <span>Xem Top 4 &amp; Top 5</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={fireFullCrewFireworks}
+                  className="shrink-0 rounded-xl bg-[#D8B162] px-4 py-2.5 text-xs font-bold text-[#0A1612] shadow-md transition hover:bg-[#E7C378] active:scale-95"
+                >
+                  Bắn pháo hoa
+                </button>
+              </div>
             </div>
           )}
 
-          {groupSummary && crewList.length < 6 && (
-            <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-white/10 bg-white/[0.025] px-5 py-3.5 text-xs">
-              <span className="text-[#9CB5A8]">
-                Ngày dẫn đầu:{' '}
-                <strong className="text-[#FAF4E8]">{groupSummary.topTime?.shortDate}</strong>
-              </span>
-              {groupSummary.topLocations.length > 0 && (
+          {groupSummary.activeVoters > 0 && crewList.length < 6 && (
+            <button
+              type="button"
+              onClick={() => setShowSummaryModal(true)}
+              className="mt-4 flex w-full flex-col justify-between gap-3 rounded-2xl border border-white/12 bg-white/[0.03] px-4 py-3.5 text-left transition hover:border-[#D8B162]/55 hover:bg-white/[0.05] sm:flex-row sm:items-center sm:px-5"
+            >
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs">
                 <span className="text-[#9CB5A8]">
-                  Điểm được chọn nhiều:{' '}
+                  Ngày dẫn đầu:{' '}
                   <strong className="text-[#FAF4E8]">
-                    {groupSummary.topLocations.map((l) => l.name).join(' + ')}
+                    {groupSummary.topTime?.item.shortDate ?? '—'}
                   </strong>
                 </span>
-              )}
-              <span className="text-[#9CB5A8]">
-                Đi trực tiếp:{' '}
-                <strong className="text-emerald-300">{groupSummary.goingCount}</strong>
-              </span>
-              {groupSummary.onlineCount > 0 && (
+                {groupSummary.topLocations.length > 0 && (
+                  <span className="text-[#9CB5A8]">
+                    Top điểm đến:{' '}
+                    <strong className="text-[#FAF4E8]">
+                      {groupSummary.topLocations
+                        .slice(0, 2)
+                        .map((l) => l.item.name)
+                        .join(' + ')}
+                    </strong>
+                  </span>
+                )}
                 <span className="text-[#9CB5A8]">
-                  Online:{' '}
-                  <strong className="text-sky-300">{groupSummary.onlineCount}</strong>
+                  Đi trực tiếp:{' '}
+                  <strong className="text-emerald-300">{groupSummary.goingCount}</strong>
                 </span>
-              )}
-            </div>
+                {groupSummary.onlineCount > 0 && (
+                  <span className="text-[#9CB5A8]">
+                    Online:{' '}
+                    <strong className="text-sky-300">{groupSummary.onlineCount}</strong>
+                  </span>
+                )}
+              </div>
+
+              <span className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-lg border border-[#D8B162]/40 bg-[#D8B162]/12 px-3 py-1.5 text-xs font-semibold text-[#F5D692] sm:self-center">
+                <BarChart3 className="h-3.5 w-3.5" />
+                <span>Xem bảng tổng kết</span>
+              </span>
+            </button>
           )}
 
           {crewList.length === 0 ? (
