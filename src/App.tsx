@@ -399,6 +399,44 @@ export function App() {
   }, [crewList, passengerName]);
 
   const isVoteLocked = Boolean(existingMemberSubmission);
+  const hydratedLockedIdRef = useRef<string | null>(null);
+
+  // Auto-hydrate locked Boarding Pass whenever existingMemberSubmission arrives from Redis (e.g. reload or ?to= link)
+  useEffect(() => {
+    if (!existingMemberSubmission) {
+      hydratedLockedIdRef.current = null;
+      return;
+    }
+    if (hydratedLockedIdRef.current === existingMemberSubmission.id) return;
+    hydratedLockedIdRef.current = existingMemberSubmission.id;
+
+    setStatus(existingMemberSubmission.status);
+    setSelectedTimeId(existingMemberSubmission.timeId);
+    const matchedTime = TIME_OPTIONS.find((t) => t.id === existingMemberSubmission.timeId);
+    setCustomTime(existingMemberSubmission.customTime || matchedTime?.defaultTime || '19:00');
+    setSelectedLocationIds(existingMemberSubmission.locationIds || []);
+    const acts = existingMemberSubmission.activityIds || [];
+    setSelectedActivityIds(
+      acts.includes(LOCKED_ACTIVITY_ID) ? acts : [LOCKED_ACTIVITY_ID, ...acts]
+    );
+    setNote(existingMemberSubmission.note || '');
+    setWishlist(existingMemberSubmission.wishlist || '');
+    if (existingMemberSubmission.mission) {
+      if (existingMemberSubmission.mission.includes(' + ')) {
+        const [first, ...rest] = existingMemberSubmission.mission.split(' + ');
+        setMission(first);
+        setBonusMission(rest.join(' + '));
+      } else {
+        setMission(existingMemberSubmission.mission);
+        setBonusMission('');
+      }
+    }
+    setSecretMission(existingMemberSubmission.secretMission || '');
+    if (existingMemberSubmission.groupMission) {
+      setGroupMission(existingMemberSubmission.groupMission);
+    }
+    setIsConfirmed(true);
+  }, [existingMemberSubmission]);
 
   const openSummaryModal = (tab: 'standard' | 'ultimate' = 'standard') => {
     setSummaryInitialTab(tab);
@@ -1152,7 +1190,16 @@ export function App() {
                         if (alreadySubmitted) {
                           handlePreviewCrewMember(alreadySubmitted);
                         } else {
+                          hydratedLockedIdRef.current = null;
                           setPassengerName(profile.name);
+                          setStatus('going');
+                          setNote('');
+                          setWishlist('');
+                          setHasSwappedMandatory(false);
+                          setMission(pickInitialMandatoryMission());
+                          setBonusMission(
+                            pickNormalMission(undefined, usedByOtherMembers.usedNormals)
+                          );
                           setSecretMission('');
                           setIsConfirmed(false);
                         }
@@ -1248,11 +1295,13 @@ export function App() {
                     <button
                       key={preset}
                       type="button"
+                      disabled={isVoteLocked}
                       onClick={() => {
+                        if (isVoteLocked) return;
                         setCustomTime(preset);
                         setIsConfirmed(false);
                       }}
-                      className={`min-h-[34px] rounded-lg border px-2.5 py-1 font-mono text-xs transition ${
+                      className={`min-h-[34px] rounded-lg border px-2.5 py-1 font-mono text-xs transition disabled:cursor-not-allowed disabled:opacity-55 ${
                         customTime === preset
                           ? 'border-[#D8B162] bg-[#D8B162]/20 font-bold text-[#FAF4E8]'
                           : 'border-white/10 text-[#A7BFB3] hover:border-white/25'
@@ -1268,11 +1317,13 @@ export function App() {
                   <input
                     type="time"
                     value={customTime}
+                    disabled={isVoteLocked}
                     onChange={(e) => {
+                      if (isVoteLocked) return;
                       setCustomTime(e.target.value);
                       setIsConfirmed(false);
                     }}
-                    className="min-h-[36px] rounded-lg border border-white/15 bg-[#0E2119] px-2.5 py-1 font-mono text-[16px] font-semibold text-[#FAF4E8] outline-none focus:border-[#D8B162] sm:text-xs"
+                    className="min-h-[36px] rounded-lg border border-white/15 bg-[#0E2119] px-2.5 py-1 font-mono text-[16px] font-semibold text-[#FAF4E8] outline-none focus:border-[#D8B162] disabled:cursor-not-allowed disabled:opacity-55 sm:text-xs"
                   />
                 </label>
               </div>
@@ -1365,11 +1416,13 @@ export function App() {
                   <button
                     key={opt.id}
                     type="button"
+                    disabled={isVoteLocked}
                     onClick={() => {
+                      if (isVoteLocked) return;
                       setStatus(opt.id);
                       setIsConfirmed(false);
                     }}
-                    className={`min-h-[40px] rounded-full border px-3.5 py-2 text-center text-xs font-semibold transition sm:min-h-0 sm:px-4 ${
+                    className={`min-h-[40px] rounded-full border px-3.5 py-2 text-center text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-55 sm:min-h-0 sm:px-4 ${
                       status === opt.id
                         ? 'border-[#D8B162] bg-[#163427] text-[#FAF4E8]'
                         : 'border-white/10 bg-white/[0.03] text-[#9CB5A8] hover:border-white/25'
@@ -1385,24 +1438,28 @@ export function App() {
                   type="text"
                   maxLength={140}
                   value={wishlist}
+                  disabled={isVoteLocked}
                   onChange={(e) => {
+                    if (isVoteLocked) return;
                     setWishlist(e.target.value);
                     setIsConfirmed(false);
                   }}
                   placeholder="Wishlist Giáng sinh: điều bạn mong muốn / gợi ý quà (tùy chọn)..."
-                  className="w-full rounded-xl border border-white/12 bg-white/[0.03] px-4 py-3 text-[16px] text-white placeholder-[#738F81] outline-none transition focus:border-[#D8B162] sm:text-sm"
+                  className="w-full rounded-xl border border-white/12 bg-white/[0.03] px-4 py-3 text-[16px] text-white placeholder-[#738F81] outline-none transition focus:border-[#D8B162] disabled:cursor-not-allowed disabled:opacity-55 sm:text-sm"
                 />
 
                 <input
                   type="text"
                   maxLength={90}
                   value={note}
+                  disabled={isVoteLocked}
                   onChange={(e) => {
+                    if (isVoteLocked) return;
                     setNote(e.target.value);
                     setIsConfirmed(false);
                   }}
                   placeholder="Lời nhắn gửi Nhóm Keke (tùy chọn)..."
-                  className="w-full rounded-xl border border-white/12 bg-white/[0.03] px-4 py-3 text-[16px] text-white placeholder-[#738F81] outline-none transition focus:border-[#D8B162] sm:text-sm"
+                  className="w-full rounded-xl border border-white/12 bg-white/[0.03] px-4 py-3 text-[16px] text-white placeholder-[#738F81] outline-none transition focus:border-[#D8B162] disabled:cursor-not-allowed disabled:opacity-55 sm:text-sm"
                 />
               </div>
 

@@ -106,6 +106,7 @@ export function MemoryWallSection({ selectedGuestName, onNotify }: MemoryWallSec
       };
       if (data.storage === 'cloud' && Array.isArray(data.entries)) {
         setMemories(data.entries);
+        saveLocalMemories(data.entries);
       } else {
         setMemories(loadLocalMemories());
       }
@@ -248,8 +249,10 @@ export function MemoryWallSection({ selectedGuestName, onNotify }: MemoryWallSec
 
       let latestCloudEntries: MemoryPost[] | null = null;
       let usedCloud = false;
+      let uploadedCount = 0;
 
-      for (const item of payloads) {
+      for (let i = 0; i < payloads.length; i++) {
+        const item = payloads[i];
         const res = await fetch('/api/memories', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -263,11 +266,19 @@ export function MemoryWallSection({ selectedGuestName, onNotify }: MemoryWallSec
         };
 
         if (!res.ok) {
+          if (usedCloud && latestCloudEntries) {
+            setMemories(latestCloudEntries);
+            saveLocalMemories(latestCloudEntries);
+          }
+          if (pendingImages.length > 0 && uploadedCount > 0) {
+            setPendingImages((prev) => prev.slice(uploadedCount));
+          }
           onNotify(data.error || 'Không thể đăng kỷ niệm lúc này, thử lại nhé');
           setIsUploading(false);
           return;
         }
 
+        uploadedCount += 1;
         if (data.storage === 'cloud' && Array.isArray(data.entries)) {
           usedCloud = true;
           latestCloudEntries = data.entries;
@@ -276,6 +287,7 @@ export function MemoryWallSection({ selectedGuestName, onNotify }: MemoryWallSec
 
       if (usedCloud && latestCloudEntries) {
         setMemories(latestCloudEntries);
+        saveLocalMemories(latestCloudEntries);
       } else {
         // Local fallback when running without cloud Redis
         const created: MemoryPost[] = payloads.map((item, idx) => ({
