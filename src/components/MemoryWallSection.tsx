@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Camera,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   ImagePlus,
   Plus,
   RefreshCw,
@@ -30,6 +32,8 @@ interface MemoryWallSectionProps {
 
 const LOCAL_MEMORIES_KEY = 'xmas-express-keke-2026-v2-memories';
 const MAX_PHOTOS_PER_MEMBER = 10;
+const INITIAL_VISIBLE_COUNT = 8;
+const LOAD_MORE_STEP = 12;
 
 function normalizeKey(name: string): string {
   return name
@@ -78,6 +82,7 @@ export function MemoryWallSection({ selectedGuestName, onNotify }: MemoryWallSec
   const [memories, setMemories] = useState<MemoryPost[]>(() => loadLocalMemories());
   const [isLoading, setIsLoading] = useState(false);
   const [filterAuthorKey, setFilterAuthorKey] = useState<string>('all');
+  const [visibleCount, setVisibleCount] = useState<number>(INITIAL_VISIBLE_COUNT);
 
   const [showComposer, setShowComposer] = useState(false);
   const [authorName, setAuthorName] = useState<string>(selectedGuestName || '');
@@ -88,12 +93,17 @@ export function MemoryWallSection({ selectedGuestName, onNotify }: MemoryWallSec
 
   const [lightboxId, setLightboxId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const lightboxTouchStartXRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (selectedGuestName) {
       setAuthorName(selectedGuestName);
     }
   }, [selectedGuestName]);
+
+  useEffect(() => {
+    setVisibleCount(INITIAL_VISIBLE_COUNT);
+  }, [filterAuthorKey]);
 
   const fetchMemories = useCallback(async (silent = false) => {
     if (!silent) setIsLoading(true);
@@ -154,6 +164,13 @@ export function MemoryWallSection({ selectedGuestName, onNotify }: MemoryWallSec
     return memories.filter((m) => m.authorKey === filterAuthorKey);
   }, [memories, filterAuthorKey]);
 
+  const visibleMemories = useMemo(
+    () => filteredMemories.slice(0, visibleCount),
+    [filteredMemories, visibleCount]
+  );
+
+  const remainingHiddenCount = Math.max(0, filteredMemories.length - visibleCount);
+
   const photoMemories = useMemo(
     () => filteredMemories.filter((m) => m.hasImage && m.imageUrl),
     [filteredMemories]
@@ -165,22 +182,28 @@ export function MemoryWallSection({ selectedGuestName, onNotify }: MemoryWallSec
   );
   const activeLightboxItem = activeLightboxIndex >= 0 ? photoMemories[activeLightboxIndex] : null;
 
+  const goLightboxPrev = useCallback(() => {
+    if (photoMemories.length <= 1 || activeLightboxIndex < 0) return;
+    const prevIdx = (activeLightboxIndex - 1 + photoMemories.length) % photoMemories.length;
+    setLightboxId(photoMemories[prevIdx].id);
+  }, [activeLightboxIndex, photoMemories]);
+
+  const goLightboxNext = useCallback(() => {
+    if (photoMemories.length <= 1 || activeLightboxIndex < 0) return;
+    const nextIdx = (activeLightboxIndex + 1) % photoMemories.length;
+    setLightboxId(photoMemories[nextIdx].id);
+  }, [activeLightboxIndex, photoMemories]);
+
   useEffect(() => {
     if (!lightboxId) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setLightboxId(null);
-      if (e.key === 'ArrowRight' && photoMemories.length > 1) {
-        const nextIdx = (activeLightboxIndex + 1) % photoMemories.length;
-        setLightboxId(photoMemories[nextIdx].id);
-      }
-      if (e.key === 'ArrowLeft' && photoMemories.length > 1) {
-        const prevIdx = (activeLightboxIndex - 1 + photoMemories.length) % photoMemories.length;
-        setLightboxId(photoMemories[prevIdx].id);
-      }
+      if (e.key === 'ArrowRight') goLightboxNext();
+      if (e.key === 'ArrowLeft') goLightboxPrev();
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [lightboxId, activeLightboxIndex, photoMemories]);
+  }, [lightboxId, goLightboxNext, goLightboxPrev]);
 
   const handleSelectFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
@@ -237,7 +260,6 @@ export function MemoryWallSection({ selectedGuestName, onNotify }: MemoryWallSec
 
     setIsUploading(true);
     try {
-      // Upload either each selected image (with the note attached to the first photo) or 1 text-only note
       const payloads: Array<{ author: string; note: string; imageDataUrl: string }> =
         pendingImages.length > 0
           ? pendingImages.map((img, idx) => ({
@@ -289,7 +311,6 @@ export function MemoryWallSection({ selectedGuestName, onNotify }: MemoryWallSec
         setMemories(latestCloudEntries);
         saveLocalMemories(latestCloudEntries);
       } else {
-        // Local fallback when running without cloud Redis
         const created: MemoryPost[] = payloads.map((item, idx) => ({
           id: `local_${Date.now()}_${idx}`,
           author: item.author,
@@ -343,6 +364,7 @@ export function MemoryWallSection({ selectedGuestName, onNotify }: MemoryWallSec
         };
         if (data.storage === 'cloud' && Array.isArray(data.entries)) {
           setMemories(data.entries);
+          saveLocalMemories(data.entries);
         }
       }
     } catch {
@@ -352,18 +374,18 @@ export function MemoryWallSection({ selectedGuestName, onNotify }: MemoryWallSec
   };
 
   return (
-    <section id="memory-wall" className="mt-20 scroll-mt-20 border-t border-white/10 pt-12">
+    <section id="memory-wall" className="mt-16 scroll-mt-20 border-t border-white/10 pt-10 sm:mt-20 sm:pt-12">
       {/* Header Row */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-col justify-between gap-3.5 sm:flex-row sm:items-end">
         <div>
-          <span className="font-mono text-[11px] font-semibold tracking-[0.18em] text-[#D8B162] uppercase">
+          <span className="font-mono text-[10.5px] font-semibold tracking-[0.18em] text-[#D8B162] uppercase">
             ALBUM KỶ NIỆM SAU BUỔI HẸN
           </span>
-          <h2 className="mt-1 font-serif text-2xl font-bold text-[#FAF4E8]">
+          <h2 className="mt-1 font-serif text-xl font-bold text-[#FAF4E8] sm:text-2xl">
             Góc Lưu Giữ Kỷ Niệm Nhóm Keke
           </h2>
           <p className="mt-1 text-xs text-[#8AA698]">
-            Đăng ảnh &amp; viết vài dòng note sau buổi đi chơi để cả 6 thành viên cùng xem lại (tối đa{' '}
+            Đăng ảnh &amp; note sau buổi đi chơi để cả hội cùng xem lại (tối đa{' '}
             {MAX_PHOTOS_PER_MEMBER} ảnh/người)
           </p>
         </div>
@@ -373,16 +395,17 @@ export function MemoryWallSection({ selectedGuestName, onNotify }: MemoryWallSec
             type="button"
             onClick={() => void fetchMemories(false)}
             disabled={isLoading}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-2 text-xs font-medium text-[#C5D8CE] transition hover:border-white/25 hover:text-white disabled:opacity-60"
+            aria-label="Làm mới album"
+            className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-[#C5D8CE] transition hover:border-white/25 hover:text-white disabled:opacity-60"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-            <span>Làm mới</span>
+            <span className="hidden sm:inline">Làm mới</span>
           </button>
 
           <button
             type="button"
             onClick={() => setShowComposer((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#D8B162] px-4 py-2 text-xs font-bold text-[#0A1612] shadow-md transition hover:bg-[#E7C378] active:scale-95"
+            className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-full bg-[#D8B162] px-4 py-1.5 text-xs font-bold text-[#0A1612] shadow-md transition hover:bg-[#E7C378] active:scale-95 sm:flex-initial"
           >
             {showComposer ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
             <span>{showComposer ? 'Đóng khung đăng' : 'Đăng ảnh & note'}</span>
@@ -390,7 +413,7 @@ export function MemoryWallSection({ selectedGuestName, onNotify }: MemoryWallSec
         </div>
       </div>
 
-      {/* Collapsible Upload & Note Composer */}
+      {/* Collapsible Upload & Note Composer (compact mobile layout) */}
       <AnimatePresence initial={false}>
         {showComposer && (
           <motion.form
@@ -401,7 +424,7 @@ export function MemoryWallSection({ selectedGuestName, onNotify }: MemoryWallSec
             onSubmit={handlePublishMemory}
             className="overflow-hidden"
           >
-            <div className="mt-5 space-y-4 rounded-2xl border border-[#D8B162]/35 bg-[#10241B] p-4 sm:p-5">
+            <div className="mt-4 space-y-3.5 rounded-2xl border border-[#D8B162]/35 bg-[#10241B] p-3.5 sm:p-5">
               {/* Step A: Pick Author */}
               <div>
                 <div className="mb-2 flex items-center justify-between gap-2">
@@ -410,7 +433,7 @@ export function MemoryWallSection({ selectedGuestName, onNotify }: MemoryWallSec
                   </span>
                   {authorName && (
                     <span className="font-mono text-[10.5px] text-[#A8C2B5]">
-                      Ảnh đã đăng:{' '}
+                      Đã dùng:{' '}
                       <strong className="text-[#F5D692]">
                         {currentAuthorPhotoCount + pendingImages.length}/{MAX_PHOTOS_PER_MEMBER}
                       </strong>
@@ -418,7 +441,7 @@ export function MemoryWallSection({ selectedGuestName, onNotify }: MemoryWallSec
                   )}
                 </div>
 
-                <div className="flex flex-wrap gap-1.5">
+                <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap">
                   {GUEST_PROFILES.map((profile) => {
                     const active = authorName.trim() === profile.name;
                     const count = photoCountByAuthor.get(normalizeKey(profile.name)) ?? 0;
@@ -430,19 +453,21 @@ export function MemoryWallSection({ selectedGuestName, onNotify }: MemoryWallSec
                           setAuthorName(profile.name);
                           setPendingImages([]);
                         }}
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                        className={`inline-flex min-h-[36px] items-center justify-between gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition sm:min-h-0 sm:rounded-full sm:px-3 ${
                           active
                             ? 'border-[#D8B162] bg-[#183829] text-[#FAF4E8]'
                             : 'border-white/10 bg-white/[0.03] text-[#AFC6BA] hover:border-white/25'
                         }`}
                       >
-                        <span
-                          className="h-2 w-2 rounded-full"
-                          style={{ backgroundColor: profile.accentHex }}
-                        />
-                        <span>{profile.tabLabel}</span>
-                        <span className="font-mono text-[10px] text-[#8AA698]">
-                          ({count}/{MAX_PHOTOS_PER_MEMBER})
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          <span
+                            className="h-2 w-2 shrink-0 rounded-full"
+                            style={{ backgroundColor: profile.accentHex }}
+                          />
+                          <span className="truncate">{profile.tabLabel}</span>
+                        </span>
+                        <span className="shrink-0 font-mono text-[9.5px] text-[#8AA698]">
+                          {count}/{MAX_PHOTOS_PER_MEMBER}
                         </span>
                       </button>
                     );
@@ -450,7 +475,7 @@ export function MemoryWallSection({ selectedGuestName, onNotify }: MemoryWallSec
                 </div>
               </div>
 
-              {/* Step B: Pick Photos (up to remaining quota) */}
+              {/* Step B: Pick Photos — Compact 4-col mobile / 6-col desktop thumbnail grid */}
               <div>
                 <input
                   ref={fileInputRef}
@@ -461,88 +486,100 @@ export function MemoryWallSection({ selectedGuestName, onNotify }: MemoryWallSec
                   className="hidden"
                 />
 
-                <div className="flex flex-wrap items-center gap-2.5">
-                  {pendingImages.map((src, idx) => (
-                    <div
-                      key={idx}
-                      className="relative h-20 w-20 overflow-hidden rounded-xl border border-[#D8B162]/40 bg-black/30"
-                    >
-                      <img src={src} alt={`Ảnh xem trước ${idx + 1}`} className="h-full w-full object-cover" />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPendingImages((prev) => prev.filter((_, i) => i !== idx))
-                        }
-                        aria-label="Xóa ảnh này"
-                        className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/75 text-white transition hover:bg-rose-600"
+                {pendingImages.length > 0 && (
+                  <div className="mb-2.5 grid grid-cols-4 gap-2 sm:grid-cols-6">
+                    {pendingImages.map((src, idx) => (
+                      <div
+                        key={idx}
+                        className="relative aspect-square overflow-hidden rounded-xl border border-[#D8B162]/40 bg-black/30"
                       >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </div>
-                  ))}
+                        <img
+                          src={src}
+                          alt={`Ảnh xem trước ${idx + 1}`}
+                          className="h-full w-full object-cover"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPendingImages((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          aria-label="Xóa ảnh này"
+                          className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/75 text-white transition hover:bg-rose-600"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
-                  {remainingPhotoSlots > 0 ? (
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      disabled={isCompressing}
-                      className="flex h-20 min-w-[136px] flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-[#D8B162]/45 bg-white/[0.025] px-4 text-xs font-medium text-[#E6D4AC] transition hover:border-[#D8B162] hover:bg-[#D8B162]/10 disabled:opacity-60"
-                    >
-                      <ImagePlus className="h-4 w-4 text-[#D8B162]" />
-                      <span>
-                        {isCompressing
-                          ? 'Đang nén ảnh...'
-                          : `Thêm ảnh (còn ${remainingPhotoSlots})`}
-                      </span>
-                    </button>
-                  ) : (
-                    authorName && (
-                      <p className="text-xs text-amber-300/90">
-                        Bạn đã dùng hết {MAX_PHOTOS_PER_MEMBER}/{MAX_PHOTOS_PER_MEMBER} lượt ảnh —
-                        vẫn có thể đăng thêm note chữ hoặc xóa bớt ảnh cũ.
-                      </p>
-                    )
-                  )}
-                </div>
+                {remainingPhotoSlots > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isCompressing}
+                    className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[#D8B162]/45 bg-white/[0.025] px-4 py-2.5 text-xs font-semibold text-[#E6D4AC] transition hover:border-[#D8B162] hover:bg-[#D8B162]/10 disabled:opacity-60"
+                  >
+                    <ImagePlus className="h-4 w-4 text-[#D8B162]" />
+                    <span>
+                      {isCompressing
+                        ? 'Đang nén ảnh...'
+                        : pendingImages.length > 0
+                          ? `Chọn thêm ảnh (còn ${remainingPhotoSlots} lượt)`
+                          : `Chọn ảnh từ máy (còn ${remainingPhotoSlots}/${MAX_PHOTOS_PER_MEMBER} ảnh)`}
+                    </span>
+                  </button>
+                ) : (
+                  authorName && (
+                    <p className="text-xs text-amber-300/90">
+                      Bạn đã dùng hết {MAX_PHOTOS_PER_MEMBER}/{MAX_PHOTOS_PER_MEMBER} lượt ảnh —
+                      vẫn có thể đăng thêm note chữ hoặc xóa bớt ảnh cũ.
+                    </p>
+                  )
+                )}
               </div>
 
               {/* Step C: Write Memory Note */}
               <div>
                 <textarea
-                  rows={3}
+                  rows={2}
                   maxLength={320}
                   value={noteText}
                   onChange={(e) => setNoteText(e.target.value)}
-                  placeholder="Viết vài dòng cảm xúc, review buổi đi chơi hoặc lời nhắn gửi Nhóm Keke..."
-                  className="w-full resize-none rounded-xl border border-white/12 bg-[#0A1612]/60 px-4 py-3 text-[16px] text-[#FAF4E8] placeholder-[#738F81] outline-none transition focus:border-[#D8B162] sm:text-sm"
+                  placeholder="Viết vài dòng cảm xúc hoặc kỷ niệm đáng nhớ gửi Nhóm Keke..."
+                  className="w-full resize-none rounded-xl border border-white/12 bg-[#0A1612]/60 px-3.5 py-2.5 text-[16px] text-[#FAF4E8] placeholder-[#738F81] outline-none transition focus:border-[#D8B162] sm:text-sm"
                 />
-                <div className="mt-1.5 flex items-center justify-between text-[11px] text-[#7E998B]">
-                  <span>Có thể đăng kèm ảnh hoặc chỉ đăng note chữ tùy ý</span>
+                <div className="mt-1 flex items-center justify-between text-[10.5px] text-[#7E998B]">
+                  <span>Đăng kèm ảnh hoặc chỉ đăng note chữ đều được</span>
                   <span className="font-mono">{noteText.length}/320</span>
                 </div>
               </div>
 
-              <div className="flex justify-end">
-                <button
-                  type="submit"
-                  disabled={isUploading || isCompressing}
-                  className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#D8B162] px-5 py-2 text-xs font-bold text-[#0A1612] shadow-md transition hover:bg-[#E7C378] disabled:opacity-60"
-                >
-                  <Camera className="h-3.5 w-3.5" />
-                  <span>{isUploading ? 'Đang lưu vào album...' : 'Đăng vào Album chung'}</span>
-                </button>
-              </div>
+              <button
+                type="submit"
+                disabled={isUploading || isCompressing}
+                className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl bg-[#D8B162] px-5 py-2 text-xs font-bold text-[#0A1612] shadow-md transition hover:bg-[#E7C378] disabled:opacity-60 sm:ml-auto sm:flex sm:w-auto"
+              >
+                <Camera className="h-3.5 w-3.5" />
+                <span>
+                  {isUploading
+                    ? 'Đang tải lên...'
+                    : pendingImages.length > 1
+                      ? `Đăng ${pendingImages.length} ảnh vào Album`
+                      : 'Đăng vào Album chung'}
+                </span>
+              </button>
             </div>
           </motion.form>
         )}
       </AnimatePresence>
 
-      {/* Filter Bar so Everyone Can Browse All or Pick Any Friend */}
-      <div className="mt-5 flex flex-wrap items-center gap-1.5">
+      {/* Single-Row Horizontally Scrollable Filter Strip on Mobile */}
+      <div className="-mx-4 mt-4 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:mt-5 sm:flex-wrap sm:overflow-visible sm:px-0">
         <button
           type="button"
           onClick={() => setFilterAuthorKey('all')}
-          className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+          className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
             filterAuthorKey === 'all'
               ? 'border-[#D8B162] bg-[#163427] text-[#FAF4E8]'
               : 'border-white/10 bg-white/[0.025] text-[#9BB4A7] hover:border-white/25'
@@ -560,7 +597,7 @@ export function MemoryWallSection({ selectedGuestName, onNotify }: MemoryWallSec
               key={profile.slug}
               type="button"
               onClick={() => setFilterAuthorKey(key)}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
                 active
                   ? 'border-[#D8B162] bg-[#163427] text-[#FAF4E8]'
                   : 'border-white/10 bg-white/[0.025] text-[#9BB4A7] hover:border-white/25'
@@ -577,9 +614,9 @@ export function MemoryWallSection({ selectedGuestName, onNotify }: MemoryWallSec
         })}
       </div>
 
-      {/* Shared Gallery Grid */}
+      {/* Compact 2-Column Mobile / 3-4 Column Desktop Gallery Grid */}
       {filteredMemories.length === 0 ? (
-        <div className="mt-6 rounded-2xl border border-dashed border-white/12 bg-white/[0.02] px-6 py-12 text-center">
+        <div className="mt-5 rounded-2xl border border-dashed border-white/12 bg-white/[0.02] px-6 py-10 text-center">
           <Camera className="mx-auto h-7 w-7 text-[#7E998B]" />
           <p className="mt-2.5 text-sm font-medium text-[#C2D4CA]">
             {memories.length === 0
@@ -596,78 +633,135 @@ export function MemoryWallSection({ selectedGuestName, onNotify }: MemoryWallSec
           </button>
         </div>
       ) : (
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredMemories.map((post) => {
-            const profile = resolveGuestProfile(post.author);
-            return (
-              <article
-                key={post.id}
-                className="group flex flex-col overflow-hidden rounded-2xl border border-white/[0.09] bg-white/[0.025] transition hover:border-[#D8B162]/45"
-              >
-                {post.hasImage && post.imageUrl ? (
-                  <button
-                    type="button"
-                    onClick={() => setLightboxId(post.id)}
-                    className="relative aspect-[4/3] w-full overflow-hidden bg-black/40 text-left"
+        <>
+          <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3.5 lg:grid-cols-4">
+            {visibleMemories.map((post) => {
+              const profile = resolveGuestProfile(post.author);
+
+              // Compact visual photo tile (tap to inspect full-size & caption in Lightbox)
+              if (post.hasImage && post.imageUrl) {
+                return (
+                  <article
+                    key={post.id}
+                    className="group relative aspect-square overflow-hidden rounded-2xl border border-white/[0.09] bg-black/40 transition hover:border-[#D8B162]/55"
                   >
-                    <img
-                      src={post.imageUrl}
-                      alt={`Kỷ niệm của ${post.author}`}
-                      loading="lazy"
-                      decoding="async"
-                      className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
-                    />
-                  </button>
-                ) : null}
-
-                <div className="flex flex-1 flex-col justify-between p-4">
-                  {post.note ? (
-                    <p
-                      className={`leading-relaxed whitespace-pre-wrap ${
-                        post.hasImage
-                          ? 'text-xs text-[#E4ECE8]'
-                          : 'font-serif text-sm italic text-[#FAF4E8]'
-                      }`}
+                    <button
+                      type="button"
+                      onClick={() => setLightboxId(post.id)}
+                      className="relative h-full w-full text-left"
                     >
-                      {post.hasImage ? post.note : `“${post.note}”`}
-                    </p>
-                  ) : (
-                    <p className="text-[11px] italic text-[#7E998B]">Khoảnh khắc Giáng sinh 2026</p>
-                  )}
+                      <img
+                        src={post.imageUrl}
+                        alt={`Kỷ niệm của ${post.author}`}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]"
+                      />
+                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-2.5 pt-8 pb-2.5 sm:px-3">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className="h-2 w-2 shrink-0 rounded-full"
+                            style={{ backgroundColor: profile?.accentHex ?? '#D8B162' }}
+                          />
+                          <span className="truncate text-[11px] font-bold text-[#FAF4E8]">
+                            {profile?.tabLabel ?? post.author}
+                          </span>
+                        </div>
+                        {post.note && (
+                          <p className="mt-0.5 line-clamp-1 text-[10.5px] text-[#DCE6E0]">
+                            {post.note}
+                          </p>
+                        )}
+                      </div>
+                    </button>
 
-                  <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-white/[0.07] pt-2.5">
-                    <div className="flex min-w-0 items-center gap-2">
+                    {/* Subtle desktop-only quick delete (on mobile delete safely inside Lightbox) */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void handleDeleteMemory(post);
+                      }}
+                      title="Xóa ảnh này"
+                      className="absolute top-2 right-2 hidden rounded-full bg-black/65 p-1.5 text-white/75 opacity-0 transition hover:bg-rose-600 hover:text-white group-hover:opacity-100 sm:flex"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </article>
+                );
+              }
+
+              // Text-only note card spans full width on mobile so notes remain clean & easy to read
+              return (
+                <article
+                  key={post.id}
+                  className="col-span-2 flex flex-col justify-between rounded-2xl border border-[#D8B162]/20 bg-white/[0.03] p-3.5 sm:col-span-1 sm:p-4"
+                >
+                  <p className="font-serif text-xs leading-relaxed italic whitespace-pre-wrap text-[#FAF4E8] sm:text-sm">
+                    “{post.note}”
+                  </p>
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/[0.07] pt-2">
+                    <div className="flex min-w-0 items-center gap-1.5">
                       <span
-                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                        className="h-2 w-2 shrink-0 rounded-full"
                         style={{ backgroundColor: profile?.accentHex ?? '#D8B162' }}
                       />
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-bold text-[#FAF4E8]">
-                          {profile?.tabLabel ?? post.author}
-                        </p>
-                        <p className="font-mono text-[9.5px] text-[#7E998B]">
-                          {formatMemoryDate(post.createdAt)}
-                        </p>
-                      </div>
+                      <span className="truncate text-[11px] font-bold text-[#FAF4E8]">
+                        {profile?.tabLabel ?? post.author}
+                      </span>
+                      <span className="font-mono text-[9.5px] text-[#7E998B]">
+                        · {formatMemoryDate(post.createdAt)}
+                      </span>
                     </div>
-
                     <button
                       type="button"
                       onClick={() => void handleDeleteMemory(post)}
-                      title="Xóa kỷ niệm này"
-                      className="rounded-md p-1.5 text-[#7A9688] transition hover:bg-rose-500/15 hover:text-rose-300"
+                      title="Xóa ghi chú này"
+                      className="rounded-md p-1 text-[#7A9688] transition hover:bg-rose-500/15 hover:text-rose-300"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
-                </div>
-              </article>
-            );
-          })}
-        </div>
+                </article>
+              );
+            })}
+          </div>
+
+          {/* Pagination Controls so even 60 photos never make mobile endless */}
+          {(remainingHiddenCount > 0 || visibleCount > INITIAL_VISIBLE_COUNT) && (
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+              {remainingHiddenCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setVisibleCount((prev) => prev + LOAD_MORE_STEP)}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#D8B162]/45 bg-[#D8B162]/12 px-4 py-1.5 text-xs font-semibold text-[#F5D692] transition hover:bg-[#D8B162]/22"
+                >
+                  <ChevronDown className="h-3.5 w-3.5" />
+                  <span>Xem thêm ({remainingHiddenCount} kỷ niệm)</span>
+                </button>
+              )}
+
+              {visibleCount > INITIAL_VISIBLE_COUNT && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVisibleCount(INITIAL_VISIBLE_COUNT);
+                    document
+                      .getElementById('memory-wall')
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.04] px-4 py-1.5 text-xs font-medium text-[#C5D8CE] transition hover:border-white/25 hover:text-white"
+                >
+                  <ChevronUp className="h-3.5 w-3.5" />
+                  <span>Thu gọn</span>
+                </button>
+              )}
+            </div>
+          )}
+        </>
       )}
 
-      {/* Fullscreen Photo Lightbox Viewer */}
+      {/* Fullscreen Photo Lightbox Viewer with Touch Swipe */}
       <AnimatePresence>
         {activeLightboxItem && activeLightboxItem.imageUrl && (
           <motion.div
@@ -675,7 +769,7 @@ export function MemoryWallSection({ selectedGuestName, onNotify }: MemoryWallSec
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setLightboxId(null)}
-            className="fixed inset-0 z-[80] flex items-center justify-center bg-black/90 p-4 backdrop-blur-md"
+            className="fixed inset-0 z-[80] flex items-center justify-center bg-black/92 p-3 backdrop-blur-md sm:p-5"
           >
             <motion.div
               initial={{ opacity: 0, scale: 0.96 }}
@@ -683,6 +777,17 @@ export function MemoryWallSection({ selectedGuestName, onNotify }: MemoryWallSec
               exit={{ opacity: 0, scale: 0.96 }}
               transition={{ duration: 0.2 }}
               onClick={(e) => e.stopPropagation()}
+              onTouchStart={(e) => {
+                lightboxTouchStartXRef.current = e.touches[0]?.clientX ?? null;
+              }}
+              onTouchEnd={(e) => {
+                if (lightboxTouchStartXRef.current === null) return;
+                const endX = e.changedTouches[0]?.clientX ?? lightboxTouchStartXRef.current;
+                const dx = endX - lightboxTouchStartXRef.current;
+                lightboxTouchStartXRef.current = null;
+                if (dx < -45) goLightboxNext();
+                if (dx > 45) goLightboxPrev();
+              }}
               className="relative flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[#D8B162]/30 bg-[#0D1E17] shadow-2xl"
             >
               <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
@@ -695,45 +800,48 @@ export function MemoryWallSection({ selectedGuestName, onNotify }: MemoryWallSec
                     {activeLightboxIndex + 1}/{photoMemories.length}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setLightboxId(null)}
-                  aria-label="Đóng ảnh"
-                  className="rounded-lg border border-white/10 p-1.5 text-[#9BB4A7] transition hover:text-white"
-                >
-                  <X className="h-4 w-4" />
-                </button>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void handleDeleteMemory(activeLightboxItem)}
+                    aria-label="Xóa ảnh này"
+                    className="rounded-lg border border-white/10 p-1.5 text-[#9BB4A7] transition hover:border-rose-400/40 hover:bg-rose-500/15 hover:text-rose-300"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLightboxId(null)}
+                    aria-label="Đóng ảnh"
+                    className="rounded-lg border border-white/10 p-1.5 text-[#9BB4A7] transition hover:text-white"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
 
               <div className="relative flex flex-1 items-center justify-center overflow-hidden bg-black/60">
                 <img
                   src={activeLightboxItem.imageUrl}
                   alt={`Kỷ niệm của ${activeLightboxItem.author}`}
-                  className="max-h-[68dvh] w-auto max-w-full object-contain"
+                  className="max-h-[68dvh] w-auto max-w-full object-contain select-none"
                 />
 
                 {photoMemories.length > 1 && (
                   <>
                     <button
                       type="button"
-                      onClick={() => {
-                        const prevIdx =
-                          (activeLightboxIndex - 1 + photoMemories.length) % photoMemories.length;
-                        setLightboxId(photoMemories[prevIdx].id);
-                      }}
+                      onClick={goLightboxPrev}
                       aria-label="Ảnh trước"
-                      className="absolute left-3 flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/60 text-white transition hover:border-[#D8B162] hover:bg-black/80"
+                      className="absolute left-2.5 flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/60 text-white transition hover:border-[#D8B162] hover:bg-black/80 sm:left-3 sm:h-10 sm:w-10"
                     >
                       <ChevronLeft className="h-5 w-5" />
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        const nextIdx = (activeLightboxIndex + 1) % photoMemories.length;
-                        setLightboxId(photoMemories[nextIdx].id);
-                      }}
+                      onClick={goLightboxNext}
                       aria-label="Ảnh tiếp theo"
-                      className="absolute right-3 flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/60 text-white transition hover:border-[#D8B162] hover:bg-black/80"
+                      className="absolute right-2.5 flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/60 text-white transition hover:border-[#D8B162] hover:bg-black/80 sm:right-3 sm:h-10 sm:w-10"
                     >
                       <ChevronRight className="h-5 w-5" />
                     </button>
@@ -742,7 +850,7 @@ export function MemoryWallSection({ selectedGuestName, onNotify }: MemoryWallSec
               </div>
 
               {activeLightboxItem.note && (
-                <div className="border-t border-white/10 px-5 py-3.5">
+                <div className="border-t border-white/10 px-4 py-3 sm:px-5 sm:py-3.5">
                   <p className="text-xs leading-relaxed whitespace-pre-wrap text-[#E8EFEA] sm:text-sm">
                     {activeLightboxItem.note}
                   </p>
