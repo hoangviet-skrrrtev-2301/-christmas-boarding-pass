@@ -234,23 +234,38 @@ export function LocationCarousel({
             <span className="min-w-0 truncate text-[11px] text-[#B7CCC1]">
               {loc.address || (loc.budget ? `${loc.budget} / người` : '')}
             </span>
-            {loc.mapUrl ? (
-              <button
-                type="button"
-                onTouchStart={(e) => e.stopPropagation()}
-                onTouchEnd={(e) => e.stopPropagation()}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onOpenMap(loc);
-                }}
-                className="inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-lg border border-[#D8B162]/25 bg-[#D8B162]/10 px-2.5 py-1 text-[11px] font-semibold text-[#F5D692] transition hover:bg-[#D8B162]/20 active:scale-95"
-              >
-                <MapPin className="h-3 w-3" />
-                <span>Bản đồ</span>
-              </button>
-            ) : (
-              <span className="shrink-0 font-mono text-[10px] text-[#7A9688]">Giữ chỗ</span>
-            )}
+            <div className="flex shrink-0 items-center gap-1.5">
+              {loc.tiktokUrl && (
+                <a
+                  href={loc.tiktokUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onTouchStart={(e) => e.stopPropagation()}
+                  onTouchEnd={(e) => e.stopPropagation()}
+                  onClick={(e) => e.stopPropagation()}
+                  className="inline-flex min-h-[32px] shrink-0 items-center rounded-lg border border-pink-400/25 bg-pink-500/10 px-2 py-1 text-[10.5px] font-semibold text-pink-200 transition hover:bg-pink-500/20 active:scale-95"
+                >
+                  TikTok
+                </a>
+              )}
+              {loc.mapUrl ? (
+                <button
+                  type="button"
+                  onTouchStart={(e) => e.stopPropagation()}
+                  onTouchEnd={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onOpenMap(loc);
+                  }}
+                  className="inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-lg border border-[#D8B162]/25 bg-[#D8B162]/10 px-2.5 py-1 text-[11px] font-semibold text-[#F5D692] transition hover:bg-[#D8B162]/20 active:scale-95"
+                >
+                  <MapPin className="h-3 w-3" />
+                  <span>Bản đồ</span>
+                </button>
+              ) : (
+                <span className="shrink-0 font-mono text-[10px] text-[#7A9688]">Giữ chỗ</span>
+              )}
+            </div>
           </div>
         </div>
       </div>

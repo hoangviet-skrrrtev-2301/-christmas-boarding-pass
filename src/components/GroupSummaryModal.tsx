@@ -1,11 +1,19 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { AlertTriangle, BarChart3, Lock, Scale, X } from 'lucide-react';
+import { AlertTriangle, BarChart3, ExternalLink, Lock, Scale, Trash2, X } from 'lucide-react';
+import {
+  LOCATION_CATEGORY_META,
+  LOCATION_CATEGORY_ORDER,
+  VenueSuggestion,
+  resolveGuestProfile,
+} from '../data/eventData';
 import { GroupVoteSummary, UltimateVoteSummary } from '../utils/voteSummary';
 
 interface GroupSummaryModalProps {
   summary: GroupVoteSummary;
   ultimateSummary: UltimateVoteSummary;
+  suggestions: VenueSuggestion[];
+  onDeleteSuggestion?: (suggestion: VenueSuggestion) => void;
   initialTab?: 'standard' | 'ultimate';
   onClose: () => void;
 }
@@ -14,9 +22,114 @@ function formatNum(val: number): string {
   return val.toFixed(2);
 }
 
+function MemberSuggestionsBlock({
+  suggestions,
+  onDeleteSuggestion,
+}: {
+  suggestions: VenueSuggestion[];
+  onDeleteSuggestion?: (suggestion: VenueSuggestion) => void;
+}) {
+  if (suggestions.length === 0) return null;
+
+  return (
+    <div className="border-t border-white/10 pt-5">
+      <div className="mb-3 flex items-baseline justify-between gap-2">
+        <p className="font-mono text-[10px] font-bold tracking-[0.18em] text-[#D8B162] uppercase">
+          GỢI Ý THÊM TỪ THÀNH VIÊN ({suggestions.length})
+        </p>
+        <span className="text-[11px] text-[#7E998B]">Ăn · Cà phê · Vui chơi</span>
+      </div>
+
+      <div className="space-y-3">
+        {LOCATION_CATEGORY_ORDER.map((category) => {
+          const items = suggestions.filter((s) => s.category === category);
+          if (items.length === 0) return null;
+          const meta = LOCATION_CATEGORY_META[category];
+
+          return (
+            <div
+              key={category}
+              className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5"
+            >
+              <p className="mb-2 font-mono text-[10px] font-bold tracking-[0.14em] text-[#C6D9CE] uppercase">
+                {meta.label}
+              </p>
+              <div className="space-y-2">
+                {items.map((item) => {
+                  const profile = resolveGuestProfile(item.suggestedBy);
+                  const mapsHref =
+                    item.mapUrl ||
+                    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                      item.address ? `${item.name}, ${item.address}` : item.name
+                    )}`;
+
+                  return (
+                    <div
+                      key={item.id}
+                      className="flex items-start justify-between gap-3 rounded-lg border border-white/[0.07] bg-[#0A1612]/45 px-3 py-2.5"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-[#FAF4E8] sm:text-sm">{item.name}</p>
+                        {item.address && (
+                          <p className="mt-0.5 text-[11px] text-[#9BB4A7]">{item.address}</p>
+                        )}
+                        <p className="mt-1 text-[10px] text-[#7E998B]">
+                          Gợi ý bởi:{' '}
+                          <span className="font-semibold text-[#CFE0D7]">
+                            {profile?.tabLabel ?? item.suggestedBy}
+                          </span>
+                        </p>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {item.tiktokUrl && (
+                          <a
+                            href={item.tiktokUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-md border border-pink-400/25 bg-pink-500/10 px-2 py-1 text-[10.5px] font-semibold text-pink-200 transition hover:bg-pink-500/20"
+                          >
+                            <span>TikTok</span>
+                            <ExternalLink className="h-2.5 w-2.5" />
+                          </a>
+                        )}
+                        <a
+                          href={mapsHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-md border border-[#D8B162]/30 bg-[#D8B162]/10 px-2 py-1 text-[10.5px] font-semibold text-[#F5D692] transition hover:bg-[#D8B162]/20"
+                        >
+                          <span>Maps</span>
+                          <ExternalLink className="h-2.5 w-2.5" />
+                        </a>
+                        {onDeleteSuggestion && (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteSuggestion(item)}
+                            title="Xóa gợi ý này"
+                            className="rounded-md p-1 text-[#7A9688] transition hover:bg-rose-500/15 hover:text-rose-300"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function GroupSummaryModal({
   summary,
   ultimateSummary,
+  suggestions,
+  onDeleteSuggestion,
   initialTab = 'standard',
   onClose,
 }: GroupSummaryModalProps) {
@@ -349,6 +462,12 @@ export function GroupSummaryModal({
                 </div>
               )}
             </div>
+
+            {/* Dedicated Separate Section: Member Venue Suggestions */}
+            <MemberSuggestionsBlock
+              suggestions={suggestions}
+              onDeleteSuggestion={onDeleteSuggestion}
+            />
           </div>
         )}
 
@@ -565,6 +684,12 @@ export function GroupSummaryModal({
                     </p>
                   </div>
                 )}
+
+                {/* Dedicated Separate Section: Member Venue Suggestions */}
+                <MemberSuggestionsBlock
+                  suggestions={suggestions}
+                  onDeleteSuggestion={onDeleteSuggestion}
+                />
               </div>
             )}
           </div>

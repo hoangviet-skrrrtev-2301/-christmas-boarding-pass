@@ -8,6 +8,7 @@ import {
   Download,
   Link2,
   Music2,
+  Plus,
   RefreshCw,
   Snowflake,
   Trash2,
@@ -37,14 +38,18 @@ import {
   EVENT_CONFIG,
   GROUP_MISSIONS,
   GUEST_PROFILES,
+  LOCATION_CATEGORY_META,
+  LOCATION_CATEGORY_ORDER,
   LOCATION_OPTIONS,
   LOCKED_ACTIVITY_ID,
+  LocationCategory,
   LocationOption,
   NORMAL_CHRISTMAS_MISSIONS,
   RsvpStatus,
   SPECIAL_LOCKED_MISSIONS,
   TIME_MULTIPLIER_POOL,
   TIME_OPTIONS,
+  VenueSuggestion,
   getMissionDifficulty,
   pickInitialMandatoryMission,
   pickNormalMission,
@@ -61,7 +66,27 @@ import {
 
 const LOCAL_STORAGE_KEY = 'xmas-express-keke-2026-v2-checkins';
 const LOCAL_POOL_KEY = 'xmas-express-keke-2026-v2-time-pool';
+const LOCAL_SUGGESTIONS_KEY = 'xmas-express-keke-2026-v2-suggestions';
 const QUICK_TIME_PRESETS = ['17:00', '18:30', '19:00', '20:00'];
+
+function loadLocalSuggestions(): VenueSuggestion[] {
+  try {
+    const raw = window.localStorage.getItem(LOCAL_SUGGESTIONS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as VenueSuggestion[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalSuggestions(list: VenueSuggestion[]) {
+  try {
+    window.localStorage.setItem(LOCAL_SUGGESTIONS_KEY, JSON.stringify(list));
+  } catch {
+    // ignore
+  }
+}
 
 function getOrCreateLocalTimePool(): number[] {
   try {
@@ -181,6 +206,16 @@ export function App() {
   const [isUltimateRevealed, setIsUltimateRevealed] = useState<boolean>(
     () => loadLocalCrew().length >= 6
   );
+  const [venueSuggestions, setVenueSuggestions] = useState<VenueSuggestion[]>(() =>
+    loadLocalSuggestions()
+  );
+  const [showSuggestForm, setShowSuggestForm] = useState(false);
+  const [suggestCategory, setSuggestCategory] = useState<LocationCategory>('eat');
+  const [suggestName, setSuggestName] = useState('');
+  const [suggestAddress, setSuggestAddress] = useState('');
+  const [suggestLink, setSuggestLink] = useState('');
+  const [isSavingSuggestion, setIsSavingSuggestion] = useState(false);
+
   const [isSaving, setIsSaving] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -300,9 +335,29 @@ export function App() {
     }
   }, []);
 
+  const fetchSuggestions = useCallback(async () => {
+    try {
+      const res = await fetch('/api/suggestions', { cache: 'no-store' });
+      if (!res.ok) throw new Error('Suggestions unavailable');
+      const data = (await res.json()) as {
+        storage: 'cloud' | 'none' | 'error';
+        entries?: VenueSuggestion[];
+      };
+      if (data.storage === 'cloud' && Array.isArray(data.entries)) {
+        setVenueSuggestions(data.entries);
+        saveLocalSuggestions(data.entries);
+      } else {
+        setVenueSuggestions(loadLocalSuggestions());
+      }
+    } catch {
+      setVenueSuggestions(loadLocalSuggestions());
+    }
+  }, []);
+
   useEffect(() => {
     void fetchCrewList(true);
-  }, [fetchCrewList]);
+    void fetchSuggestions();
+  }, [fetchCrewList, fetchSuggestions]);
 
   useEffect(() => {
     return () => {
@@ -935,6 +990,124 @@ export function App() {
     showToast(`Đã xóa kết quả của ${member.name}`);
   };
 
+  const handleAddSuggestion = async () => {
+    const cleanName = suggestName.trim();
+    if (!cleanName) {
+      showToast('Hãy nhập tên quán hoặc địa điểm muốn gợi ý nhé');
+      return;
+    }
+
+    const author = passengerName.trim() || 'Thành viên Keke';
+    const cleanAddr = suggestAddress.trim();
+    const cleanLink = suggestLink.trim();
+    const isTikTok = /tiktok\.com/i.test(cleanLink);
+
+    setIsSavingSuggestion(true);
+    try {
+      const res = await fetch('/api/suggestions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          category: suggestCategory,
+          name: cleanName,
+          address: cleanAddr,
+          link: cleanLink,
+          suggestedBy: author,
+        }),
+      });
+
+      if (res.ok) {
+        const data = (await res.json()) as {
+          storage?: 'cloud' | 'none';
+          entries?: VenueSuggestion[];
+        };
+        if (data.storage === 'cloud' && Array.isArray(data.entries)) {
+          setVenueSuggestions(data.entries);
+          saveLocalSuggestions(data.entries);
+        } else {
+          const localItem: VenueSuggestion = {
+            id: `local_sug_${Date.now()}`,
+            category: suggestCategory,
+            name: cleanName,
+            address: cleanAddr,
+            mapUrl: cleanLink && !isTikTok ? cleanLink : '',
+            tiktokUrl: cleanLink && isTikTok ? cleanLink : '',
+            suggestedBy: author,
+            createdAt: new Date().toISOString(),
+          };
+          setVenueSuggestions((prev) => {
+            const next = [localItem, ...prev];
+            saveLocalSuggestions(next);
+            return next;
+          });
+        }
+
+        setSuggestName('');
+        setSuggestAddress('');
+        setSuggestLink('');
+        setShowSuggestForm(false);
+        showToast(
+          `Đã gửi gợi ý “${cleanName}” — xem ở mục riêng trong bảng kết quả nhé!`
+        );
+      } else {
+        const err = (await res.json().catch(() => ({}))) as { error?: string };
+        showToast(err.error || 'Chưa thể lưu gợi ý lúc này, thử lại nhé');
+      }
+    } catch {
+      const localItem: VenueSuggestion = {
+        id: `local_sug_${Date.now()}`,
+        category: suggestCategory,
+        name: cleanName,
+        address: cleanAddr,
+        mapUrl: cleanLink && !isTikTok ? cleanLink : '',
+        tiktokUrl: cleanLink && isTikTok ? cleanLink : '',
+        suggestedBy: author,
+        createdAt: new Date().toISOString(),
+      };
+      setVenueSuggestions((prev) => {
+        const next = [localItem, ...prev];
+        saveLocalSuggestions(next);
+        return next;
+      });
+      setSuggestName('');
+      setSuggestAddress('');
+      setSuggestLink('');
+      setShowSuggestForm(false);
+      showToast(`Đã lưu gợi ý “${cleanName}” vào bảng kết quả!`);
+    } finally {
+      setIsSavingSuggestion(false);
+    }
+  };
+
+  const handleDeleteSuggestion = async (suggestion: VenueSuggestion) => {
+    if (!window.confirm(`Xóa gợi ý "${suggestion.name}"?`)) return;
+
+    setVenueSuggestions((prev) => {
+      const next = prev.filter((item) => item.id !== suggestion.id);
+      saveLocalSuggestions(next);
+      return next;
+    });
+
+    try {
+      const res = await fetch(`/api/suggestions?id=${encodeURIComponent(suggestion.id)}`, {
+        method: 'DELETE',
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          storage?: 'cloud' | 'none';
+          entries?: VenueSuggestion[];
+        };
+        if (data.storage === 'cloud' && Array.isArray(data.entries)) {
+          setVenueSuggestions(data.entries);
+          saveLocalSuggestions(data.entries);
+        }
+      }
+    } catch {
+      // already removed locally
+    }
+    showToast(`Đã xóa gợi ý "${suggestion.name}"`);
+  };
+
   const handleClearAllCrew = async () => {
     if (!window.confirm('Xóa toàn bộ danh sách check-in và tạo lượt Ultimate Vote mới?')) return;
 
@@ -988,6 +1161,8 @@ export function App() {
           <GroupSummaryModal
             summary={groupSummary}
             ultimateSummary={ultimateSummary}
+            suggestions={venueSuggestions}
+            onDeleteSuggestion={(s) => void handleDeleteSuggestion(s)}
             initialTab={summaryInitialTab}
             onClose={() => setShowSummaryModal(false)}
           />
@@ -1355,6 +1530,103 @@ export function App() {
                 onToggleLocation={toggleLocation}
                 onOpenMap={setActiveMapLocation}
               />
+
+              {/* Member Custom Venue Suggestion Drawer (displayed in its own section on Results popup) */}
+              <div className="mt-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowSuggestForm((prev) => !prev)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.03] px-3.5 py-2 text-xs font-semibold text-[#D6E6DD] transition hover:border-[#D8B162]/55 hover:text-[#FAF4E8]"
+                  >
+                    <Plus className="h-3.5 w-3.5 text-[#D8B162]" />
+                    <span>
+                      {showSuggestForm
+                        ? 'Đóng khung gợi ý'
+                        : 'Tự gợi ý thêm quán ăn / cà phê / vui chơi'}
+                    </span>
+                  </button>
+
+                  {venueSuggestions.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => openSummaryModal('standard')}
+                      className="text-[11px] font-medium text-[#D8B162] underline-offset-4 hover:underline"
+                    >
+                      Đã có {venueSuggestions.length} gợi ý ở bảng kết quả
+                    </button>
+                  )}
+                </div>
+
+                <AnimatePresence initial={false}>
+                  {showSuggestForm && (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.2 }}
+                      className="overflow-hidden"
+                    >
+                      <div className="mt-2.5 space-y-3 rounded-2xl border border-[#D8B162]/30 bg-[#10241B] p-4">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {LOCATION_CATEGORY_ORDER.map((cat) => (
+                            <button
+                              key={cat}
+                              type="button"
+                              onClick={() => setSuggestCategory(cat)}
+                              className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                                suggestCategory === cat
+                                  ? 'border-[#D8B162] bg-[#183829] text-[#FAF4E8]'
+                                  : 'border-white/10 bg-white/[0.03] text-[#9BB4A7] hover:border-white/25'
+                              }`}
+                            >
+                              {LOCATION_CATEGORY_META[cat].label}
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                          <input
+                            type="text"
+                            maxLength={90}
+                            value={suggestName}
+                            onChange={(e) => setSuggestName(e.target.value)}
+                            placeholder="Tên quán / địa điểm gợi ý..."
+                            className="w-full rounded-xl border border-white/12 bg-[#0A1612]/60 px-3.5 py-2.5 text-[16px] text-[#FAF4E8] placeholder-[#738F81] outline-none focus:border-[#D8B162] sm:text-xs"
+                          />
+                          <input
+                            type="text"
+                            maxLength={140}
+                            value={suggestAddress}
+                            onChange={(e) => setSuggestAddress(e.target.value)}
+                            placeholder="Địa chỉ (tùy chọn)..."
+                            className="w-full rounded-xl border border-white/12 bg-[#0A1612]/60 px-3.5 py-2.5 text-[16px] text-[#FAF4E8] placeholder-[#738F81] outline-none focus:border-[#D8B162] sm:text-xs"
+                          />
+                        </div>
+
+                        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+                          <input
+                            type="url"
+                            maxLength={320}
+                            value={suggestLink}
+                            onChange={(e) => setSuggestLink(e.target.value)}
+                            placeholder="Link Google Maps hoặc TikTok (tùy chọn)..."
+                            className="w-full flex-1 rounded-xl border border-white/12 bg-[#0A1612]/60 px-3.5 py-2.5 text-[16px] text-[#FAF4E8] placeholder-[#738F81] outline-none focus:border-[#D8B162] sm:text-xs"
+                          />
+                          <button
+                            type="button"
+                            disabled={isSavingSuggestion}
+                            onClick={() => void handleAddSuggestion()}
+                            className="inline-flex min-h-[38px] shrink-0 items-center justify-center rounded-xl bg-[#D8B162] px-4 py-2 text-xs font-bold text-[#0A1612] transition hover:bg-[#E7C378] disabled:opacity-60"
+                          >
+                            {isSavingSuggestion ? 'Đang lưu...' : 'Gửi gợi ý'}
+                          </button>
+                        </div>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
             </div>
 
             {/* 04. ACTIVITIES — Clean, Uniform 2/3-Column Grid */}
@@ -1724,7 +1996,10 @@ export function App() {
               )}
               <button
                 type="button"
-                onClick={() => void fetchCrewList(false)}
+                onClick={() => {
+                  void fetchCrewList(false);
+                  void fetchSuggestions();
+                }}
                 disabled={isRefreshing}
                 className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-xs font-medium text-[#C5D8CE] transition hover:border-white/25 hover:text-white disabled:opacity-60"
               >
@@ -1819,7 +2094,7 @@ export function App() {
             </div>
           )}
 
-          {groupSummary.activeVoters > 0 && crewList.length < 6 && (
+          {(groupSummary.activeVoters > 0 || venueSuggestions.length > 0) && crewList.length < 6 && (
             <button
               type="button"
               onClick={() => openSummaryModal('standard')}

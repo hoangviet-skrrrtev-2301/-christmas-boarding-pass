@@ -172,8 +172,19 @@ export function LocationDetailModal({ location, onClose }: LocationDetailModalPr
             )}
           </div>
 
-          {/* Mobile-friendly action row: native Google Maps App + Directions + Share link */}
+          {/* Mobile-friendly action row: TikTok + Google Share + Directions + native Google Maps App */}
           <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+            {location.tiktokUrl && (
+              <a
+                href={location.tiktokUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-pink-400/35 bg-pink-500/12 px-3.5 py-2 text-xs font-semibold text-pink-200 transition hover:bg-pink-500/22"
+              >
+                <span>Xem TikTok</span>
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            )}
             {location.mapUrl && location.mapUrl !== nativeMapsAppHref && (
               <a
                 href={location.mapUrl}

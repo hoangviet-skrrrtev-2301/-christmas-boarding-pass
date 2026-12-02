@@ -34,8 +34,11 @@ export interface LocationOption {
   address?: string;
   mapUrl?: string;
   mapEmbedUrl?: string;
+  tiktokUrl?: string;
   imageUrl?: string;
   isPlaceholder?: boolean;
+  isCustom?: boolean;
+  suggestedBy?: string;
 }
 
 export interface ActivityOption {
@@ -329,21 +332,29 @@ export const LOCATION_OPTIONS: LocationOption[] = [
   },
   {
     id: 'eat-slot-2',
-    code: 'AN2',
+    code: 'CNM',
     category: 'eat',
-    name: 'Quán ăn #2',
-    subtitle: 'Gợi ý ăn tối Giáng sinh cho cả Nhóm Keke',
-    address: 'Đang cập nhật địa chỉ',
-    isPlaceholder: true,
+    name: 'Chang Nem',
+    subtitle: 'Nem nướng & đồ ăn cực cuốn cho hội bạn thân',
+    address: '39/21 Lê Đức Thọ, Nam Từ Liêm, Hà Nội',
+    mapUrl: 'https://www.google.com/maps/search/?api=1&query=Chang+Nem+39%2F21+Le+Duc+Tho+Ha+Noi',
+    mapEmbedUrl:
+      'https://maps.google.com/maps?q=Chang+Nem+39%2F21+Le+Duc+Tho+Ha+Noi&hl=vi&z=16&output=embed',
+    tiktokUrl:
+      'https://www.tiktok.com/@changnem/video/7704677122585005333?_r=1&_t=ZS-9Bsx03tNvQD',
   },
   {
     id: 'eat-slot-3',
-    code: 'AN3',
+    code: 'BXK',
     category: 'eat',
-    name: 'Quán ăn #3',
-    subtitle: 'Gợi ý ăn tối Giáng sinh cho cả Nhóm Keke',
-    address: 'Đang cập nhật địa chỉ',
-    isPlaceholder: true,
+    name: 'Bánh Xèo Tôm Nhảy - Bếp Xì Khói',
+    subtitle: 'Bánh xèo tôm nhảy giòn rụm, ấm bụng đêm đông',
+    address: '15 P. Trương Công Giai, Cầu Giấy, Hà Nội',
+    mapUrl: 'https://share.google/av6HEuPFzWyaeZzgW',
+    mapEmbedUrl:
+      'https://maps.google.com/maps?q=Banh+Xeo+Tom+Nhay+Bep+Xi+Khoi+15+Truong+Cong+Giai+Ha+Noi&hl=vi&z=16&output=embed',
+    tiktokUrl:
+      'https://www.tiktok.com/place/B%C3%A1nh-X%C3%A8o-T%C3%B4m-Nh%E1%BA%A3y-B%E1%BA%BFp-X%C3%AC-Kh%C3%B3i-Restaurant-21568226385198911',
   },
 
   // Cột 2 (3 hàng) — Quán cà phê (ưu tiên 2)
@@ -360,21 +371,29 @@ export const LOCATION_OPTIONS: LocationOption[] = [
   },
   {
     id: 'cafe-slot-2',
-    code: 'CF2',
+    code: 'OME',
     category: 'cafe',
-    name: 'Quán cà phê #2',
-    subtitle: 'Không gian cà phê Noel ấm áp & chụp ảnh xinh',
-    address: 'Đang cập nhật địa chỉ',
-    isPlaceholder: true,
+    name: 'Ome House',
+    subtitle: 'Quán cà phê ấm áp, nhiều góc chụp ảnh Noel xinh',
+    address: '20 Ngõ 56 P. Trần Quang Diệu, Đống Đa, Hà Nội',
+    mapUrl: 'https://maps.app.goo.gl/6ahqoUbrt2sChucw8',
+    mapEmbedUrl:
+      'https://maps.google.com/maps?q=Ome+House+20+ngo+56+Tran+Quang+Dieu+Ha+Noi&hl=vi&z=16&output=embed',
+    tiktokUrl:
+      'https://www.tiktok.com/@bybeo.09/photo/7710465676330224917?_r=1&_t=ZS-9BswXdNhwe4&image_index=2',
   },
   {
     id: 'cafe-slot-3',
-    code: 'CF3',
+    code: 'KNM',
     category: 'cafe',
-    name: 'Quán cà phê #3',
-    subtitle: 'Không gian cà phê Noel ấm áp & chụp ảnh xinh',
-    address: 'Đang cập nhật địa chỉ',
-    isPlaceholder: true,
+    name: 'Kho Nhà Mình',
+    subtitle: 'Không gian cà phê vintage gần gũi để tám chuyện thâu đêm',
+    address: '15 Ngõ 239 Đ. Nguyễn Ngọc Vũ, Cầu Giấy, Hà Nội',
+    mapUrl: 'https://share.google/oA7t5WXlAgWzBqCzp',
+    mapEmbedUrl:
+      'https://maps.google.com/maps?q=Kho+Nha+Minh+15+ngo+239+Nguyen+Ngoc+Vu+Ha+Noi&hl=vi&z=16&output=embed',
+    tiktokUrl:
+      'https://www.tiktok.com/@bybeo.09/photo/7710465676330224917?_r=1&_t=ZS-9BswXdNhwe4&image_index=2',
   },
 
   // Cột 3 (3 hàng) — Vui chơi 1 (ưu tiên 3)
@@ -580,6 +599,17 @@ export function getGroupMissionBonus(text: string): GroupMissionMeta {
 }
 
 export type RsvpStatus = 'going' | 'online' | 'maybe' | 'declined';
+
+export interface VenueSuggestion {
+  id: string;
+  category: LocationCategory;
+  name: string;
+  address?: string;
+  mapUrl?: string;
+  tiktokUrl?: string;
+  suggestedBy: string;
+  createdAt: string;
+}
 
 export interface CrewCheckIn {
   id: string;
