@@ -222,7 +222,7 @@ export const SNOWMAN_QUOTES: string[] = [
   'Mẹ Bé Xoài nhớ tận hưởng buổi tối thật vui nhé!',
   'Chúc Bé Xoài một mùa Noel thật ấm áp!',
   'Ông già Noel đang bay qua kia kìa!',
-  'Mèo Cam, người ấy quay lại rồi kìa!',
+  'Mèo Cam, 그 사람이 돌아왔어!',
 ];
 
 export const GROUP_MISSIONS: string[] = [

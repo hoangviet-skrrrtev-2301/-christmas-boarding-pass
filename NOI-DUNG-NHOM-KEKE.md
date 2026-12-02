@@ -64,4 +64,4 @@
 7. Mẹ Bé Xoài nhớ tận hưởng buổi tối thật vui nhé!
 8. Chúc Bé Xoài một mùa Noel thật ấm áp!
 9. Ông già Noel đang bay qua kia kìa!
-10. Mèo Cam, người ấy quay lại rồi kìa!
+10. Mèo Cam, 그 사람이 돌아왔어!

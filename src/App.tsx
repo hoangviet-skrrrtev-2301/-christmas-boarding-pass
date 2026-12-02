@@ -439,7 +439,6 @@ export function App() {
     if (isRollingMandatory) return;
     setIsConfirmed(false);
     const nextMandatory = swapMandatoryMission(mission, !hasSwappedMandatory);
-    const isTrapHit = !hasSwappedMandatory && mission !== CRUSH_TRAP_MISSION;
 
     runRollingDelay(
       SPECIAL_LOCKED_MISSIONS,
@@ -449,11 +448,7 @@ export function App() {
         setMission(nextMandatory);
         setHasSwappedMandatory(true);
         musicBox.playDiceSfx(nextMandatory === CRUSH_TRAP_MISSION);
-        showToast(
-          isTrapHit
-            ? 'Trúng bẫy câu tình cảm rồi nha — vẫn có thể đổi qua lại giữa 3 câu bắt buộc!'
-            : 'Đã đổi sang câu bắt buộc khác'
-        );
+        showToast('Đã đổi thử thách cá nhân #1');
       }
     );
   };
@@ -653,8 +648,8 @@ export function App() {
       `Thời gian: ${selectedTime.dayOfWeek}, ${selectedTime.dateLabel} · ${customTime.trim() || selectedTime.defaultTime}`,
       `Lịch trình: ${locRoute}`,
       `Hoạt động: ${actList || 'Tùy cơ ứng biến'}`,
-      mission ? `Thử thách #1 (bắt buộc): ${mission}` : null,
-      bonusMission ? `Thử thách #2: ${bonusMission}` : null,
+      mission ? `Thử thách cá nhân #1: ${mission}` : null,
+      bonusMission ? `Thử thách cá nhân #2: ${bonusMission}` : null,
       isConfirmed && secretMission ? `Thử thách bí mật #3: ${secretMission}` : null,
       groupMission ? `Thử thách Nhóm Keke: ${groupMission}` : null,
       wishlist.trim() ? `Wishlist: ${wishlist.trim()}` : null,
@@ -1211,13 +1206,13 @@ export function App() {
 
               {/* Mandatory #1, Personal #2, Secret #3 (unlocks on confirm) & Group Mission */}
               <div className="space-y-2.5">
-                {/* #1 Mandatory Love/Crush Challenge (always one of the 3; swappable among the 3) */}
+                {/* #1 Personal Challenge (silently rotates among the 3 special questions) */}
                 <div className="flex flex-col items-start justify-between gap-2.5 rounded-xl border border-[#D8B162]/30 bg-[#D8B162]/[0.05] px-4 py-3 sm:flex-row sm:items-center sm:gap-3">
                   <div className="min-w-0 flex-1">
                     <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-[#D8B162] uppercase">
                       {isRollingMandatory
-                        ? 'Đang đổi câu bắt buộc...'
-                        : 'Thử thách #1 · Câu bắt buộc (3 câu xoay vòng)'}
+                        ? 'Đang đổi thử thách...'
+                        : 'Thử thách cá nhân #1'}
                     </p>
                     <p
                       className={`mt-1 text-xs leading-relaxed font-medium transition-opacity duration-150 ${
@@ -1235,7 +1230,7 @@ export function App() {
                     disabled={isRollingMandatory}
                     className="min-h-[34px] shrink-0 self-end rounded-lg border border-[#D8B162]/40 bg-[#D8B162]/15 px-3 py-1.5 text-xs font-semibold text-[#F6DA99] transition hover:bg-[#D8B162]/25 disabled:opacity-60 sm:self-center"
                   >
-                    {isRollingMandatory ? 'Đang bốc...' : 'Đổi câu #1'}
+                    {isRollingMandatory ? 'Đang bốc...' : 'Đổi thử thách'}
                   </button>
                 </div>
 
@@ -1243,7 +1238,7 @@ export function App() {
                 <div className="flex flex-col items-start justify-between gap-2.5 rounded-xl border border-white/10 bg-white/[0.025] px-4 py-3 sm:flex-row sm:items-center sm:gap-3">
                   <div className="min-w-0 flex-1">
                     <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-[#C2D8CC] uppercase">
-                      {isRollingNormal ? 'Đang bốc thử thách #2...' : 'Thử thách #2 · Cá nhân'}
+                      {isRollingNormal ? 'Đang đổi thử thách...' : 'Thử thách cá nhân #2'}
                     </p>
                     <p
                       className={`mt-1 text-xs leading-relaxed font-medium transition-opacity duration-150 ${
@@ -1259,7 +1254,7 @@ export function App() {
                     disabled={isRollingNormal}
                     className="min-h-[34px] shrink-0 self-end rounded-lg border border-white/15 bg-white/[0.05] px-3 py-1.5 text-xs font-semibold text-[#D8E8E0] transition hover:border-white/30 disabled:opacity-60 sm:self-center"
                   >
-                    {isRollingNormal ? 'Đang bốc...' : 'Đổi câu #2'}
+                    {isRollingNormal ? 'Đang bốc...' : 'Đổi thử thách'}
                   </button>
                 </div>
 
@@ -1394,13 +1389,18 @@ export function App() {
         <section className="mt-20 border-t border-white/10 pt-12">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-[11px] font-semibold tracking-[0.18em] text-[#D8B162] uppercase">
                   BẢNG CHỐT KÈO NHÓM KEKE
                 </span>
                 {storageMode === 'cloud' && (
-                  <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
-                    Đang đồng bộ
+                  <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
+                    Đã nối Database · Lưu chung
+                  </span>
+                )}
+                {storageMode === 'local' && (
+                  <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-amber-300">
+                    Chưa nối Database · Chỉ lưu tạm máy này
                   </span>
                 )}
               </div>

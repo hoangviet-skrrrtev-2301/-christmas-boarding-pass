@@ -1,17 +1,65 @@
 // Vercel Serverless Function: /api/rsvp
-// Persists shared group check-ins using Upstash Redis / Vercel KV REST API.
-// Automatically reads KV_REST_API_URL + KV_REST_API_TOKEN or UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN.
+// Universal Redis/KV persistence supporting:
+// 1) Upstash Redis / Vercel KV REST API (any prefix: KV_REST_API_URL, UPSTASH_REDIS_REST_URL, *_KV_REST_API_URL, etc.)
+// 2) Standard TCP Redis URL (REDIS_URL, KV_URL, *_REDIS_URL, etc. from Vercel Marketplace Redis Labs / Upstash)
+
+import Redis from 'ioredis';
 
 const REDIS_KEY = 'xmas-express-keke-2026:v2:checkins';
 
-function getRedisConfig() {
-  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-  if (!url || !token) return null;
-  return { url: url.replace(/\/$/, ''), token };
+function discoverRestConfig() {
+  const env = process.env;
+  const directPairs = [
+    ['KV_REST_API_URL', 'KV_REST_API_TOKEN'],
+    ['UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN'],
+  ];
+
+  for (const [uKey, tKey] of directPairs) {
+    if (env[uKey] && env[tKey]) {
+      return { url: env[uKey].replace(/\/$/, ''), token: env[tKey] };
+    }
+  }
+
+  // Auto-discover custom-prefixed Vercel Storage env vars (e.g. KEKE_KV_REST_API_URL)
+  for (const key of Object.keys(env)) {
+    if (
+      (key.endsWith('_KV_REST_API_URL') ||
+        key.endsWith('_UPSTASH_REDIS_REST_URL') ||
+        key.endsWith('_REDIS_REST_URL') ||
+        key.endsWith('_REST_API_URL')) &&
+      env[key]
+    ) {
+      const tokenKey = key.replace(/_URL$/, '_TOKEN');
+      if (env[tokenKey]) {
+        return { url: env[key].replace(/\/$/, ''), token: env[tokenKey] };
+      }
+    }
+  }
+
+  return null;
 }
 
-async function redisCommand(config, commandParts) {
+function discoverTcpRedisUrl() {
+  const env = process.env;
+  const directKeys = ['REDIS_URL', 'KV_URL', 'UPSTASH_REDIS_URL', 'STORAGE_REDIS_URL'];
+  for (const k of directKeys) {
+    if (env[k] && /^rediss?:\/\//i.test(env[k])) {
+      return env[k];
+    }
+  }
+  for (const key of Object.keys(env)) {
+    if (
+      (key.endsWith('_REDIS_URL') || key.endsWith('_KV_URL')) &&
+      env[key] &&
+      /^rediss?:\/\//i.test(env[key])
+    ) {
+      return env[key];
+    }
+  }
+  return null;
+}
+
+async function restCommand(config, commandParts) {
   const res = await fetch(config.url, {
     method: 'POST',
     headers: {
@@ -23,7 +71,64 @@ async function redisCommand(config, commandParts) {
   if (!res.ok) {
     throw new Error(`Redis REST error: ${res.status}`);
   }
-  return res.json();
+  const json = await res.json();
+  return json?.result;
+}
+
+async function createStoreAdapter() {
+  const restConfig = discoverRestConfig();
+  if (restConfig) {
+    return {
+      mode: 'rest',
+      hvals: async (key) => (await restCommand(restConfig, ['HVALS', key])) || [],
+      hset: async (key, field, value) => restCommand(restConfig, ['HSET', key, field, value]),
+      hdel: async (key, field) => restCommand(restConfig, ['HDEL', key, field]),
+      del: async (key) => restCommand(restConfig, ['DEL', key]),
+      close: async () => {},
+    };
+  }
+
+  const tcpUrl = discoverTcpRedisUrl();
+  if (tcpUrl) {
+    const client = new Redis(tcpUrl, {
+      connectTimeout: 5000,
+      maxRetriesPerRequest: 1,
+      enableOfflineQueue: true,
+      tls: tcpUrl.startsWith('rediss://') ? {} : undefined,
+    });
+    return {
+      mode: 'tcp',
+      hvals: async (key) => (await client.hvals(key)) || [],
+      hset: async (key, field, value) => client.hset(key, field, value),
+      hdel: async (key, field) => client.hdel(key, field),
+      del: async (key) => client.del(key),
+      close: async () => {
+        try {
+          await client.quit();
+        } catch {
+          client.disconnect();
+        }
+      },
+    };
+  }
+
+  return null;
+}
+
+function parseEntries(rawList) {
+  const arr = Array.isArray(rawList) ? rawList : [];
+  return arr
+    .map((item) => {
+      try {
+        return typeof item === 'string' ? JSON.parse(item) : item;
+      } catch {
+        return null;
+      }
+    })
+    .filter(Boolean)
+    .sort(
+      (a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime()
+    );
 }
 
 function normalizeNameKey(name) {
@@ -48,33 +153,23 @@ async function parseJsonBody(req) {
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
-  const config = getRedisConfig();
+  const store = await createStoreAdapter();
 
-  if (!config) {
+  if (!store) {
     return res.status(200).json({
       storage: 'none',
+      hint: 'missing_redis_env',
       entries: [],
     });
   }
 
   try {
     if (req.method === 'GET') {
-      const data = await redisCommand(config, ['HVALS', REDIS_KEY]);
-      const rawList = Array.isArray(data?.result) ? data.result : [];
-      const entries = rawList
-        .map((item) => {
-          try {
-            return typeof item === 'string' ? JSON.parse(item) : item;
-          } catch {
-            return null;
-          }
-        })
-        .filter(Boolean)
-        .sort((a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime());
-
+      const rawList = await store.hvals(REDIS_KEY);
       return res.status(200).json({
         storage: 'cloud',
-        entries,
+        driver: store.mode,
+        entries: parseEntries(rawList),
       });
     }
 
@@ -109,25 +204,14 @@ export default async function handler(req, res) {
         updatedAt: new Date().toISOString(),
       };
 
-      await redisCommand(config, ['HSET', REDIS_KEY, fieldKey, JSON.stringify(record)]);
-
-      const data = await redisCommand(config, ['HVALS', REDIS_KEY]);
-      const rawList = Array.isArray(data?.result) ? data.result : [];
-      const entries = rawList
-        .map((item) => {
-          try {
-            return typeof item === 'string' ? JSON.parse(item) : item;
-          } catch {
-            return null;
-          }
-        })
-        .filter(Boolean)
-        .sort((a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime());
+      await store.hset(REDIS_KEY, fieldKey, JSON.stringify(record));
+      const rawList = await store.hvals(REDIS_KEY);
 
       return res.status(200).json({
         storage: 'cloud',
+        driver: store.mode,
         saved: record,
-        entries,
+        entries: parseEntries(rawList),
       });
     }
 
@@ -137,32 +221,22 @@ export default async function handler(req, res) {
       const deleteAll = urlObj.searchParams.get('all') === '1';
 
       if (deleteAll || !idToDelete) {
-        await redisCommand(config, ['DEL', REDIS_KEY]);
+        await store.del(REDIS_KEY);
         return res.status(200).json({
           storage: 'cloud',
+          driver: store.mode,
           entries: [],
         });
       }
 
       const fieldKey = normalizeNameKey(idToDelete);
-      await redisCommand(config, ['HDEL', REDIS_KEY, fieldKey]);
-
-      const data = await redisCommand(config, ['HVALS', REDIS_KEY]);
-      const rawList = Array.isArray(data?.result) ? data.result : [];
-      const entries = rawList
-        .map((item) => {
-          try {
-            return typeof item === 'string' ? JSON.parse(item) : item;
-          } catch {
-            return null;
-          }
-        })
-        .filter(Boolean)
-        .sort((a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime());
+      await store.hdel(REDIS_KEY, fieldKey);
+      const rawList = await store.hvals(REDIS_KEY);
 
       return res.status(200).json({
         storage: 'cloud',
-        entries,
+        driver: store.mode,
+        entries: parseEntries(rawList),
       });
     }
 
@@ -172,5 +246,7 @@ export default async function handler(req, res) {
       storage: 'error',
       error: err instanceof Error ? err.message : 'Unexpected server error',
     });
+  } finally {
+    await store.close();
   }
 }
