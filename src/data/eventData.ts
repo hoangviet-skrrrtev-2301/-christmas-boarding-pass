@@ -193,9 +193,16 @@ export const NORMAL_CHRISTMAS_MISSIONS: string[] = [
   'Rủ LQuy tham gia buổi hẹn này',
 ];
 
-export function pickNormalMission(exclude?: string): string {
-  const pool = NORMAL_CHRISTMAS_MISSIONS.filter((m) => m !== exclude);
-  return pool[Math.floor(Math.random() * pool.length)] ?? NORMAL_CHRISTMAS_MISSIONS[0];
+export function pickNormalMission(exclude?: string, usedByOthers: string[] = []): string {
+  // Exclude challenges already taken by earlier check-ins (resets cleanly if all used or 6th member)
+  const freshPool = NORMAL_CHRISTMAS_MISSIONS.filter(
+    (m) => m !== exclude && !usedByOthers.includes(m)
+  );
+  if (freshPool.length > 0) {
+    return freshPool[Math.floor(Math.random() * freshPool.length)];
+  }
+  const fallback = NORMAL_CHRISTMAS_MISSIONS.filter((m) => m !== exclude);
+  return fallback[Math.floor(Math.random() * fallback.length)] ?? NORMAL_CHRISTMAS_MISSIONS[0];
 }
 
 // 5 Thử thách bí mật — CHỈ XUẤT HIỆN KHI ĐÃ CHỐT KÈO (Thử thách thứ 3)
@@ -207,9 +214,17 @@ export const SECRET_MISSIONS: string[] = [
   'Bắt chước cách nói chuyện hoặc một thói quen đặc trưng của thành viên khác để mọi người đoán.',
 ];
 
-export function pickSecretMission(exclude?: string): string {
-  const pool = SECRET_MISSIONS.filter((m) => m !== exclude);
-  return pool[Math.floor(Math.random() * pool.length)] ?? SECRET_MISSIONS[0];
+// Ensures persons 1..5 each receive a distinct secret challenge; resets on person 6!
+export function pickSecretMission(usedByOthers: string[] = [], exclude?: string): string {
+  const uniqueUsed = new Set(usedByOthers.filter((m) => SECRET_MISSIONS.includes(m)));
+  // If fewer than 5 unique secret missions have been claimed, pick strictly from unused ones
+  const unusedPool = SECRET_MISSIONS.filter((m) => !uniqueUsed.has(m) && m !== exclude);
+  if (unusedPool.length > 0) {
+    return unusedPool[Math.floor(Math.random() * unusedPool.length)];
+  }
+  // All 5 have been used (6th member!) -> reset pool
+  const resetPool = SECRET_MISSIONS.filter((m) => m !== exclude);
+  return resetPool[Math.floor(Math.random() * resetPool.length)] ?? SECRET_MISSIONS[0];
 }
 
 export const SNOWMAN_QUOTES: string[] = [
@@ -341,23 +356,27 @@ export const LOCATION_OPTIONS: LocationOption[] = [
 export const LOCKED_ACTIVITY_ID = 'people-watching';
 
 export const ACTIVITY_OPTIONS: ActivityOption[] = [
+  // Hàng 1: Chụp ảnh & Quà Giáng sinh
+  { id: 'photobooth', name: 'Chụp Photobooth', shortName: 'Photobooth' },
+  { id: 'checkin-tree', name: 'Chụp ảnh cây thông', shortName: 'Chụp ảnh cây thông' },
+  { id: 'secret-santa', name: 'Đổi quà Secret Santa', shortName: 'Secret Santa' },
+  // Hàng 2: Ăn uống ấm áp & Tâm sự
+  { id: 'cacao', name: 'Cacao nóng', shortName: 'Cacao nóng' },
+  { id: 'dessert', name: 'Ăn bánh ngọt, tráng miệng', shortName: 'Bánh ngọt' },
+  { id: 'year-recap', name: 'Tổng kết năm & tâm sự', shortName: 'Tổng kết năm' },
+  // Hàng 3: Vui chơi & Giải trí nhóm
+  { id: 'boardgame', name: 'Chơi Boardgame', shortName: 'Boardgame' },
+  { id: 'bowling', name: 'Chơi Bowling / Chơi Bida', shortName: 'Bowling / Bida' },
+  { id: 'music-box', name: 'Đi Music Box', shortName: 'Đi Music Box' },
+  // Hàng 4: Phim, phố đêm & hoạt động mặc định
+  { id: 'movie', name: 'Xem phim Giáng Sinh', shortName: 'Xem phim Noel' },
+  { id: 'night-ride', name: 'Lượn phố đêm', shortName: 'Lượn phố đêm' },
   {
     id: LOCKED_ACTIVITY_ID,
     name: 'Xem người ta yêu nhau kìa',
     shortName: 'Xem người ta yêu nhau kìa',
     locked: true,
   },
-  { id: 'secret-santa', name: 'Đổi quà Secret Santa', shortName: 'Secret Santa' },
-  { id: 'photobooth', name: 'Chụp Photobooth', shortName: 'Photobooth' },
-  { id: 'boardgame', name: 'Chơi Boardgame', shortName: 'Boardgame' },
-  { id: 'checkin-tree', name: 'Chụp ảnh cây thông', shortName: 'Chụp ảnh cây thông' },
-  { id: 'movie', name: 'Xem phim Giáng Sinh', shortName: 'Xem phim Noel' },
-  { id: 'cacao', name: 'Cacao nóng', shortName: 'Cacao nóng' },
-  { id: 'music-box', name: 'Đi Music Box', shortName: 'Đi Music Box' },
-  { id: 'dessert', name: 'Ăn bánh ngọt, tráng miệng', shortName: 'Bánh ngọt' },
-  { id: 'year-recap', name: 'Tổng kết năm & tâm sự', shortName: 'Tổng kết năm' },
-  { id: 'bowling', name: 'Chơi Bowling / Chơi Bida', shortName: 'Bowling / Bida' },
-  { id: 'night-ride', name: 'Lượn phố đêm', shortName: 'Lượn phố đêm' },
 ];
 
 export type RsvpStatus = 'going' | 'online' | 'maybe' | 'declined';

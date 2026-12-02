@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import {
   Check,
@@ -138,6 +138,7 @@ export function App() {
   const [isConfirmed, setIsConfirmed] = useState(false);
 
   const [activeMapLocation, setActiveMapLocation] = useState<LocationOption | null>(null);
+  const [showLockedActivityAlert, setShowLockedActivityAlert] = useState(false);
 
   const [crewList, setCrewList] = useState<CrewCheckIn[]>(() => loadLocalCrew());
   const [storageMode, setStorageMode] = useState<'loading' | 'cloud' | 'local'>('loading');
@@ -397,9 +398,40 @@ export function App() {
     );
   };
 
+  // Track challenges already claimed by OTHER members in crewList
+  // so each member gets distinct challenges (resets cleanly on the 6th member!)
+  const usedByOtherMembers = useMemo(() => {
+    const me = passengerName.trim().toLowerCase();
+    const others = crewList.filter((m) => m.name.trim().toLowerCase() !== me);
+    const usedNormals: string[] = [];
+    const usedSecrets: string[] = [];
+
+    for (const m of others) {
+      if (m.mission) {
+        const parts = m.mission.split(' + ');
+        if (parts[1]) usedNormals.push(parts[1].trim());
+      }
+      if (m.secretMission) {
+        usedSecrets.push(m.secretMission.trim());
+      }
+    }
+    return { usedNormals, usedSecrets };
+  }, [crewList, passengerName]);
+
+  // If crewList loads and current bonusMission collides with an earlier member (while unconfirmed), auto-pick an unused one
+  useEffect(() => {
+    if (isConfirmed) return;
+    if (
+      usedByOtherMembers.usedNormals.length > 0 &&
+      usedByOtherMembers.usedNormals.includes(bonusMission)
+    ) {
+      setBonusMission(pickNormalMission(bonusMission, usedByOtherMembers.usedNormals));
+    }
+  }, [usedByOtherMembers.usedNormals, bonusMission, isConfirmed]);
+
   const toggleActivity = (id: string) => {
     if (id === LOCKED_ACTIVITY_ID) {
-      showToast('Hoạt động mặc định của Nhóm Keke rồi, không tắt được đâu nhé!');
+      setShowLockedActivityAlert(true);
       return;
     }
     setIsConfirmed(false);
@@ -453,11 +485,11 @@ export function App() {
     );
   };
 
-  // Challenge #2: Swaps freely among the 10 normal personal challenges
+  // Challenge #2: Swaps among normal challenges, prioritizing ones unused by previous members
   const handleSwapNormalMission = () => {
     if (isRollingNormal) return;
     setIsConfirmed(false);
-    const nextNormal = pickNormalMission(bonusMission);
+    const nextNormal = pickNormalMission(bonusMission, usedByOtherMembers.usedNormals);
     runRollingDelay(
       NORMAL_CHRISTMAS_MISSIONS,
       setIsRollingNormal,
@@ -499,7 +531,7 @@ export function App() {
     const nextMandatory = swapMandatoryMission(mission, !hasSwappedMandatory);
     setMission(nextMandatory);
     setHasSwappedMandatory(true);
-    setBonusMission(pickNormalMission(bonusMission));
+    setBonusMission(pickNormalMission(bonusMission, usedByOtherMembers.usedNormals));
     setGroupMission(pickRandomFrom(GROUP_MISSIONS, groupMission));
     musicBox.playDiceSfx(nextMandatory === CRUSH_TRAP_MISSION);
     setIsConfirmed(false);
@@ -516,9 +548,11 @@ export function App() {
     }
 
     const activeMission = mission || pickInitialMandatoryMission();
-    const activeNormal = bonusMission || pickNormalMission();
+    const activeNormal =
+      bonusMission || pickNormalMission(undefined, usedByOtherMembers.usedNormals);
     const newlyUnlockedSecret = !secretMission;
-    const activeSecret = secretMission || pickSecretMission();
+    const activeSecret =
+      secretMission || pickSecretMission(usedByOtherMembers.usedSecrets);
     const combinedMission = `${activeMission} + ${activeNormal}`;
     const activeGroupMission = groupMission || pickRandomFrom(GROUP_MISSIONS);
 
@@ -811,6 +845,45 @@ export function App() {
             location={activeMapLocation}
             onClose={() => setActiveMapLocation(null)}
           />
+        )}
+      </AnimatePresence>
+
+      {/* Center-screen cheeky modal when trying to disable the default locked activity */}
+      <AnimatePresence>
+        {showLockedActivityAlert && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setShowLockedActivityAlert(false)}
+            className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 px-5 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.92, y: 8 }}
+              transition={{ type: 'spring', stiffness: 360, damping: 24 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm rounded-2xl border border-[#D8B162]/50 bg-gradient-to-b from-[#162D22] to-[#0D1E17] p-6 text-center shadow-[0_24px_60px_rgba(0,0,0,0.75)]"
+            >
+              <p className="font-mono text-[10px] font-bold tracking-[0.22em] text-[#D8B162] uppercase">
+                NHÓM KEKE · THÔNG BÁO
+              </p>
+              <h3 className="mt-2.5 font-serif text-2xl leading-snug font-bold text-[#FAF4E8]">
+                Hình phạt cho những người độc thân
+              </h3>
+              <p className="mt-2.5 text-xs leading-relaxed text-[#B2C9BC]">
+                Hoạt động <span className="font-semibold text-[#FAF4E8]">“Xem người ta yêu nhau kìa”</span> không thể tắt đâu nhé!
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowLockedActivityAlert(false)}
+                className="mt-5 inline-flex min-h-[42px] items-center justify-center rounded-xl bg-[#D8B162] px-6 py-2 text-xs font-bold text-[#0A1612] shadow-md transition hover:bg-[#E7C378] active:scale-95"
+              >
+                Chấp nhận số phận
+              </button>
+            </motion.div>
+          </motion.div>
         )}
       </AnimatePresence>
 
