@@ -29,7 +29,7 @@ interface MemoryWallSectionProps {
 }
 
 const LOCAL_MEMORIES_KEY = 'xmas-express-keke-2026-v2-memories';
-const MAX_PHOTOS_PER_MEMBER = 5;
+const MAX_PHOTOS_PER_MEMBER = 10;
 
 function normalizeKey(name: string): string {
   return name
