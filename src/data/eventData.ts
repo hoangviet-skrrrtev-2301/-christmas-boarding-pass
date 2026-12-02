@@ -70,7 +70,7 @@ export const EVENT_CONFIG = {
   originCode: 'KEKE',
   originCity: 'NHÓM KEKE',
   hostName: 'Nhóm Keke',
-  targetCountdownISO: '2026-12-24T19:00:00+07:00',
+  targetCountdownISO: '2026-12-25T00:00:00+07:00',
   heroHeadline: 'Nhóm Keke — Giáng Sinh Này Đi Đâu?',
   heroSubheadline:
     'Chọn tên của bạn để mở lời nhắn riêng, ghép lịch trình đi chơi và nhận tấm Christmas Boarding Pass.',
