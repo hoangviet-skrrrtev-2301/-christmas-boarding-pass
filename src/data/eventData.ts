@@ -306,7 +306,65 @@ export const TIME_OPTIONS: TimeOption[] = [
 ];
 
 export const LOCATION_OPTIONS: LocationOption[] = [
-  // Cột 1 (3 hàng) — Vui chơi 1
+  // Cột 1 (3 hàng) — Quán ăn (ưu tiên 1)
+  {
+    id: 'eat-slot-1',
+    code: 'AN1',
+    category: 'eat',
+    name: 'Quán ăn #1',
+    subtitle: 'Gợi ý ăn tối Giáng sinh cho cả Nhóm Keke',
+    address: 'Đang cập nhật địa chỉ',
+    isPlaceholder: true,
+  },
+  {
+    id: 'eat-slot-2',
+    code: 'AN2',
+    category: 'eat',
+    name: 'Quán ăn #2',
+    subtitle: 'Gợi ý ăn tối Giáng sinh cho cả Nhóm Keke',
+    address: 'Đang cập nhật địa chỉ',
+    isPlaceholder: true,
+  },
+  {
+    id: 'eat-slot-3',
+    code: 'AN3',
+    category: 'eat',
+    name: 'Quán ăn #3',
+    subtitle: 'Gợi ý ăn tối Giáng sinh cho cả Nhóm Keke',
+    address: 'Đang cập nhật địa chỉ',
+    isPlaceholder: true,
+  },
+
+  // Cột 2 (3 hàng) — Quán cà phê (ưu tiên 2)
+  {
+    id: 'cafe-slot-1',
+    code: 'CF1',
+    category: 'cafe',
+    name: 'Quán cà phê #1',
+    subtitle: 'Không gian cà phê Noel ấm áp & chụp ảnh xinh',
+    address: 'Đang cập nhật địa chỉ',
+    isPlaceholder: true,
+  },
+  {
+    id: 'cafe-slot-2',
+    code: 'CF2',
+    category: 'cafe',
+    name: 'Quán cà phê #2',
+    subtitle: 'Không gian cà phê Noel ấm áp & chụp ảnh xinh',
+    address: 'Đang cập nhật địa chỉ',
+    isPlaceholder: true,
+  },
+  {
+    id: 'cafe-slot-3',
+    code: 'CF3',
+    category: 'cafe',
+    name: 'Quán cà phê #3',
+    subtitle: 'Không gian cà phê Noel ấm áp & chụp ảnh xinh',
+    address: 'Đang cập nhật địa chỉ',
+    isPlaceholder: true,
+  },
+
+  // Cột 3 (3 hàng) — Vui chơi 1 (ưu tiên 3)
   {
     id: 'mothaiba-vivid',
     code: 'PBM',
@@ -341,7 +399,7 @@ export const LOCATION_OPTIONS: LocationOption[] = [
       'https://www.google.com/maps?q=Beta+Cinemas+My+Dinh+Ha+Noi&output=embed',
   },
 
-  // Cột 2 (3 hàng) — Vui chơi 2
+  // Cột 4 (3 hàng) — Vui chơi 2
   {
     id: 'kf-pool-arena',
     code: 'KFP',
@@ -374,64 +432,6 @@ export const LOCATION_OPTIONS: LocationOption[] = [
     mapUrl: 'https://share.google/C7duxtFkaXc059BjU',
     mapEmbedUrl:
       'https://www.google.com/maps?q=Playik+Music+Box+2+ngo+82+Dich+Vong+Hau+Ha+Noi&output=embed',
-  },
-
-  // Cột 3 (3 hàng) — Quán ăn (giữ chỗ cập nhật)
-  {
-    id: 'eat-slot-1',
-    code: 'AN1',
-    category: 'eat',
-    name: 'Quán ăn #1',
-    subtitle: 'Gợi ý ăn tối Giáng sinh cho cả Nhóm Keke',
-    address: 'Đang cập nhật địa chỉ',
-    isPlaceholder: true,
-  },
-  {
-    id: 'eat-slot-2',
-    code: 'AN2',
-    category: 'eat',
-    name: 'Quán ăn #2',
-    subtitle: 'Gợi ý ăn tối Giáng sinh cho cả Nhóm Keke',
-    address: 'Đang cập nhật địa chỉ',
-    isPlaceholder: true,
-  },
-  {
-    id: 'eat-slot-3',
-    code: 'AN3',
-    category: 'eat',
-    name: 'Quán ăn #3',
-    subtitle: 'Gợi ý ăn tối Giáng sinh cho cả Nhóm Keke',
-    address: 'Đang cập nhật địa chỉ',
-    isPlaceholder: true,
-  },
-
-  // Cột 4 (3 hàng) — Quán cà phê (giữ chỗ cập nhật)
-  {
-    id: 'cafe-slot-1',
-    code: 'CF1',
-    category: 'cafe',
-    name: 'Quán cà phê #1',
-    subtitle: 'Không gian cà phê Noel ấm áp & chụp ảnh xinh',
-    address: 'Đang cập nhật địa chỉ',
-    isPlaceholder: true,
-  },
-  {
-    id: 'cafe-slot-2',
-    code: 'CF2',
-    category: 'cafe',
-    name: 'Quán cà phê #2',
-    subtitle: 'Không gian cà phê Noel ấm áp & chụp ảnh xinh',
-    address: 'Đang cập nhật địa chỉ',
-    isPlaceholder: true,
-  },
-  {
-    id: 'cafe-slot-3',
-    code: 'CF3',
-    category: 'cafe',
-    name: 'Quán cà phê #3',
-    subtitle: 'Không gian cà phê Noel ấm áp & chụp ảnh xinh',
-    address: 'Đang cập nhật địa chỉ',
-    isPlaceholder: true,
   },
 ];
 

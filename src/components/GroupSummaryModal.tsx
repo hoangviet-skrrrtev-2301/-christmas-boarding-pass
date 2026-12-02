@@ -1,11 +1,7 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { AlertTriangle, BarChart3, Lock, Scale, Trophy, X } from 'lucide-react';
-import {
-  CategoryVoteGroup,
-  GroupVoteSummary,
-  UltimateVoteSummary,
-} from '../utils/voteSummary';
+import { AlertTriangle, BarChart3, Lock, Scale, X } from 'lucide-react';
+import { GroupVoteSummary, UltimateVoteSummary } from '../utils/voteSummary';
 
 interface GroupSummaryModalProps {
   summary: GroupVoteSummary;
@@ -16,187 +12,6 @@ interface GroupSummaryModalProps {
 
 function formatNum(val: number): string {
   return val.toFixed(2);
-}
-
-function CategoryComboStrip({
-  groups,
-  isWeighted,
-}: {
-  groups: CategoryVoteGroup[];
-  isWeighted: boolean;
-}) {
-  return (
-    <div>
-      <div className="mb-2.5 flex items-center gap-1.5 text-[#F5D692]">
-        <Trophy className="h-3.5 w-3.5" />
-        <p className="font-mono text-[10px] font-bold tracking-[0.18em] uppercase">
-          LỊCH TRÌNH CHỐT ĐỦ 3 CHẶNG · ĂN — CÀ PHÊ — VUI CHƠI
-        </p>
-      </div>
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-        {groups.map((group, idx) => {
-          const isTied = group.tiedWinners.length >= 2;
-          return (
-            <div
-              key={group.category}
-              className={`rounded-xl border p-3.5 ${
-                isTied
-                  ? 'border-amber-400/45 bg-amber-500/[0.08]'
-                  : group.winner
-                    ? 'border-[#D8B162]/45 bg-gradient-to-b from-[#173326] to-[#11241B]'
-                    : 'border-dashed border-white/10 bg-white/[0.02]'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-[#D8B162] uppercase">
-                  CHẶNG {idx + 1} · {group.label}
-                </span>
-                {isTied ? (
-                  <span className="rounded bg-amber-400/20 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-200">
-                    Hòa
-                  </span>
-                ) : group.winner ? (
-                  <span className="font-mono text-[10px] font-bold text-[#F5D692]">
-                    {isWeighted
-                      ? `${formatNum(group.winner.score)} đ`
-                      : `${group.winner.rawVotes} phiếu`}
-                  </span>
-                ) : null}
-              </div>
-
-              {isTied ? (
-                <p className="mt-1.5 text-xs leading-snug font-bold text-[#FAF4E8]">
-                  {group.tiedWinners.map((w) => w.item.name).join(' / ')}
-                </p>
-              ) : group.winner ? (
-                <>
-                  <p className="mt-1.5 text-sm leading-snug font-bold text-[#FAF4E8]">
-                    {group.winner.item.name}
-                  </p>
-                  {group.winner.item.address && (
-                    <p className="mt-0.5 truncate text-[10.5px] text-[#9BB4A7]">
-                      {group.winner.item.address}
-                    </p>
-                  )}
-                </>
-              ) : (
-                <p className="mt-1.5 text-xs italic text-[#7E998B]">Chưa có phiếu trong nhóm này</p>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function CategoryComparisonList({
-  groups,
-  isWeighted,
-}: {
-  groups: CategoryVoteGroup[];
-  isWeighted: boolean;
-}) {
-  return (
-    <div className="space-y-4">
-      <p className="font-mono text-[10px] font-bold tracking-[0.18em] text-[#D8B162] uppercase">
-        ĐỐI CHIẾU CÙNG NHÓM ĐỊA ĐIỂM
-      </p>
-
-      {groups.map((group) => {
-        const maxVal = isWeighted
-          ? group.ranked[0]?.score || 1
-          : group.ranked[0]?.rawVotes || 1;
-
-        return (
-          <div
-            key={group.category}
-            className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5"
-          >
-            <div className="mb-2.5 flex items-center justify-between gap-2">
-              <span className="font-mono text-[10.5px] font-bold tracking-[0.14em] text-[#FAF4E8] uppercase">
-                {group.label}
-              </span>
-              <span className="text-[10.5px] text-[#8AA698]">
-                {group.ranked.length > 0
-                  ? `${group.ranked.length} lựa chọn được vote`
-                  : 'Chưa có phiếu'}
-              </span>
-            </div>
-
-            {group.ranked.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-white/10 py-3 text-center text-[11px] text-[#7E998B]">
-                Chưa ai chọn địa điểm trong nhóm {group.label.toLowerCase()}.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {group.ranked.map((entry, idx) => {
-                  const val = isWeighted ? entry.score : entry.rawVotes;
-                  const barWidth = Math.max(12, Math.round((val / maxVal) * 100));
-                  const isLead = idx === 0;
-                  return (
-                    <div
-                      key={entry.item.id}
-                      className="rounded-lg border border-white/[0.07] bg-[#0A1612]/45 px-3 py-2.5"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <span
-                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded font-mono text-[10px] font-bold ${
-                              isLead
-                                ? 'bg-[#D8B162] text-[#0A1612]'
-                                : 'bg-white/10 text-[#DCE7E1]'
-                            }`}
-                          >
-                            #{idx + 1}
-                          </span>
-                          <span className="truncate text-xs font-bold text-[#FAF4E8] sm:text-[13px]">
-                            {entry.item.name}
-                          </span>
-                        </div>
-                        <span className="shrink-0 font-mono text-xs font-bold text-[#F5D692]">
-                          {isWeighted ? (
-                            <>
-                              {formatNum(entry.score)} đ{' '}
-                              <span className="font-normal text-[#7E998B]">({entry.rawVotes})</span>
-                            </>
-                          ) : (
-                            `${entry.rawVotes} phiếu`
-                          )}
-                        </span>
-                      </div>
-
-                      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
-                        <div
-                          className={`h-full rounded-full transition-all duration-500 ${
-                            isLead
-                              ? 'bg-gradient-to-r from-[#D8B162] to-[#F5D692]'
-                              : 'bg-gradient-to-r from-[#2D7A58] to-[#52B788]'
-                          }`}
-                          style={{ width: `${barWidth}%` }}
-                        />
-                      </div>
-
-                      <div className="mt-1.5 flex flex-wrap gap-1">
-                        {entry.voters.map((voter) => (
-                          <span
-                            key={voter}
-                            className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[9.5px] font-medium text-[#CFE0D7]"
-                          >
-                            {voter}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
 }
 
 export function GroupSummaryModal({
@@ -215,7 +30,9 @@ export function GroupSummaryModal({
     return () => window.removeEventListener('keydown', handleKey);
   }, [onClose]);
 
+  const maxLocVotes = summary.topLocations[0]?.rawVotes || 1;
   const maxActVotes = summary.topActivities[0]?.rawVotes || 1;
+
   const uWeighted = ultimateSummary.weightedSummary;
   const maxUltimateActScore = uWeighted.topActivities[0]?.score || 1;
 
@@ -298,7 +115,7 @@ export function GroupSummaryModal({
           </div>
         </div>
 
-        {/* TAB 1: STANDARD VOTE SUMMARY */}
+        {/* TAB 1: STANDARD VOTE SUMMARY — TOP 4 OVERALL LOCATIONS & TOP 5 ACTIVITIES */}
         {activeTab === 'standard' && (
           <div className="space-y-6 p-5 sm:p-6">
             {/* Quick Stat Overview */}
@@ -385,11 +202,88 @@ export function GroupSummaryModal({
               </div>
             </div>
 
-            {/* 3-STAGE COMBO: EAT — CAFE — PLAY */}
-            <CategoryComboStrip groups={summary.categoryGroups} isWeighted={false} />
+            {/* TOP 4 LOCATIONS (Standard Vote) */}
+            <div>
+              <div className="mb-3 flex items-baseline justify-between">
+                <p className="font-mono text-[10px] font-bold tracking-[0.18em] text-[#D8B162] uppercase">
+                  TOP 4 ĐỊA ĐIỂM ĐƯỢC VOTE CAO NHẤT
+                </p>
+                <span className="text-[11px] text-[#7E998B]">
+                  Trên {summary.activeVoters} người vote
+                </span>
+              </div>
 
-            {/* CATEGORY-BY-CATEGORY COMPARISON */}
-            <CategoryComparisonList groups={summary.categoryGroups} isWeighted={false} />
+              {summary.topLocations.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-white/10 py-5 text-center text-xs text-[#7E998B]">
+                  Chưa có địa điểm nào được bình chọn.
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {summary.topLocations.map((entry, idx) => {
+                    const barWidth = Math.max(12, Math.round((entry.rawVotes / maxLocVotes) * 100));
+                    return (
+                      <div
+                        key={entry.item.id}
+                        className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-3.5"
+                      >
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <span
+                              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md font-mono text-[11px] font-bold ${
+                                idx === 0
+                                  ? 'bg-[#D8B162] text-[#0A1612]'
+                                  : 'bg-white/10 text-[#E2ECE7]'
+                              }`}
+                            >
+                              #{idx + 1}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-bold text-[#FAF4E8]">
+                                {entry.item.name}
+                              </p>
+                              {entry.item.address && (
+                                <p className="truncate text-[10.5px] text-[#8AA698]">
+                                  {entry.item.address}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="shrink-0 text-right font-mono">
+                            <span className="text-sm font-bold text-[#F5D692]">
+                              {entry.rawVotes}
+                            </span>
+                            <span className="text-[10px] text-[#8AA698]"> phiếu</span>
+                          </div>
+                        </div>
+
+                        <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-white/[0.08]">
+                          <div
+                            className={`h-full rounded-full transition-all duration-500 ${
+                              idx === 0
+                                ? 'bg-gradient-to-r from-[#D8B162] to-[#F5D692]'
+                                : 'bg-gradient-to-r from-[#2D7A58] to-[#52B788]'
+                            }`}
+                            style={{ width: `${barWidth}%` }}
+                          />
+                        </div>
+
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {entry.voters.map((voter) => (
+                            <span
+                              key={voter}
+                              className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] font-medium text-[#CFE0D7]"
+                            >
+                              {voter}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
 
             {/* TOP 5 ACTIVITIES */}
             <div>
@@ -453,7 +347,7 @@ export function GroupSummaryModal({
           </div>
         )}
 
-        {/* TAB 2: ULTIMATE VOTE — CLEAN 3-STAGE RESULT ONLY */}
+        {/* TAB 2: ULTIMATE VOTE — GROUPED COMPARISON (QUÁN ĂN / QUÁN CÀ PHÊ / VUI CHƠI) */}
         {activeTab === 'ultimate' && (
           <div className="space-y-6 p-5 sm:p-6">
             {!ultimateSummary.isRevealed ? (
@@ -514,11 +408,91 @@ export function GroupSummaryModal({
                   </div>
                 )}
 
-                {/* 3-STAGE COMBO: EAT — CAFE — PLAY */}
-                <CategoryComboStrip groups={uWeighted.categoryGroups} isWeighted={true} />
+                {/* Per-Category Weighted Results: Quán ăn → Quán cà phê → Vui chơi */}
+                <div className="space-y-4">
+                  {uWeighted.categoryGroups.map((group) => {
+                    const maxVal = group.ranked[0]?.score || 1;
+                    return (
+                      <div
+                        key={group.category}
+                        className="rounded-xl border border-white/[0.09] bg-white/[0.02] p-3.5"
+                      >
+                        <div className="mb-2.5 flex items-center justify-between gap-2">
+                          <span className="font-mono text-[10.5px] font-bold tracking-[0.16em] text-[#D8B162] uppercase">
+                            {group.label}
+                          </span>
+                          <span className="text-[10.5px] text-[#8AA698]">
+                            {group.ranked.length > 0
+                              ? `${group.ranked.length} lựa chọn`
+                              : 'Chưa có lựa chọn'}
+                          </span>
+                        </div>
 
-                {/* CATEGORY-BY-CATEGORY COMPARISON */}
-                <CategoryComparisonList groups={uWeighted.categoryGroups} isWeighted={true} />
+                        {group.ranked.length === 0 ? (
+                          <p className="rounded-lg border border-dashed border-white/10 py-3 text-center text-[11px] text-[#7E998B]">
+                            Chưa có thành viên chọn nhóm {group.label.toLowerCase()}.
+                          </p>
+                        ) : (
+                          <div className="space-y-2">
+                            {group.ranked.map((entry, idx) => {
+                              const barWidth = Math.max(
+                                12,
+                                Math.round((entry.score / maxVal) * 100)
+                              );
+                              const isLead = idx === 0;
+                              return (
+                                <div
+                                  key={entry.item.id}
+                                  className={`rounded-lg border px-3 py-2.5 ${
+                                    isLead
+                                      ? 'border-[#D8B162]/45 bg-[#152E22]'
+                                      : 'border-white/[0.07] bg-[#0A1612]/45'
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between gap-2">
+                                    <div className="flex min-w-0 items-center gap-2">
+                                      <span
+                                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded font-mono text-[10px] font-bold ${
+                                          isLead
+                                            ? 'bg-[#D8B162] text-[#0A1612]'
+                                            : 'bg-white/10 text-[#DCE7E1]'
+                                        }`}
+                                      >
+                                        #{idx + 1}
+                                      </span>
+                                      <div className="min-w-0">
+                                        <p className="truncate text-xs font-bold text-[#FAF4E8] sm:text-[13.5px]">
+                                          {entry.item.name}
+                                        </p>
+                                        <p className="truncate text-[10px] text-[#8AA698]">
+                                          {entry.rawVotes} phiếu · {entry.voters.join(', ')}
+                                        </p>
+                                      </div>
+                                    </div>
+                                    <span className="shrink-0 font-mono text-xs font-bold text-[#F5D692]">
+                                      {formatNum(entry.score)} đ
+                                    </span>
+                                  </div>
+
+                                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
+                                    <div
+                                      className={`h-full rounded-full transition-all duration-500 ${
+                                        isLead
+                                          ? 'bg-gradient-to-r from-[#D8B162] to-[#F5D692]'
+                                          : 'bg-gradient-to-r from-[#2D7A58] to-[#52B788]'
+                                      }`}
+                                      style={{ width: `${barWidth}%` }}
+                                    />
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
 
                 {/* TOP 5 ACTIVITIES */}
                 <div>

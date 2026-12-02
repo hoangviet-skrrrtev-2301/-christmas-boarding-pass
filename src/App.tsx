@@ -1705,13 +1705,13 @@ export function App() {
                     <strong className="text-[#F5D692]">
                       {groupSummary.topTime?.item.shortDate}
                     </strong>
-                    {groupSummary.categoryGroups.some((g) => g.winner) && (
+                    {groupSummary.topLocations.length > 0 && (
                       <>
                         {' · '}
                         <strong className="text-[#FAF4E8]">
-                          {groupSummary.categoryGroups
-                            .map((g) => g.winner?.item.name)
-                            .filter(Boolean)
+                          {groupSummary.topLocations
+                            .slice(0, 2)
+                            .map((l) => l.item.name)
                             .join(' → ')}
                         </strong>
                       </>
@@ -1760,14 +1760,14 @@ export function App() {
                     {groupSummary.topTime?.item.shortDate ?? '—'}
                   </strong>
                 </span>
-                {groupSummary.categoryGroups.some((g) => g.winner) && (
+                {groupSummary.topLocations.length > 0 && (
                   <span className="text-[#9CB5A8]">
-                    Lịch trình dẫn đầu:{' '}
+                    Top điểm đến:{' '}
                     <strong className="text-[#FAF4E8]">
-                      {groupSummary.categoryGroups
-                        .map((g) => g.winner?.item.name)
-                        .filter(Boolean)
-                        .join(' → ')}
+                      {groupSummary.topLocations
+                        .slice(0, 2)
+                        .map((l) => l.item.name)
+                        .join(' + ')}
                     </strong>
                   </span>
                 )}

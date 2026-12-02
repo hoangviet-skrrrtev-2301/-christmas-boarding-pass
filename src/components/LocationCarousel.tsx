@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, MapPin } from 'lucide-react';
-import { LOCATION_CATEGORY_META, LocationOption } from '../data/eventData';
+import { LocationOption } from '../data/eventData';
 
 interface LocationCarouselProps {
   locations: LocationOption[];
@@ -31,24 +31,6 @@ export function LocationCarousel({
     }
     return cols;
   }, [locations]);
-
-  // Compute clear column labels (e.g. "Vui chơi 1", "Vui chơi 2", "Quán ăn", "Quán cà phê")
-  const columnLabels = useMemo<string[]>(() => {
-    const catTotal = new Map<string, number>();
-    for (const col of columns) {
-      const cat = col[0]?.category ?? 'play';
-      catTotal.set(cat, (catTotal.get(cat) ?? 0) + 1);
-    }
-    const catSeen = new Map<string, number>();
-    return columns.map((col) => {
-      const cat = col[0]?.category ?? 'play';
-      const base = LOCATION_CATEGORY_META[cat]?.label ?? 'Địa điểm';
-      const count = catTotal.get(cat) ?? 1;
-      const idx = (catSeen.get(cat) ?? 0) + 1;
-      catSeen.set(cat, idx);
-      return count > 1 ? `${base} ${idx}` : base;
-    });
-  }, [columns]);
 
   const totalCols = columns.length;
   const canLoop = totalCols > 1;
@@ -275,35 +257,6 @@ export function LocationCarousel({
 
   return (
     <div className="relative w-full min-w-0">
-      {/* Category / Column Quick Jump Pills */}
-      {canLoop && (
-        <div className="mb-3 flex flex-wrap items-center gap-1.5">
-          {columns.map((col, idx) => {
-            const isCurrent = idx === activeLogicalCol;
-            const selectedInCol = col.filter((l) => selectedLocationIds.includes(l.id)).length;
-            return (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => jumpToCol(idx)}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
-                  isCurrent
-                    ? 'border-[#D8B162] bg-[#163427] text-[#FAF4E8]'
-                    : 'border-white/10 bg-white/[0.025] text-[#9BB4A7] hover:border-white/25 hover:text-white'
-                }`}
-              >
-                <span>{columnLabels[idx]}</span>
-                {selectedInCol > 0 && (
-                  <span className="rounded-full bg-[#D8B162] px-1.5 py-0.2 font-mono text-[9.5px] font-bold text-[#0A1612]">
-                    {selectedInCol}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
       <div
         ref={viewportRef}
         onTouchStart={handleTouchStart}
@@ -370,7 +323,7 @@ export function LocationCarousel({
               />
             ))}
             <span className="ml-1.5 truncate font-mono text-[10px] text-[#7D9B8C]">
-              {columnLabels[activeLogicalCol]} · Cột {activeLogicalCol + 1}/{totalCols}
+              Cột {activeLogicalCol + 1}/{totalCols} · {locations.length} điểm
             </span>
           </div>
 
