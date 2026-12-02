@@ -303,18 +303,29 @@ export const TIME_OPTIONS: TimeOption[] = [
     title: 'Cuối tuần chơi tới khuya',
     gate: 'G26',
   },
+  {
+    id: 'dec-27',
+    dateLabel: '27 Tháng 12, 2026',
+    shortDate: '27 DEC',
+    dayOfWeek: 'Chủ Nhật',
+    defaultTime: '10:00',
+    title: 'Đi cùng nhau cả ngày',
+    gate: 'G27',
+  },
 ];
 
 export const LOCATION_OPTIONS: LocationOption[] = [
   // Cột 1 (3 hàng) — Quán ăn (ưu tiên 1)
   {
     id: 'eat-slot-1',
-    code: 'AN1',
+    code: 'HBB',
     category: 'eat',
-    name: 'Quán ăn #1',
-    subtitle: 'Gợi ý ăn tối Giáng sinh cho cả Nhóm Keke',
-    address: 'Đang cập nhật địa chỉ',
-    isPlaceholder: true,
+    name: 'Heo Bán Bò',
+    subtitle: 'Ăn uống no nê cùng cả Nhóm Keke dịp Giáng sinh',
+    address: '89 Lê Đức Thọ, Nam Từ Liêm, Hà Nội',
+    mapUrl: 'https://share.google/KKmEg2vntz6kRijJj',
+    mapEmbedUrl:
+      'https://maps.google.com/maps?q=Heo+Ban+Bo+89+Le+Duc+Tho+Ha+Noi&hl=vi&z=16&output=embed',
   },
   {
     id: 'eat-slot-2',
@@ -338,12 +349,14 @@ export const LOCATION_OPTIONS: LocationOption[] = [
   // Cột 2 (3 hàng) — Quán cà phê (ưu tiên 2)
   {
     id: 'cafe-slot-1',
-    code: 'CF1',
+    code: 'DLS',
     category: 'cafe',
-    name: 'Quán cà phê #1',
-    subtitle: 'Không gian cà phê Noel ấm áp & chụp ảnh xinh',
-    address: 'Đang cập nhật địa chỉ',
-    isPlaceholder: true,
+    name: 'Dalas Coffee and Tea House',
+    subtitle: 'Không gian cà phê & trà ấm cúng, cực chill để tâm sự',
+    address: 'Tầng 1 Tòa B5 Làng Quốc Tế Thăng Long, Phố Trần Đăng Ninh, Hà Nội',
+    mapUrl: 'https://share.google/98qst9lz70L4WVU7v',
+    mapEmbedUrl:
+      'https://maps.google.com/maps?q=Dalas+Coffee+and+Tea+House+Lang+Quoc+Te+Thang+Long+Tran+Dang+Ninh+Ha+Noi&hl=vi&z=16&output=embed',
   },
   {
     id: 'cafe-slot-2',
@@ -374,7 +387,7 @@ export const LOCATION_OPTIONS: LocationOption[] = [
     address: '171 Trích Sài, Tây Hồ, Hà Nội',
     mapUrl: 'https://share.google/V0QVv2VjZP7qayk6s',
     mapEmbedUrl:
-      'https://www.google.com/maps?q=Photobooth+Mothaiba+Vivid+171+Trich+Sai+Ha+Noi&output=embed',
+      'https://maps.google.com/maps?q=Photobooth+Mothaiba+Vivid+171+Trich+Sai+Ha+Noi&hl=vi&z=16&output=embed',
   },
   {
     id: 'photo-palette',
@@ -385,7 +398,7 @@ export const LOCATION_OPTIONS: LocationOption[] = [
     address: '6 Dương Khuê, Cầu Giấy, Hà Nội',
     mapUrl: 'https://share.google/25moTRGdxz5IOKpog',
     mapEmbedUrl:
-      'https://www.google.com/maps?q=Photo+Palette+6+Duong+Khue+Ha+Noi&output=embed',
+      'https://maps.google.com/maps?q=Photo+Palette+6+Duong+Khue+Ha+Noi&hl=vi&z=16&output=embed',
   },
   {
     id: 'beta-my-dinh',
@@ -396,7 +409,7 @@ export const LOCATION_OPTIONS: LocationOption[] = [
     address: 'Beta Cinemas Mỹ Đình, Hà Nội',
     mapUrl: 'https://share.google/1XdzOe6r2N7RnrJMA',
     mapEmbedUrl:
-      'https://www.google.com/maps?q=Beta+Cinemas+My+Dinh+Ha+Noi&output=embed',
+      'https://maps.google.com/maps?q=Beta+Cinemas+My+Dinh+Ha+Noi&hl=vi&z=16&output=embed',
   },
 
   // Cột 4 (3 hàng) — Vui chơi 2
@@ -409,7 +422,7 @@ export const LOCATION_OPTIONS: LocationOption[] = [
     address: '20 ngõ 165 Cầu Giấy, Hà Nội',
     mapUrl: 'https://share.google/J6g0omoa893nv47T0',
     mapEmbedUrl:
-      'https://www.google.com/maps?q=KF+Pool+Arena+20+ngo+165+Cau+Giay+Ha+Noi&output=embed',
+      'https://maps.google.com/maps?q=KF+Pool+Arena+20+ngo+165+Cau+Giay+Ha+Noi&hl=vi&z=16&output=embed',
   },
   {
     id: 'timezone-bowling',
@@ -420,7 +433,7 @@ export const LOCATION_OPTIONS: LocationOption[] = [
     address: 'Timezone GO! Thăng Long, 222 Trần Duy Hưng, Hà Nội',
     mapUrl: 'https://share.google/it6Jf1nmMd1MiL9DV',
     mapEmbedUrl:
-      'https://www.google.com/maps?q=Timezone+GO+Thang+Long+Ha+Noi&output=embed',
+      'https://maps.google.com/maps?q=Timezone+GO+Thang+Long+Ha+Noi&hl=vi&z=16&output=embed',
   },
   {
     id: 'playik-music-box',
@@ -431,7 +444,7 @@ export const LOCATION_OPTIONS: LocationOption[] = [
     address: '2 ngõ 82 Dịch Vọng Hậu, Cầu Giấy, Hà Nội',
     mapUrl: 'https://share.google/C7duxtFkaXc059BjU',
     mapEmbedUrl:
-      'https://www.google.com/maps?q=Playik+Music+Box+2+ngo+82+Dich+Vong+Hau+Ha+Noi&output=embed',
+      'https://maps.google.com/maps?q=Playik+Music+Box+2+ngo+82+Dich+Vong+Hau+Ha+Noi&hl=vi&z=16&output=embed',
   },
 ];
 

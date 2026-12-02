@@ -237,11 +237,13 @@ export function LocationCarousel({
             {loc.mapUrl ? (
               <button
                 type="button"
+                onTouchStart={(e) => e.stopPropagation()}
+                onTouchEnd={(e) => e.stopPropagation()}
                 onClick={(e) => {
                   e.stopPropagation();
                   onOpenMap(loc);
                 }}
-                className="inline-flex min-h-[26px] shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium text-[#D8B162] transition hover:bg-[#D8B162]/15"
+                className="inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-lg border border-[#D8B162]/25 bg-[#D8B162]/10 px-2.5 py-1 text-[11px] font-semibold text-[#F5D692] transition hover:bg-[#D8B162]/20 active:scale-95"
               >
                 <MapPin className="h-3 w-3" />
                 <span>Bản đồ</span>

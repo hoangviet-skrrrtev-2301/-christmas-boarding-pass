@@ -1258,14 +1258,18 @@ export function App() {
               </div>
 
               <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
-                {TIME_OPTIONS.map((item) => {
+                {TIME_OPTIONS.map((item, idx) => {
                   const active = selectedTimeId === item.id;
+                  const spanFullOnOddLast =
+                    TIME_OPTIONS.length % 2 === 1 && idx === TIME_OPTIONS.length - 1;
                   return (
                     <button
                       key={item.id}
                       type="button"
                       onClick={() => handleSelectDate(item.id)}
                       className={`rounded-2xl border p-3 text-left transition sm:p-4 ${
+                        spanFullOnOddLast ? 'col-span-2' : ''
+                      } ${
                         active
                           ? 'border-[#D8B162] bg-[#142D22] shadow-lg shadow-black/25'
                           : 'border-white/[0.08] bg-white/[0.02] hover:border-white/20 hover:bg-white/[0.04]'

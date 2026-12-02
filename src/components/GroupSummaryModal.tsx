@@ -166,13 +166,18 @@ export function GroupSummaryModal({
               <p className="mb-2.5 font-mono text-[10px] font-bold tracking-[0.18em] text-[#9BB4A7] uppercase">
                 BÌNH CHỌN NGÀY HẸN
               </p>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
                 {summary.rankedTimes.map((entry, idx) => {
                   const isLead = idx === 0 && entry.rawVotes > 0;
+                  const spanLastMobile =
+                    summary.rankedTimes.length % 2 === 1 &&
+                    idx === summary.rankedTimes.length - 1;
                   return (
                     <div
                       key={entry.item.id}
                       className={`rounded-xl border px-3 py-2.5 ${
+                        spanLastMobile ? 'col-span-2 sm:col-span-1' : ''
+                      } ${
                         isLead
                           ? 'border-[#D8B162]/55 bg-[#183528]'
                           : 'border-white/[0.08] bg-white/[0.02]'
