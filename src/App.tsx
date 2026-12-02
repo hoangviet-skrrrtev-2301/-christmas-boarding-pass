@@ -32,6 +32,7 @@ import {
 import { TicketTiltFrame } from './components/TicketTiltFrame';
 import {
   ACTIVITY_OPTIONS,
+  ActivityOption,
   CRUSH_TRAP_MISSION,
   CrewCheckIn,
   DEFAULT_GUEST_PROFILE,
@@ -217,6 +218,10 @@ export function App() {
   const [suggestLink, setSuggestLink] = useState('');
   const [isSavingSuggestion, setIsSavingSuggestion] = useState(false);
 
+  const [showSuggestActForm, setShowSuggestActForm] = useState(false);
+  const [suggestActName, setSuggestActName] = useState('');
+  const [isSavingActSuggestion, setIsSavingActSuggestion] = useState(false);
+
   const [isSaving, setIsSaving] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -289,7 +294,7 @@ export function App() {
     if (qAct) {
       const valid = qAct
         .split(',')
-        .filter((id) => ACTIVITY_OPTIONS.some((a) => a.id === id));
+        .filter((id) => ACTIVITY_OPTIONS.some((a) => a.id === id) || id.startsWith('sug_'));
       if (valid.length > 0) {
         setSelectedActivityIds(
           valid.includes(LOCKED_ACTIVITY_ID) ? valid : [LOCKED_ACTIVITY_ID, ...valid]
@@ -429,30 +434,47 @@ export function App() {
   );
 
   const customLocations = useMemo<LocationOption[]>(() => {
-    return venueSuggestions.map((s) => {
-      const profile = resolveGuestProfile(s.suggestedBy);
-      const query = s.address ? `${s.name}, ${s.address}` : s.name;
-      return {
+    return venueSuggestions
+      .filter((s): s is VenueSuggestion & { category: LocationCategory } => s.category !== 'activity')
+      .map((s) => {
+        const profile = resolveGuestProfile(s.suggestedBy);
+        const query = s.address ? `${s.name}, ${s.address}` : s.name;
+        return {
+          id: s.id,
+          code: s.category === 'eat' ? 'AN+' : s.category === 'cafe' ? 'CF+' : 'VC+',
+          category: s.category,
+          name: s.name,
+          subtitle: `Gợi ý bởi ${profile?.tabLabel ?? s.suggestedBy}`,
+          address: s.address || undefined,
+          mapUrl:
+            s.mapUrl ||
+            `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`,
+          mapEmbedUrl: `https://maps.google.com/maps?q=${encodeURIComponent(query)}&hl=vi&z=16&output=embed`,
+          tiktokUrl: s.tiktokUrl || undefined,
+          isCustom: true,
+          suggestedBy: s.suggestedBy,
+        };
+      });
+  }, [venueSuggestions]);
+
+  const customActivities = useMemo<ActivityOption[]>(() => {
+    return venueSuggestions
+      .filter((s) => s.category === 'activity')
+      .map((s) => ({
         id: s.id,
-        code: s.category === 'eat' ? 'AN+' : s.category === 'cafe' ? 'CF+' : 'VC+',
-        category: s.category,
         name: s.name,
-        subtitle: `Gợi ý bởi ${profile?.tabLabel ?? s.suggestedBy}`,
-        address: s.address || undefined,
-        mapUrl:
-          s.mapUrl ||
-          `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`,
-        mapEmbedUrl: `https://maps.google.com/maps?q=${encodeURIComponent(query)}&hl=vi&z=16&output=embed`,
-        tiktokUrl: s.tiktokUrl || undefined,
-        isCustom: true,
-        suggestedBy: s.suggestedBy,
-      };
-    });
+        shortName: s.name,
+      }));
   }, [venueSuggestions]);
 
   const allLocations = useMemo<LocationOption[]>(
     () => [...LOCATION_OPTIONS, ...customLocations],
     [customLocations]
+  );
+
+  const allActivities = useMemo<ActivityOption[]>(
+    () => [...ACTIVITY_OPTIONS, ...customActivities],
+    [customActivities]
   );
 
   const selectedLocations = useMemo<LocationOption[]>(() => {
@@ -469,12 +491,12 @@ export function App() {
   );
 
   const groupSummary = useMemo(
-    () => computeGroupVoteSummary(crewList, undefined, allLocations),
-    [crewList, allLocations]
+    () => computeGroupVoteSummary(crewList, undefined, allLocations, allActivities),
+    [crewList, allLocations, allActivities]
   );
   const ultimateSummary = useMemo(
-    () => computeUltimateVoteSummary(crewList, isUltimateRevealed, allLocations),
-    [crewList, isUltimateRevealed, allLocations]
+    () => computeUltimateVoteSummary(crewList, isUltimateRevealed, allLocations, allActivities),
+    [crewList, isUltimateRevealed, allLocations, allActivities]
   );
 
   // Rule 4: Check if the currently selected guest has already submitted & locked their vote
@@ -883,7 +905,8 @@ export function App() {
       selectedLocations.length > 0
         ? selectedLocations.map((l) => l.name).join(' → ')
         : 'Đi đâu cũng được';
-    const actList = ACTIVITY_OPTIONS.filter((a) => selectedActivityIds.includes(a.id))
+    const actList = allActivities
+      .filter((a) => selectedActivityIds.includes(a.id))
       .map((a) => a.shortName)
       .join(', ');
 
@@ -932,6 +955,7 @@ export function App() {
         customTime,
         selectedLocations,
         selectedActivityIds,
+        allActivities,
         status,
         note,
         mission,
@@ -1123,10 +1147,95 @@ export function App() {
     }
   };
 
+  const handleAddActivitySuggestion = async () => {
+    const cleanName = suggestActName.trim();
+    if (!cleanName) {
+      showToast('Hãy nhập tên hoạt động muốn gợi ý nhé');
+      return;
+    }
+
+    const author = passengerName.trim() || 'Thành viên Keke';
+    setIsSavingActSuggestion(true);
+    try {
+      const res = await fetch('/api/suggestions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          category: 'activity',
+          name: cleanName,
+          suggestedBy: author,
+        }),
+      });
+
+      if (res.ok) {
+        const data = (await res.json()) as {
+          storage?: 'cloud' | 'none';
+          saved?: VenueSuggestion;
+          entries?: VenueSuggestion[];
+        };
+        let addedId = data.saved?.id || '';
+        if (data.storage === 'cloud' && Array.isArray(data.entries)) {
+          setVenueSuggestions(data.entries);
+          saveLocalSuggestions(data.entries);
+        } else {
+          addedId = `sug_act_${Date.now()}`;
+          const localItem: VenueSuggestion = {
+            id: addedId,
+            category: 'activity',
+            name: cleanName,
+            suggestedBy: author,
+            createdAt: new Date().toISOString(),
+          };
+          setVenueSuggestions((prev) => {
+            const next = [localItem, ...prev];
+            saveLocalSuggestions(next);
+            return next;
+          });
+        }
+
+        if (addedId && !isVoteLocked) {
+          setSelectedActivityIds((prev) => (prev.includes(addedId) ? prev : [...prev, addedId]));
+          setIsConfirmed(false);
+        }
+
+        setSuggestActName('');
+        setShowSuggestActForm(false);
+        showToast(`Đã thêm hoạt động “${cleanName}” — cả nhóm có thể chọn vote ngay!`);
+      } else {
+        const err = (await res.json().catch(() => ({}))) as { error?: string };
+        showToast(err.error || 'Chưa thể lưu gợi ý lúc này, thử lại nhé');
+      }
+    } catch {
+      const addedId = `sug_act_${Date.now()}`;
+      const localItem: VenueSuggestion = {
+        id: addedId,
+        category: 'activity',
+        name: cleanName,
+        suggestedBy: author,
+        createdAt: new Date().toISOString(),
+      };
+      setVenueSuggestions((prev) => {
+        const next = [localItem, ...prev];
+        saveLocalSuggestions(next);
+        return next;
+      });
+      if (!isVoteLocked) {
+        setSelectedActivityIds((prev) => (prev.includes(addedId) ? prev : [...prev, addedId]));
+        setIsConfirmed(false);
+      }
+      setSuggestActName('');
+      setShowSuggestActForm(false);
+      showToast(`Đã thêm hoạt động “${cleanName}” vào danh sách!`);
+    } finally {
+      setIsSavingActSuggestion(false);
+    }
+  };
+
   const handleDeleteSuggestion = async (suggestion: VenueSuggestion) => {
     if (!window.confirm(`Xóa gợi ý "${suggestion.name}"?`)) return;
 
     setSelectedLocationIds((prev) => prev.filter((id) => id !== suggestion.id));
+    setSelectedActivityIds((prev) => prev.filter((id) => id !== suggestion.id));
     setVenueSuggestions((prev) => {
       const next = prev.filter((item) => item.id !== suggestion.id);
       saveLocalSuggestions(next);
@@ -1800,6 +1909,95 @@ export function App() {
                   );
                 })}
               </div>
+
+              {/* Selectable custom activities (keeps original 4x3 grid untouched) */}
+              {customActivities.length > 0 && (
+                <div className="mt-3 space-y-2">
+                  <p className="font-mono text-[10px] font-semibold tracking-[0.16em] text-[#9BB4A7] uppercase">
+                    HOẠT ĐỘNG THÀNH VIÊN TỰ GỢI Ý ({customActivities.length})
+                  </p>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {customActivities.map((act) => {
+                      const active = selectedActivityIds.includes(act.id);
+                      return (
+                        <button
+                          key={act.id}
+                          type="button"
+                          onClick={() => toggleActivity(act.id)}
+                          aria-pressed={active}
+                          className={`flex min-h-[46px] items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-xs leading-snug font-medium transition ${
+                            active
+                              ? 'border-[#D8B162] bg-[#142D22] text-[#FAF4E8] shadow-sm shadow-black/20'
+                              : 'border-white/[0.08] bg-white/[0.02] text-[#AFC6BA] hover:border-white/20 hover:bg-white/[0.04] hover:text-white'
+                          }`}
+                        >
+                          <span className="line-clamp-2">{act.name}</span>
+                          <span
+                            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition ${
+                              active
+                                ? 'border-[#D8B162] bg-[#D8B162] text-[#0A1612]'
+                                : 'border-white/20'
+                            }`}
+                          >
+                            {active && <Check className="h-2.5 w-2.5 stroke-[3]" />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Suggest Activity Drawer */}
+              <div className="mt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowSuggestActForm((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.03] px-3.5 py-2 text-xs font-semibold text-[#D6E6DD] transition hover:border-[#D8B162]/55 hover:text-[#FAF4E8]"
+                >
+                  <Plus className="h-3.5 w-3.5 text-[#D8B162]" />
+                  <span>
+                    {showSuggestActForm ? 'Đóng khung gợi ý' : 'Tự gợi ý thêm hoạt động'}
+                  </span>
+                </button>
+
+                <AnimatePresence initial={false}>
+                  {showSuggestActForm && (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.2 }}
+                      className="overflow-hidden"
+                    >
+                      <div className="mt-2.5 flex flex-col gap-2.5 rounded-2xl border border-[#D8B162]/30 bg-[#10241B] p-4 sm:flex-row sm:items-center">
+                        <input
+                          type="text"
+                          maxLength={70}
+                          value={suggestActName}
+                          onChange={(e) => setSuggestActName(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              void handleAddActivitySuggestion();
+                            }
+                          }}
+                          placeholder="Ví dụ: Đi tô tượng, Đánh cầu lông, Chơi Uno..."
+                          className="w-full flex-1 rounded-xl border border-white/12 bg-[#0A1612]/60 px-3.5 py-2.5 text-[16px] text-[#FAF4E8] placeholder-[#738F81] outline-none focus:border-[#D8B162] sm:text-xs"
+                        />
+                        <button
+                          type="button"
+                          disabled={isSavingActSuggestion}
+                          onClick={() => void handleAddActivitySuggestion()}
+                          className="inline-flex min-h-[38px] shrink-0 items-center justify-center rounded-xl bg-[#D8B162] px-4 py-2 text-xs font-bold text-[#0A1612] transition hover:bg-[#E7C378] disabled:opacity-60"
+                        >
+                          {isSavingActSuggestion ? 'Đang lưu...' : 'Gửi gợi ý'}
+                        </button>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
             </div>
 
             {/* 05. FINAL CHECK-IN, ONLINE OPTION & GROUP + PERSONAL MISSIONS */}
@@ -2058,6 +2256,7 @@ export function App() {
                 customTime={customTime}
                 selectedLocations={selectedLocations}
                 selectedActivityIds={selectedActivityIds}
+                allActivities={allActivities}
                 status={status}
                 note={note}
                 mission={mission}

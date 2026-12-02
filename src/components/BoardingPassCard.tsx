@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { TrainFront } from 'lucide-react';
 import {
   ACTIVITY_OPTIONS,
+  ActivityOption,
   DEFAULT_GUEST_PROFILE,
   DRESS_CODE,
   EVENT_CONFIG,
@@ -19,6 +20,7 @@ interface BoardingPassCardProps {
   customTime: string;
   selectedLocations: LocationOption[];
   selectedActivityIds: string[];
+  allActivities?: ActivityOption[];
   status: RsvpStatus;
   note: string;
   mission: string;
@@ -70,6 +72,7 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
       customTime,
       selectedLocations,
       selectedActivityIds,
+      allActivities = ACTIVITY_OPTIONS,
       status,
       note,
       mission,
@@ -83,7 +86,7 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
   ) {
     const profile = guestProfile ?? DEFAULT_GUEST_PROFILE;
     const displayName = passengerName.trim() || 'THÀNH VIÊN KEKE';
-    const chosenActivities = ACTIVITY_OPTIONS.filter((a) =>
+    const chosenActivities = allActivities.filter((a) =>
       selectedActivityIds.includes(a.id)
     );
     const statusInfo = STATUS_META[status];

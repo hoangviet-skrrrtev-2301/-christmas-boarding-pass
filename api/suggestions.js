@@ -4,8 +4,8 @@
 import Redis from 'ioredis';
 
 const SUGGESTIONS_KEY = 'xmas-express-keke-2026:v2:venue-suggestions';
-const VALID_CATEGORIES = new Set(['eat', 'cafe', 'play']);
-const MAX_SUGGESTIONS_TOTAL = 36;
+const VALID_CATEGORIES = new Set(['eat', 'cafe', 'play', 'activity']);
+const MAX_SUGGESTIONS_TOTAL = 50;
 
 function discoverRestConfig() {
   const env = process.env;

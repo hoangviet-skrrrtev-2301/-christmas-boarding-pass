@@ -37,7 +37,7 @@ function MemberSuggestionsBlock({
         <p className="font-mono text-[10px] font-bold tracking-[0.18em] text-[#D8B162] uppercase">
           GỢI Ý THÊM TỪ THÀNH VIÊN ({suggestions.length})
         </p>
-        <span className="text-[11px] text-[#7E998B]">Ăn · Cà phê · Vui chơi</span>
+        <span className="text-[11px] text-[#7E998B]">Ăn · Cà phê · Vui chơi · Hoạt động</span>
       </div>
 
       <div className="space-y-3">
@@ -120,6 +120,48 @@ function MemberSuggestionsBlock({
             </div>
           );
         })}
+        {(() => {
+          const actItems = suggestions.filter((s) => s.category === 'activity');
+          if (actItems.length === 0) return null;
+          return (
+            <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5">
+              <p className="mb-2 font-mono text-[10px] font-bold tracking-[0.14em] text-[#8BD3B2] uppercase">
+                Hoạt động
+              </p>
+              <div className="space-y-2">
+                {actItems.map((item) => {
+                  const profile = resolveGuestProfile(item.suggestedBy);
+                  return (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.07] bg-[#0A1612]/45 px-3 py-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-[#FAF4E8] sm:text-sm">{item.name}</p>
+                        <p className="mt-0.5 text-[10px] text-[#7E998B]">
+                          Gợi ý bởi:{' '}
+                          <span className="font-semibold text-[#CFE0D7]">
+                            {profile?.tabLabel ?? item.suggestedBy}
+                          </span>
+                        </p>
+                      </div>
+                      {onDeleteSuggestion && (
+                        <button
+                          type="button"
+                          onClick={() => onDeleteSuggestion(item)}
+                          title="Xóa gợi ý này"
+                          className="shrink-0 rounded-md p-1 text-[#7A9688] transition hover:bg-rose-500/15 hover:text-rose-300"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })()}
       </div>
     </div>
   );

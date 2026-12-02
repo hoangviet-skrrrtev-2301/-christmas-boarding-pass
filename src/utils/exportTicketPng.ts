@@ -1,5 +1,6 @@
 import {
   ACTIVITY_OPTIONS,
+  ActivityOption,
   DEFAULT_GUEST_PROFILE,
   DRESS_CODE,
   EVENT_CONFIG,
@@ -16,6 +17,7 @@ export interface ExportTicketData {
   customTime: string;
   selectedLocations: LocationOption[];
   selectedActivityIds: string[];
+  allActivities?: ActivityOption[];
   status: RsvpStatus;
   note: string;
   mission: string;
@@ -85,7 +87,7 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
   const profile = data.guestProfile ?? DEFAULT_GUEST_PROFILE;
   const displayName = (data.passengerName.trim() || 'THÀNH VIÊN KEKE').toUpperCase();
   const displayTime = data.customTime.trim() || data.selectedTime.defaultTime;
-  const chosenActivities = ACTIVITY_OPTIONS.filter((a) =>
+  const chosenActivities = (data.allActivities ?? ACTIVITY_OPTIONS).filter((a) =>
     data.selectedActivityIds.includes(a.id)
   );
   const statusInfo = STATUS_META[data.status];

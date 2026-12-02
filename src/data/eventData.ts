@@ -600,9 +600,11 @@ export function getGroupMissionBonus(text: string): GroupMissionMeta {
 
 export type RsvpStatus = 'going' | 'online' | 'maybe' | 'declined';
 
+export type SuggestionCategory = LocationCategory | 'activity';
+
 export interface VenueSuggestion {
   id: string;
-  category: LocationCategory;
+  category: SuggestionCategory;
   name: string;
   address?: string;
   mapUrl?: string;
