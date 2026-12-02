@@ -42,9 +42,9 @@ export interface GroupVoteSummary {
   declinedCount: number;
   topTime: RankedItem<TimeOption> | null;
   rankedTimes: Array<RankedItem<TimeOption>>;
-  topLocations: Array<RankedItem<LocationOption>>;
+  topLocations: Array<RankedItem<LocationOption>>; // Top 6
   categoryGroups: CategoryVoteGroup[]; // Strictly grouped: Quán ăn, Quán cà phê, Vui chơi
-  topActivities: Array<RankedItem<ActivityOption>>; // Top 5
+  topActivities: Array<RankedItem<ActivityOption>>; // Top 6
 }
 
 export interface ChallengeWeightItem {
@@ -228,7 +228,7 @@ export function computeGroupVoteSummary(
     .filter((entry) => entry.rawVotes > 0)
     .sort((a, b) => b.score - a.score || b.rawVotes - a.rawVotes);
 
-  const topLocations = allVotedLocations.slice(0, 4);
+  const topLocations = allVotedLocations.slice(0, 6);
 
   // Strictly compare venues within each category: Quán ăn vs Quán ăn, Cà phê vs Cà phê, Vui chơi vs Vui chơi
   const categoryGroups: CategoryVoteGroup[] = LOCATION_CATEGORY_ORDER.map((category) => {
@@ -261,7 +261,7 @@ export function computeGroupVoteSummary(
   })
     .filter((entry) => entry.rawVotes > 0)
     .sort((a, b) => b.score - a.score || b.rawVotes - a.rawVotes)
-    .slice(0, 5);
+    .slice(0, 6);
 
   return {
     totalCheckedIn: crewList.length,

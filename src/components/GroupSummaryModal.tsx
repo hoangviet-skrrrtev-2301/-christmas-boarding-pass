@@ -202,11 +202,11 @@ export function GroupSummaryModal({
               </div>
             </div>
 
-            {/* TOP 4 LOCATIONS (Standard Vote) */}
+            {/* TOP 6 LOCATIONS (Standard Vote) */}
             <div>
               <div className="mb-3 flex items-baseline justify-between">
                 <p className="font-mono text-[10px] font-bold tracking-[0.18em] text-[#D8B162] uppercase">
-                  TOP 4 ĐỊA ĐIỂM ĐƯỢC VOTE CAO NHẤT
+                  TOP 6 ĐỊA ĐIỂM ĐƯỢC VOTE CAO NHẤT
                 </p>
                 <span className="text-[11px] text-[#7E998B]">
                   Trên {summary.activeVoters} người vote
@@ -285,11 +285,11 @@ export function GroupSummaryModal({
               )}
             </div>
 
-            {/* TOP 5 ACTIVITIES */}
+            {/* TOP 6 ACTIVITIES */}
             <div>
               <div className="mb-3 flex items-baseline justify-between">
                 <p className="font-mono text-[10px] font-bold tracking-[0.18em] text-[#8BD3B2] uppercase">
-                  TOP 5 HOẠT ĐỘNG ĐƯỢC LỰA CHỌN NHIỀU NHẤT
+                  TOP 6 HOẠT ĐỘNG ĐƯỢC LỰA CHỌN NHIỀU NHẤT
                 </p>
                 <span className="text-[11px] text-[#7E998B]">Xếp theo số phiếu</span>
               </div>
@@ -494,10 +494,10 @@ export function GroupSummaryModal({
                   })}
                 </div>
 
-                {/* TOP 5 ACTIVITIES */}
+                {/* TOP 6 ACTIVITIES */}
                 <div>
                   <p className="mb-3 font-mono text-[10px] font-bold tracking-[0.18em] text-[#8BD3B2] uppercase">
-                    TOP 5 HOẠT ĐỘNG
+                    TOP 6 HOẠT ĐỘNG
                   </p>
                   <div className="space-y-2">
                     {uWeighted.topActivities.map((entry, idx) => {

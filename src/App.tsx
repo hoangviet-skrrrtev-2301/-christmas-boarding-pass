@@ -20,6 +20,7 @@ import { EnvelopeIntro } from './components/EnvelopeIntro';
 import { LocationDetailModal } from './components/LocationDetailModal';
 import { GroupSummaryModal } from './components/GroupSummaryModal';
 import { LocationCarousel } from './components/LocationCarousel';
+import { MemoryWallSection } from './components/MemoryWallSection';
 import {
   ChristmasWreathCrest,
   FairyLightsBar,
@@ -1019,6 +1020,16 @@ export function App() {
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
+              onClick={() =>
+                document.getElementById('memory-wall')?.scrollIntoView({ behavior: 'smooth' })
+              }
+              className="rounded-full border border-[#D8B162]/35 bg-[#D8B162]/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#F5D692] transition hover:bg-[#D8B162]/20 sm:px-3 sm:text-xs"
+            >
+              Kỷ niệm
+            </button>
+
+            <button
+              type="button"
               onClick={handleRandomize}
               className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-medium text-[#D8E5DE] transition hover:border-[#D8B162]/50 hover:text-white sm:px-3 sm:text-xs"
             >
@@ -1898,6 +1909,9 @@ export function App() {
             </div>
           )}
         </section>
+
+        {/* SHARED POST-TRIP PHOTO & NOTE MEMORY WALL */}
+        <MemoryWallSection selectedGuestName={passengerName} onNotify={showToast} />
 
         <FooterWinterScene />
 
