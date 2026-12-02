@@ -379,6 +379,111 @@ export const ACTIVITY_OPTIONS: ActivityOption[] = [
   },
 ];
 
+export type ChallengeDifficultyKey = 'easy' | 'normal' | 'hard' | 'extreme';
+
+export interface ChallengeDifficultyInfo {
+  key: ChallengeDifficultyKey;
+  label: string;
+  multiplier: number;
+}
+
+export const DIFFICULTY_TIERS: Record<ChallengeDifficultyKey, ChallengeDifficultyInfo> = {
+  easy: { key: 'easy', label: 'Dễ', multiplier: 1.0 },
+  normal: { key: 'normal', label: 'Trung bình', multiplier: 1.15 },
+  hard: { key: 'hard', label: 'Khó', multiplier: 1.35 },
+  extreme: { key: 'extreme', label: 'Rất khó', multiplier: 1.6 },
+};
+
+export const TIME_MULTIPLIER_POOL: number[] = [0.9, 0.96, 1.02, 1.08, 1.14, 1.2];
+
+// Exact difficulty mapping for all 18 personal/secret challenges
+const MISSION_DIFFICULTY_MAP: Record<string, ChallengeDifficultyKey> = {
+  // Cấp độ 1 — Easy (×1.00)
+  'Kể kỷ niệm đáng nhớ nhất trong năm 2026': 'easy',
+  'Chia sẻ một mục tiêu nhỏ muốn thực hiện trong năm 2027': 'easy',
+  'Đoán xem ai sẽ là người thay đổi nhiều nhất trong năm 2027': 'easy',
+  'Gợi ý một bộ phim hoặc bài hát hợp không khí Noel': 'easy',
+  'Kể một khoảnh khắc ngớ ngẩn hoặc tự làm khó bản thân trong năm 2026': 'easy',
+
+  // Cấp độ 2 — Normal (×1.15)
+  'Khen thật lòng một điều ở người ngồi bên trái và bên phải': 'normal',
+  'Dự đoán một sự kiện thú vị sẽ xảy ra với một thành viên bất kỳ trong năm 2027. Phải giải thích lý do dự đoán.':
+    'normal',
+  'Viết một lời khen ẩn danh dành cho một người trong nhóm. Cả bàn đoán xem người viết là ai và lời khen dành cho ai.':
+    'normal',
+  'Dùng đúng 5 emoji để mô tả một thành viên trong nhóm. Những người còn lại phải đoán nhân vật đó.':
+    'normal',
+  'Kể lại một chi tiết nhỏ về một thành viên khác mà bạn vô tình ghi nhớ. Người đó xác nhận xem có đúng không.':
+    'normal',
+
+  // Cấp độ 3 — Hard (×1.35)
+  'Tìm một cây thông hoặc ông già Noel và chụp ảnh Locket cùng cả hội': 'hard',
+  'Nhìn vào mắt một người bất kỳ trong nhóm 15 giây. Ai bật cười trước sẽ phải trả lời 1 câu hỏi do cả bàn đặt ra':
+    'hard',
+  'Xếp hạng 6 thành viên từ người "lụy tình nhất" đến "vô tâm nhất". Giải thích lý do lựa chọn':
+    'hard',
+  'Rủ LQuy tham gia buổi hẹn này': 'hard',
+  'Bắt chước cách nói chuyện hoặc một thói quen đặc trưng của thành viên khác để mọi người đoán.':
+    'hard',
+
+  // Cấp độ 4 — Extreme (×1.60)
+  'Kể về một người bạn đang thích, đang để ý hoặc từng có cảm tình. Thử đoán xem ngay lúc này người đó đang làm gì?':
+    'extreme',
+  'Nếu được tự lên kế hoạch cho đám cưới tương lai, bạn muốn tổ chức vào thời điểm nào, ở đâu và theo phong cách gì?':
+    'extreme',
+  'Có một trải nghiệm nào bạn rất muốn thực hiện cùng người mình yêu trong tương lai không? Hãy chia sẻ nhé!':
+    'extreme',
+};
+
+export function getMissionDifficulty(missionText: string): ChallengeDifficultyInfo {
+  const key = MISSION_DIFFICULTY_MAP[missionText.trim()] ?? 'normal';
+  return DIFFICULTY_TIERS[key];
+}
+
+export interface GroupMissionMeta {
+  text: string;
+  difficultyLabel: string;
+  bonus: number;
+}
+
+export const GROUP_MISSION_DETAILS: GroupMissionMeta[] = [
+  {
+    text: 'Cả nhóm chụp 1 tấm ảnh tạo dáng Giáng sinh (gồm cả thành viên tham gia online qua video call)',
+    difficultyLabel: 'Dễ',
+    bonus: 0.02,
+  },
+  {
+    text: 'Mỗi người nói 1 điều khiến mình vui nhất khi ở bên Nhóm Keke trong năm 2026',
+    difficultyLabel: 'Trung bình',
+    bonus: 0.03,
+  },
+  {
+    text: 'Cả nhóm chấm điểm 1 món đồ uống hoặc món ăn mới chưa ai từng thử',
+    difficultyLabel: 'Trung bình',
+    bonus: 0.03,
+  },
+  {
+    text: 'Mỗi người viết một dự đoán về Nhóm Keke trong Noel 2027, lưu lại để năm sau mở ra',
+    difficultyLabel: 'Khó',
+    bonus: 0.04,
+  },
+  {
+    text: 'Cả nhóm cùng tổng kết năm bằng 3 từ khóa: Khoảnh khắc đáng nhớ, câu nói cửa miệng và sự kiện bất ngờ nhất',
+    difficultyLabel: 'Trung bình',
+    bonus: 0.03,
+  },
+];
+
+export function getGroupMissionBonus(text: string): GroupMissionMeta {
+  return (
+    GROUP_MISSION_DETAILS.find((g) => g.text === text.trim()) ?? {
+      text,
+      difficultyLabel: 'Trung bình',
+      bonus: 0.03,
+    }
+  );
+}
+
 export type RsvpStatus = 'going' | 'online' | 'maybe' | 'declined';
 
 export interface CrewCheckIn {
@@ -395,5 +500,7 @@ export interface CrewCheckIn {
   secretMission?: string;
   groupMission: string;
   vipPerk: string;
+  submissionOrder?: number;
+  timeMultiplier?: number | null;
   updatedAt: string;
 }

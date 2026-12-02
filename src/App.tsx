@@ -42,7 +42,9 @@ import {
   NORMAL_CHRISTMAS_MISSIONS,
   RsvpStatus,
   SPECIAL_LOCKED_MISSIONS,
+  TIME_MULTIPLIER_POOL,
   TIME_OPTIONS,
+  getMissionDifficulty,
   pickInitialMandatoryMission,
   pickNormalMission,
   pickSecretMission,
@@ -51,10 +53,39 @@ import {
 } from './data/eventData';
 import { musicBox } from './utils/musicBox';
 import { renderBoardingPassPng } from './utils/exportTicketPng';
-import { computeGroupVoteSummary } from './utils/voteSummary';
+import {
+  computeGroupVoteSummary,
+  computeUltimateVoteSummary,
+} from './utils/voteSummary';
 
 const LOCAL_STORAGE_KEY = 'xmas-express-keke-2026-v2-checkins';
+const LOCAL_POOL_KEY = 'xmas-express-keke-2026-v2-time-pool';
 const QUICK_TIME_PRESETS = ['17:00', '18:30', '19:00', '20:00'];
+
+function getOrCreateLocalTimePool(): number[] {
+  try {
+    const raw = window.localStorage.getItem(LOCAL_POOL_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as number[];
+      if (Array.isArray(parsed) && parsed.length === TIME_MULTIPLIER_POOL.length) {
+        return parsed;
+      }
+    }
+  } catch {
+    // regenerate below
+  }
+  const arr = [...TIME_MULTIPLIER_POOL];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  try {
+    window.localStorage.setItem(LOCAL_POOL_KEY, JSON.stringify(arr));
+  } catch {
+    // ignore storage errors
+  }
+  return arr;
+}
 
 function generateBookingCode(name: string, locCode: string, timeId: string): string {
   const clean = (name || 'KEKE')
@@ -143,9 +174,12 @@ export function App() {
   const [activeMapLocation, setActiveMapLocation] = useState<LocationOption | null>(null);
   const [showLockedActivityAlert, setShowLockedActivityAlert] = useState(false);
   const [showSummaryModal, setShowSummaryModal] = useState(false);
+  const [summaryInitialTab, setSummaryInitialTab] = useState<'standard' | 'ultimate'>('standard');
 
   const [crewList, setCrewList] = useState<CrewCheckIn[]>(() => loadLocalCrew());
-  const [storageMode, setStorageMode] = useState<'loading' | 'cloud' | 'local'>('loading');
+  const [isUltimateRevealed, setIsUltimateRevealed] = useState<boolean>(
+    () => loadLocalCrew().length >= 6
+  );
   const [isSaving, setIsSaving] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -244,19 +278,22 @@ export function App() {
       if (!res.ok) throw new Error('API unavailable');
       const data = (await res.json()) as {
         storage: 'cloud' | 'none' | 'error';
+        isRevealed?: boolean;
         entries?: CrewCheckIn[];
       };
       if (data.storage === 'cloud' && Array.isArray(data.entries)) {
-        setStorageMode('cloud');
         setCrewList(data.entries);
+        setIsUltimateRevealed(Boolean(data.isRevealed));
         saveLocalCrew(data.entries);
       } else {
-        setStorageMode('local');
-        setCrewList(loadLocalCrew());
+        const local = loadLocalCrew();
+        setCrewList(local);
+        setIsUltimateRevealed(local.length >= 6);
       }
     } catch {
-      setStorageMode('local');
-      setCrewList(loadLocalCrew());
+      const local = loadLocalCrew();
+      setCrewList(local);
+      setIsUltimateRevealed(local.length >= 6);
     } finally {
       if (!silent) setIsRefreshing(false);
     }
@@ -348,8 +385,30 @@ export function App() {
   );
 
   const groupSummary = useMemo(() => computeGroupVoteSummary(crewList), [crewList]);
+  const ultimateSummary = useMemo(
+    () => computeUltimateVoteSummary(crewList, isUltimateRevealed),
+    [crewList, isUltimateRevealed]
+  );
+
+  // Rule 4: Check if the currently selected guest has already submitted & locked their vote
+  const existingMemberSubmission = useMemo(() => {
+    const clean = passengerName.trim().toLowerCase();
+    if (!clean) return null;
+    return crewList.find((m) => m.name.trim().toLowerCase() === clean) ?? null;
+  }, [crewList, passengerName]);
+
+  const isVoteLocked = Boolean(existingMemberSubmission);
+
+  const openSummaryModal = (tab: 'standard' | 'ultimate' = 'standard') => {
+    setSummaryInitialTab(tab);
+    setShowSummaryModal(true);
+  };
 
   const handleSelectDate = (timeOptionId: string) => {
+    if (isVoteLocked) {
+      showToast('Phiếu này đã chốt và khóa cố định — không thể sửa lại');
+      return;
+    }
     const found = TIME_OPTIONS.find((t) => t.id === timeOptionId);
     setSelectedTimeId(timeOptionId);
     if (found) setCustomTime(found.defaultTime);
@@ -357,6 +416,10 @@ export function App() {
   };
 
   const toggleLocation = (id: string) => {
+    if (isVoteLocked) {
+      showToast('Phiếu này đã chốt và khóa cố định — không thể sửa lại');
+      return;
+    }
     setIsConfirmed(false);
     setSelectedLocationIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
@@ -399,6 +462,10 @@ export function App() {
       setShowLockedActivityAlert(true);
       return;
     }
+    if (isVoteLocked) {
+      showToast('Phiếu này đã chốt và khóa cố định — không thể sửa lại');
+      return;
+    }
     setIsConfirmed(false);
     setSelectedActivityIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
@@ -433,7 +500,7 @@ export function App() {
 
   // Challenge #1: Swaps among the 3 mandatory questions (1st swap from Q2/Q3 traps into Q1 Crush!)
   const handleSwapMandatoryMission = () => {
-    if (isRollingMandatory) return;
+    if (isRollingMandatory || isVoteLocked) return;
     setIsConfirmed(false);
     const nextMandatory = swapMandatoryMission(mission, !hasSwappedMandatory);
 
@@ -452,7 +519,7 @@ export function App() {
 
   // Challenge #2: Swaps among normal challenges, prioritizing ones unused by previous members
   const handleSwapNormalMission = () => {
-    if (isRollingNormal) return;
+    if (isRollingNormal || isVoteLocked) return;
     setIsConfirmed(false);
     const nextNormal = pickNormalMission(bonusMission, usedByOtherMembers.usedNormals);
     runRollingDelay(
@@ -468,7 +535,7 @@ export function App() {
   };
 
   const handleDrawGroupMission = () => {
-    if (isRollingGroup) return;
+    if (isRollingGroup || isVoteLocked) return;
     setIsConfirmed(false);
     const nextGroup = pickRandomFrom(GROUP_MISSIONS, groupMission);
     runRollingDelay(GROUP_MISSIONS, setIsRollingGroup, setRollingGroupText, () => {
@@ -479,6 +546,10 @@ export function App() {
   };
 
   const handleRandomize = () => {
+    if (isVoteLocked) {
+      showToast('Phiếu của bạn đã khóa — chọn thành viên khác chưa chốt để thử gợi ý nhé');
+      return;
+    }
     const randTime = TIME_OPTIONS[Math.floor(Math.random() * TIME_OPTIONS.length)];
     const shuffledLocs = [...LOCATION_OPTIONS].sort(() => Math.random() - 0.5);
     const chosenLocs = shuffledLocs.slice(0, 2);
@@ -512,6 +583,12 @@ export function App() {
       return;
     }
 
+    // Rule 4: Once submitted, a member's vote is permanently locked
+    if (existingMemberSubmission) {
+      showToast('Bạn đã nộp phiếu rồi — không thể sửa lại lựa chọn!');
+      return;
+    }
+
     const activeMission = mission || pickInitialMandatoryMission();
     const activeNormal =
       bonusMission || pickNormalMission(undefined, usedByOtherMembers.usedNormals);
@@ -526,14 +603,16 @@ export function App() {
     if (!secretMission) setSecretMission(activeSecret);
     if (!groupMission) setGroupMission(activeGroupMission);
 
-    setIsConfirmed(true);
-    musicBox.playStampSfx();
-    confetti({
-      particleCount: 85,
-      spread: 74,
-      origin: { y: 0.65 },
-      colors: [guestProfile?.accentHex ?? '#A62626', '#D8B162', '#FAF4E8', '#1E7F53'],
-    });
+    // Local fallback order + secret multiplier (overwritten by authoritative server response)
+    const usedOrders = new Set(
+      crewList.map((m) => Number(m.submissionOrder)).filter((n) => n >= 1 && n <= 6)
+    );
+    let localOrder = 1;
+    while (usedOrders.has(localOrder) && localOrder <= 6) {
+      localOrder += 1;
+    }
+    const localPool = getOrCreateLocalTimePool();
+    const localTimeMultiplier = localPool[(localOrder - 1) % localPool.length] ?? 1.0;
 
     const payload: CrewCheckIn = {
       id: cleanName.toLowerCase(),
@@ -549,17 +628,10 @@ export function App() {
       secretMission: activeSecret,
       groupMission: activeGroupMission,
       vipPerk: (guestProfile ?? DEFAULT_GUEST_PROFILE).vipPerk,
+      submissionOrder: localOrder,
+      timeMultiplier: localTimeMultiplier,
       updatedAt: new Date().toISOString(),
     };
-
-    setCrewList((prev) => {
-      const next = [
-        payload,
-        ...prev.filter((item) => item.name.toLowerCase() !== cleanName.toLowerCase()),
-      ];
-      saveLocalCrew(next);
-      return next;
-    });
 
     setIsSaving(true);
     try {
@@ -568,29 +640,71 @@ export function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
+
+      if (res.status === 409) {
+        const conflictData = (await res.json()) as {
+          error?: string;
+          isRevealed?: boolean;
+          entries?: CrewCheckIn[];
+        };
+        if (Array.isArray(conflictData.entries)) {
+          setCrewList(conflictData.entries);
+          setIsUltimateRevealed(Boolean(conflictData.isRevealed));
+          saveLocalCrew(conflictData.entries);
+        }
+        showToast(conflictData.error || 'Bạn đã nộp phiếu rồi — không thể sửa lại lựa chọn!');
+        return;
+      }
+
+      setIsConfirmed(true);
+      musicBox.playStampSfx();
+      confetti({
+        particleCount: 85,
+        spread: 74,
+        origin: { y: 0.65 },
+        colors: [guestProfile?.accentHex ?? '#A62626', '#D8B162', '#FAF4E8', '#1E7F53'],
+      });
+
       if (res.ok) {
         const data = (await res.json()) as {
           storage: 'cloud' | 'none' | 'error';
+          isRevealed?: boolean;
           entries?: CrewCheckIn[];
         };
         if (data.storage === 'cloud' && Array.isArray(data.entries)) {
-          setStorageMode('cloud');
           setCrewList(data.entries);
+          setIsUltimateRevealed(Boolean(data.isRevealed));
           saveLocalCrew(data.entries);
           showToast(
             newlyUnlockedSecret
-              ? 'Đã chốt kèo & mở khóa Thử thách bí mật #3 trên tấm vé!'
-              : 'Đã cập nhật vé lên bảng chốt kèo Nhóm Keke'
+              ? 'Đã khóa phiếu & mở khóa Thử thách bí mật #3 trên tấm vé!'
+              : 'Đã chốt vé lên bảng Nhóm Keke'
           );
           return;
         }
       }
+
+      // Local-only fallback when running without cloud Redis
+      setCrewList((prev) => {
+        const next = [...prev, payload];
+        saveLocalCrew(next);
+        setIsUltimateRevealed(next.length >= 6);
+        return next;
+      });
       showToast(
         newlyUnlockedSecret
           ? 'Đã đóng dấu vé & mở khóa Thử thách bí mật #3!'
           : 'Đã đóng dấu Boarding Pass thành công'
       );
     } catch {
+      setIsConfirmed(true);
+      musicBox.playStampSfx();
+      setCrewList((prev) => {
+        const next = [...prev, payload];
+        saveLocalCrew(next);
+        setIsUltimateRevealed(next.length >= 6);
+        return next;
+      });
       showToast(
         newlyUnlockedSecret
           ? 'Đã đóng dấu vé & mở khóa Thử thách bí mật #3!'
@@ -749,6 +863,7 @@ export function App() {
     setCrewList((prev) => {
       const next = prev.filter((item) => item.id !== member.id && item.name !== member.name);
       saveLocalCrew(next);
+      setIsUltimateRevealed(next.length >= 6);
       return next;
     });
 
@@ -759,10 +874,12 @@ export function App() {
       if (res.ok) {
         const data = (await res.json()) as {
           storage: 'cloud' | 'none';
+          isRevealed?: boolean;
           entries?: CrewCheckIn[];
         };
         if (data.storage === 'cloud' && Array.isArray(data.entries)) {
           setCrewList(data.entries);
+          setIsUltimateRevealed(Boolean(data.isRevealed));
           saveLocalCrew(data.entries);
         }
       }
@@ -773,18 +890,25 @@ export function App() {
   };
 
   const handleClearAllCrew = async () => {
-    if (!window.confirm('Xóa toàn bộ danh sách check-in hiện tại?')) return;
+    if (!window.confirm('Xóa toàn bộ danh sách check-in và tạo lượt Ultimate Vote mới?')) return;
 
     setCrewList([]);
+    setIsUltimateRevealed(false);
     saveLocalCrew([]);
+    try {
+      window.localStorage.removeItem(LOCAL_POOL_KEY);
+    } catch {
+      // ignore
+    }
     setIsConfirmed(false);
+    setSecretMission('');
 
     try {
       await fetch('/api/rsvp?all=1', { method: 'DELETE' });
     } catch {
       // already cleared locally
     }
-    showToast('Đã xóa toàn bộ kết quả check-in');
+    showToast('Đã xóa toàn bộ kết quả & xáo trộn lại hệ số lượt mới');
   };
 
   const snowLabel =
@@ -817,6 +941,8 @@ export function App() {
         {showSummaryModal && (
           <GroupSummaryModal
             summary={groupSummary}
+            ultimateSummary={ultimateSummary}
+            initialTab={summaryInitialTab}
             onClose={() => setShowSummaryModal(false)}
           />
         )}
@@ -997,13 +1123,21 @@ export function App() {
               <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                 {GUEST_PROFILES.map((profile) => {
                   const active = passengerName.trim() === profile.name;
+                  const alreadySubmitted = crewList.find(
+                    (m) => m.name.trim().toLowerCase() === profile.name.toLowerCase()
+                  );
                   return (
                     <button
                       key={profile.slug}
                       type="button"
                       onClick={() => {
-                        setPassengerName(profile.name);
-                        setIsConfirmed(false);
+                        if (alreadySubmitted) {
+                          handlePreviewCrewMember(alreadySubmitted);
+                        } else {
+                          setPassengerName(profile.name);
+                          setSecretMission('');
+                          setIsConfirmed(false);
+                        }
                       }}
                       className={`inline-flex min-h-[40px] items-center justify-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition sm:min-h-0 sm:justify-start sm:px-4 ${
                         active
@@ -1016,6 +1150,9 @@ export function App() {
                         style={{ backgroundColor: profile.accentHex }}
                       />
                       <span className="truncate">{profile.tabLabel}</span>
+                      {alreadySubmitted && (
+                        <Check className="h-3 w-3 shrink-0 text-emerald-300" />
+                      )}
                     </button>
                   );
                 })}
@@ -1254,76 +1391,115 @@ export function App() {
               {/* Mandatory #1, Personal #2, Secret #3 (unlocks on confirm) & Group Mission */}
               <div className="space-y-2.5">
                 {/* #1 Personal Challenge (silently rotates among the 3 special questions) */}
-                <div className="flex flex-col items-start justify-between gap-2.5 rounded-xl border border-[#D8B162]/30 bg-[#D8B162]/[0.05] px-4 py-3 sm:flex-row sm:items-center sm:gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-[#D8B162] uppercase">
-                      {isRollingMandatory
-                        ? 'Đang đổi thử thách...'
-                        : 'Thử thách cá nhân #1'}
-                    </p>
-                    <p
-                      className={`mt-1 text-xs leading-relaxed font-medium transition-opacity duration-150 ${
-                        isRollingMandatory ? 'text-[#D8B162]/80 opacity-65' : 'text-[#FAF4E8]'
-                      }`}
-                    >
-                      {isRollingMandatory && rollingMandatoryText
-                        ? rollingMandatoryText
-                        : mission}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleSwapMandatoryMission}
-                    disabled={isRollingMandatory}
-                    className="min-h-[34px] shrink-0 self-end rounded-lg border border-[#D8B162]/40 bg-[#D8B162]/15 px-3 py-1.5 text-xs font-semibold text-[#F6DA99] transition hover:bg-[#D8B162]/25 disabled:opacity-60 sm:self-center"
-                  >
-                    {isRollingMandatory ? 'Đang bốc...' : 'Đổi thử thách'}
-                  </button>
-                </div>
+                {(() => {
+                  const diff1 = getMissionDifficulty(mission);
+                  return (
+                    <div className="flex flex-col items-start justify-between gap-2.5 rounded-xl border border-[#D8B162]/30 bg-[#D8B162]/[0.05] px-4 py-3 sm:flex-row sm:items-center sm:gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-[#D8B162] uppercase">
+                            {isRollingMandatory
+                              ? 'Đang đổi thử thách...'
+                              : 'Thử thách cá nhân #1'}
+                          </p>
+                          <span className="rounded bg-[#D8B162]/15 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-[#F6DA99]">
+                            {diff1.label} · ×{diff1.multiplier.toFixed(2)}
+                          </span>
+                        </div>
+                        <p
+                          className={`mt-1 text-xs leading-relaxed font-medium transition-opacity duration-150 ${
+                            isRollingMandatory ? 'text-[#D8B162]/80 opacity-65' : 'text-[#FAF4E8]'
+                          }`}
+                        >
+                          {isRollingMandatory && rollingMandatoryText
+                            ? rollingMandatoryText
+                            : mission}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleSwapMandatoryMission}
+                        disabled={isRollingMandatory || isVoteLocked}
+                        className="min-h-[34px] shrink-0 self-end rounded-lg border border-[#D8B162]/40 bg-[#D8B162]/15 px-3 py-1.5 text-xs font-semibold text-[#F6DA99] transition hover:bg-[#D8B162]/25 disabled:cursor-not-allowed disabled:opacity-45 sm:self-center"
+                      >
+                        {isVoteLocked
+                          ? 'Đã khóa'
+                          : isRollingMandatory
+                            ? 'Đang bốc...'
+                            : 'Đổi thử thách'}
+                      </button>
+                    </div>
+                  );
+                })()}
 
                 {/* #2 Normal Personal Challenge */}
-                <div className="flex flex-col items-start justify-between gap-2.5 rounded-xl border border-white/10 bg-white/[0.025] px-4 py-3 sm:flex-row sm:items-center sm:gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-[#C2D8CC] uppercase">
-                      {isRollingNormal ? 'Đang đổi thử thách...' : 'Thử thách cá nhân #2'}
-                    </p>
-                    <p
-                      className={`mt-1 text-xs leading-relaxed font-medium transition-opacity duration-150 ${
-                        isRollingNormal ? 'text-[#C2D8CC]/75 opacity-65' : 'text-[#E5EFEA]'
-                      }`}
-                    >
-                      {isRollingNormal && rollingNormalText ? rollingNormalText : bonusMission}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleSwapNormalMission}
-                    disabled={isRollingNormal}
-                    className="min-h-[34px] shrink-0 self-end rounded-lg border border-white/15 bg-white/[0.05] px-3 py-1.5 text-xs font-semibold text-[#D8E8E0] transition hover:border-white/30 disabled:opacity-60 sm:self-center"
-                  >
-                    {isRollingNormal ? 'Đang bốc...' : 'Đổi thử thách'}
-                  </button>
-                </div>
+                {(() => {
+                  const diff2 = getMissionDifficulty(bonusMission);
+                  return (
+                    <div className="flex flex-col items-start justify-between gap-2.5 rounded-xl border border-white/10 bg-white/[0.025] px-4 py-3 sm:flex-row sm:items-center sm:gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-[#C2D8CC] uppercase">
+                            {isRollingNormal ? 'Đang đổi thử thách...' : 'Thử thách cá nhân #2'}
+                          </p>
+                          <span className="rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-[#D6E6DD]">
+                            {diff2.label} · ×{diff2.multiplier.toFixed(2)}
+                          </span>
+                        </div>
+                        <p
+                          className={`mt-1 text-xs leading-relaxed font-medium transition-opacity duration-150 ${
+                            isRollingNormal ? 'text-[#C2D8CC]/75 opacity-65' : 'text-[#E5EFEA]'
+                          }`}
+                        >
+                          {isRollingNormal && rollingNormalText ? rollingNormalText : bonusMission}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleSwapNormalMission}
+                        disabled={isRollingNormal || isVoteLocked}
+                        className="min-h-[34px] shrink-0 self-end rounded-lg border border-white/15 bg-white/[0.05] px-3 py-1.5 text-xs font-semibold text-[#D8E8E0] transition hover:border-white/30 disabled:cursor-not-allowed disabled:opacity-45 sm:self-center"
+                      >
+                        {isVoteLocked
+                          ? 'Đã khóa'
+                          : isRollingNormal
+                            ? 'Đang bốc...'
+                            : 'Đổi thử thách'}
+                      </button>
+                    </div>
+                  );
+                })()}
 
                 {/* #3 Secret Challenge — ONLY revealed when confirmed! */}
-                <div className="rounded-xl border border-dashed border-[#D8B162]/35 bg-white/[0.02] px-4 py-3">
-                  <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-[#F2A7A3] uppercase">
-                    {isConfirmed && secretMission
-                      ? 'Thử thách bí mật #3 · Đã mở khóa!'
-                      : 'Thử thách bí mật #3 · Chưa mở khóa'}
-                  </p>
-                  <p
-                    className={`mt-1 text-xs leading-relaxed ${
-                      isConfirmed && secretMission
-                        ? 'font-semibold text-[#FAF4E8]'
-                        : 'italic text-[#8AA698]'
-                    }`}
-                  >
-                    {isConfirmed && secretMission
-                      ? secretMission
-                      : 'Chỉ xuất hiện bất ngờ ngay khi bạn bấm “Đóng Dấu & Chốt Kèo” bên dưới!'}
-                  </p>
-                </div>
+                {(() => {
+                  const secretUnlocked = isConfirmed && Boolean(secretMission);
+                  const diff3 = secretUnlocked ? getMissionDifficulty(secretMission) : null;
+                  return (
+                    <div className="rounded-xl border border-dashed border-[#D8B162]/35 bg-white/[0.02] px-4 py-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-[#F2A7A3] uppercase">
+                          {secretUnlocked
+                            ? 'Thử thách bí mật #3 · Đã mở khóa!'
+                            : 'Thử thách bí mật #3 · Chưa mở khóa'}
+                        </p>
+                        {diff3 && (
+                          <span className="rounded bg-rose-400/15 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-[#F5BDB9]">
+                            {diff3.label} · ×{diff3.multiplier.toFixed(2)}
+                          </span>
+                        )}
+                      </div>
+                      <p
+                        className={`mt-1 text-xs leading-relaxed ${
+                          secretUnlocked ? 'font-semibold text-[#FAF4E8]' : 'italic text-[#8AA698]'
+                        }`}
+                      >
+                        {secretUnlocked
+                          ? secretMission
+                          : 'Chỉ xuất hiện bất ngờ ngay khi bạn bấm “Đóng Dấu & Chốt Kèo” bên dưới!'}
+                      </p>
+                    </div>
+                  );
+                })()}
 
                 {/* Group Challenge */}
                 <div className="flex flex-col items-start justify-between gap-2.5 rounded-xl border border-white/10 bg-white/[0.025] px-4 py-3 sm:flex-row sm:items-center sm:gap-3">
@@ -1344,24 +1520,36 @@ export function App() {
                   <button
                     type="button"
                     onClick={handleDrawGroupMission}
-                    disabled={isRollingGroup}
-                    className="min-h-[34px] shrink-0 self-end rounded-lg border border-white/15 bg-white/[0.05] px-3 py-1.5 text-xs font-semibold text-[#D8E8E0] transition hover:border-white/30 disabled:opacity-60 sm:self-center"
+                    disabled={isRollingGroup || isVoteLocked}
+                    className="min-h-[34px] shrink-0 self-end rounded-lg border border-white/15 bg-white/[0.05] px-3 py-1.5 text-xs font-semibold text-[#D8E8E0] transition hover:border-white/30 disabled:cursor-not-allowed disabled:opacity-45 sm:self-center"
                   >
-                    {isRollingGroup ? 'Đang bốc...' : 'Đổi thử thách nhóm'}
+                    {isVoteLocked
+                      ? 'Đã khóa'
+                      : isRollingGroup
+                        ? 'Đang bốc...'
+                        : 'Đổi thử thách nhóm'}
                   </button>
                 </div>
               </div>
 
+              {isVoteLocked && existingMemberSubmission && (
+                <p className="rounded-xl border border-[#D8B162]/30 bg-[#D8B162]/[0.07] px-4 py-2.5 text-xs leading-relaxed text-[#E9DFC9]">
+                  Phiếu của <strong className="text-[#FAF4E8]">{existingMemberSubmission.name}</strong>{' '}
+                  đã được ghi nhận (Lượt #{existingMemberSubmission.submissionOrder ?? 1}) và khóa cố
+                  định theo quy tắc Ultimate Vote.
+                </p>
+              )}
+
               <button
                 type="submit"
-                disabled={isSaving}
+                disabled={isSaving || isVoteLocked}
                 style={{ backgroundColor: guestProfile?.accentHex ?? '#A62626' }}
-                className="w-full rounded-xl px-7 py-3.5 text-sm font-bold text-white shadow-lg shadow-black/40 transition hover:brightness-110 active:scale-[0.99] disabled:opacity-65 sm:w-auto"
+                className="w-full rounded-xl px-7 py-3.5 text-sm font-bold text-white shadow-lg shadow-black/40 transition hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-55 sm:w-auto"
               >
                 {isSaving
                   ? 'Đang lưu vé...'
-                  : isConfirmed
-                    ? 'Cập Nhật & Đóng Dấu Lại'
+                  : isVoteLocked
+                    ? 'Đã Chốt & Khóa Phiếu'
                     : 'Đóng Dấu & Chốt Kèo'}
               </button>
             </form>
@@ -1436,21 +1624,9 @@ export function App() {
         <section className="mt-20 border-t border-white/10 pt-12">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-[11px] font-semibold tracking-[0.18em] text-[#D8B162] uppercase">
-                  BẢNG CHỐT KÈO NHÓM KEKE
-                </span>
-                {storageMode === 'cloud' && (
-                  <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
-                    Đã nối Database · Lưu chung
-                  </span>
-                )}
-                {storageMode === 'local' && (
-                  <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-amber-300">
-                    Chưa nối Database · Chỉ lưu tạm máy này
-                  </span>
-                )}
-              </div>
+              <span className="font-mono text-[11px] font-semibold tracking-[0.18em] text-[#D8B162] uppercase">
+                BẢNG CHỐT KÈO NHÓM KEKE
+              </span>
               <h2 className="mt-1 font-serif text-2xl font-bold text-[#FAF4E8]">
                 Thành Viên Đã Check-in ({crewList.length}/6)
               </h2>
@@ -1540,11 +1716,18 @@ export function App() {
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setShowSummaryModal(true)}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#D8B162]/50 bg-[#D8B162]/15 px-4 py-2.5 text-xs font-bold text-[#F5D692] transition hover:bg-[#D8B162]/25"
+                  onClick={() => openSummaryModal('ultimate')}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#D8B162]/65 bg-[#D8B162]/20 px-4 py-2.5 text-xs font-bold text-[#F5D692] transition hover:bg-[#D8B162]/30"
                 >
                   <BarChart3 className="h-3.5 w-3.5" />
-                  <span>Xem Top 4 &amp; Top 5</span>
+                  <span>Mở Ultimate Vote</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openSummaryModal('standard')}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-4 py-2.5 text-xs font-semibold text-[#FAF4E8] transition hover:bg-white/12"
+                >
+                  <span>Top 4 &amp; Top 5</span>
                 </button>
                 <button
                   type="button"
@@ -1560,7 +1743,7 @@ export function App() {
           {groupSummary.activeVoters > 0 && crewList.length < 6 && (
             <button
               type="button"
-              onClick={() => setShowSummaryModal(true)}
+              onClick={() => openSummaryModal('standard')}
               className="mt-4 flex w-full flex-col justify-between gap-3 rounded-2xl border border-white/12 bg-white/[0.03] px-4 py-3.5 text-left transition hover:border-[#D8B162]/55 hover:bg-white/[0.05] sm:flex-row sm:items-center sm:px-5"
             >
               <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs">
@@ -1634,6 +1817,7 @@ export function App() {
                           {member.name}
                         </p>
                         <p className="font-mono text-[10px] text-[#8AA698]">
+                          {member.submissionOrder ? `Lượt #${member.submissionOrder} · ` : ''}
                           {time?.shortDate} · {member.customTime || time?.defaultTime}
                         </p>
                       </div>

@@ -1,11 +1,15 @@
 import {
   ACTIVITY_OPTIONS,
   ActivityOption,
+  ChallengeDifficultyInfo,
   CrewCheckIn,
+  GroupMissionMeta,
   LOCATION_OPTIONS,
   LocationOption,
   TIME_OPTIONS,
   TimeOption,
+  getGroupMissionBonus,
+  getMissionDifficulty,
   resolveGuestProfile,
 } from '../data/eventData';
 
@@ -30,14 +34,110 @@ export interface GroupVoteSummary {
   topActivities: Array<RankedItem<ActivityOption>>; // Top 5
 }
 
+export interface ChallengeWeightItem {
+  slotLabel: string;
+  text: string;
+  difficulty: ChallengeDifficultyInfo;
+}
+
+export interface MemberWeightBreakdown {
+  memberId: string;
+  memberKey: string;
+  name: string;
+  shortName: string;
+  status: CrewCheckIn['status'];
+  submissionOrder: number;
+  challenges: ChallengeWeightItem[];
+  difficultyMultiplier: number; // D_i
+  timeMultiplier: number | null; // T_i (null until 6/6 revealed)
+  finalWeight: number | null; // W_i = D_i * T_i (null until revealed)
+}
+
+export interface UltimateVoteSummary {
+  isRevealed: boolean;
+  totalSubmitted: number;
+  requiredForReveal: number;
+  memberWeights: MemberWeightBreakdown[];
+  weightedSummary: GroupVoteSummary;
+  tiedTopLocations: Array<RankedItem<LocationOption>>;
+  leadingGroupMission: {
+    meta: GroupMissionMeta;
+    votes: number;
+  } | null;
+}
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
 function getShortVoterLabel(name: string): string {
   const profile = resolveGuestProfile(name);
   return profile ? profile.tabLabel : name.trim();
 }
 
+export function getMemberKey(member: Pick<CrewCheckIn, 'id' | 'name'>): string {
+  return resolveGuestProfile(member.name)?.slug ?? member.id;
+}
+
+/**
+ * Extracts all recorded challenges for a member and computes D_i.
+ * Rule 2: Special challenges (B11-B15 / secretMission) are only counted
+ * when the member confirmed and actually received them.
+ */
+export function computeMemberChallengeDifficulty(member: CrewCheckIn): {
+  challenges: ChallengeWeightItem[];
+  difficultyMultiplier: number;
+} {
+  const challenges: ChallengeWeightItem[] = [];
+
+  if (member.mission) {
+    const parts = member.mission
+      .split(' + ')
+      .map((p) => p.trim())
+      .filter(Boolean);
+
+    if (parts[0]) {
+      challenges.push({
+        slotLabel: '#1',
+        text: parts[0],
+        difficulty: getMissionDifficulty(parts[0]),
+      });
+    }
+    if (parts[1]) {
+      challenges.push({
+        slotLabel: '#2',
+        text: parts[1],
+        difficulty: getMissionDifficulty(parts[1]),
+      });
+    }
+  }
+
+  // Rule 2: Count secretMission only if member confirmed & actually received it
+  if (member.secretMission && member.secretMission.trim()) {
+    const text = member.secretMission.trim();
+    challenges.push({
+      slotLabel: 'Bí mật #3',
+      text,
+      difficulty: getMissionDifficulty(text),
+    });
+  }
+
+  if (challenges.length === 0) {
+    return { challenges: [], difficultyMultiplier: 1.0 };
+  }
+
+  const avg =
+    challenges.reduce((sum, item) => sum + item.difficulty.multiplier, 0) / challenges.length;
+
+  return {
+    challenges,
+    difficultyMultiplier: round2(avg),
+  };
+}
+
 /**
  * Computes ranked dates, Top 4 locations, and Top 5 activities.
- * Ready for future "Ultimate Vote" personal multipliers via optional `memberWeights`.
+ * Supports unweighted voting (default = 1 per member) or Ultimate Vote (`memberWeights`).
  */
 export function computeGroupVoteSummary(
   crewList: CrewCheckIn[],
@@ -45,7 +145,7 @@ export function computeGroupVoteSummary(
 ): GroupVoteSummary {
   const activeMembers = crewList.filter((c) => c.status !== 'declined');
   const totalWeight = activeMembers.reduce((sum, m) => {
-    const key = resolveGuestProfile(m.name)?.slug ?? m.id;
+    const key = getMemberKey(m);
     return sum + (memberWeights?.[key] ?? 1);
   }, 0);
 
@@ -54,14 +154,14 @@ export function computeGroupVoteSummary(
   const actMap = new Map<string, { score: number; rawVotes: number; voters: string[] }>();
 
   for (const m of activeMembers) {
-    const key = resolveGuestProfile(m.name)?.slug ?? m.id;
+    const key = getMemberKey(m);
     const weight = memberWeights?.[key] ?? 1;
     const voterLabel = getShortVoterLabel(m.name);
 
     // Date votes
     if (m.timeId) {
       const entry = timeMap.get(m.timeId) ?? { score: 0, rawVotes: 0, voters: [] };
-      entry.score += weight;
+      entry.score = round2(entry.score + weight);
       entry.rawVotes += 1;
       entry.voters.push(voterLabel);
       timeMap.set(m.timeId, entry);
@@ -71,7 +171,7 @@ export function computeGroupVoteSummary(
     const uniqueLocs = Array.from(new Set(m.locationIds || []));
     for (const locId of uniqueLocs) {
       const entry = locMap.get(locId) ?? { score: 0, rawVotes: 0, voters: [] };
-      entry.score += weight;
+      entry.score = round2(entry.score + weight);
       entry.rawVotes += 1;
       entry.voters.push(voterLabel);
       locMap.set(locId, entry);
@@ -81,7 +181,7 @@ export function computeGroupVoteSummary(
     const uniqueActs = Array.from(new Set(m.activityIds || []));
     for (const actId of uniqueActs) {
       const entry = actMap.get(actId) ?? { score: 0, rawVotes: 0, voters: [] };
-      entry.score += weight;
+      entry.score = round2(entry.score + weight);
       entry.rawVotes += 1;
       entry.voters.push(voterLabel);
       actMap.set(actId, entry);
@@ -94,7 +194,7 @@ export function computeGroupVoteSummary(
     const data = timeMap.get(item.id) ?? { score: 0, rawVotes: 0, voters: [] };
     return {
       item,
-      score: data.score,
+      score: round2(data.score),
       rawVotes: data.rawVotes,
       voters: data.voters,
       percent: Math.round((data.score / denom) * 100),
@@ -105,7 +205,7 @@ export function computeGroupVoteSummary(
     const data = locMap.get(item.id) ?? { score: 0, rawVotes: 0, voters: [] };
     return {
       item,
-      score: data.score,
+      score: round2(data.score),
       rawVotes: data.rawVotes,
       voters: data.voters,
       percent: Math.round((data.score / denom) * 100),
@@ -119,7 +219,7 @@ export function computeGroupVoteSummary(
     const data = actMap.get(item.id) ?? { score: 0, rawVotes: 0, voters: [] };
     return {
       item,
-      score: data.score,
+      score: round2(data.score),
       rawVotes: data.rawVotes,
       voters: data.voters,
       percent: Math.round((data.score / denom) * 100),
@@ -140,5 +240,106 @@ export function computeGroupVoteSummary(
     rankedTimes,
     topLocations,
     topActivities,
+  };
+}
+
+/**
+ * Full Ultimate Vote engine:
+ *   W_i = D_i * T_i
+ *   S_j = sum(V_ij * W_i)
+ * Automatically detects ties at #1 (Rule 6) and summarizes the collective group mission bonus
+ * separately without inflating individual weights.
+ */
+export function computeUltimateVoteSummary(
+  crewList: CrewCheckIn[],
+  serverRevealed: boolean
+): UltimateVoteSummary {
+  const requiredForReveal = 6;
+
+  // Sort by server submission order (fallback to timestamp)
+  const orderedCrew = [...crewList].sort((a, b) => {
+    const orderA = a.submissionOrder ?? 99;
+    const orderB = b.submissionOrder ?? 99;
+    if (orderA !== orderB) return orderA - orderB;
+    return new Date(a.updatedAt || 0).getTime() - new Date(b.updatedAt || 0).getTime();
+  });
+
+  const hasAllTimeMultipliers =
+    orderedCrew.length >= requiredForReveal &&
+    orderedCrew.every((m) => typeof m.timeMultiplier === 'number');
+
+  const isRevealed = serverRevealed && hasAllTimeMultipliers;
+
+  const weightMap: Record<string, number> = {};
+  const memberWeights: MemberWeightBreakdown[] = orderedCrew.map((member, index) => {
+    const { challenges, difficultyMultiplier } = computeMemberChallengeDifficulty(member);
+    const timeMultiplier =
+      isRevealed && typeof member.timeMultiplier === 'number'
+        ? round2(member.timeMultiplier)
+        : null;
+    const finalWeight =
+      timeMultiplier !== null ? round2(difficultyMultiplier * timeMultiplier) : null;
+
+    const memberKey = getMemberKey(member);
+    if (finalWeight !== null) {
+      weightMap[memberKey] = finalWeight;
+    }
+
+    return {
+      memberId: member.id,
+      memberKey,
+      name: member.name,
+      shortName: getShortVoterLabel(member.name),
+      status: member.status,
+      submissionOrder: member.submissionOrder ?? index + 1,
+      challenges,
+      difficultyMultiplier,
+      timeMultiplier,
+      finalWeight,
+    };
+  });
+
+  const weightedSummary = computeGroupVoteSummary(
+    orderedCrew,
+    isRevealed ? weightMap : undefined
+  );
+
+  // Rule 6: Detect exact top-score tie among locations
+  let tiedTopLocations: Array<RankedItem<LocationOption>> = [];
+  if (isRevealed && weightedSummary.topLocations.length >= 2) {
+    const bestScore = weightedSummary.topLocations[0].score;
+    const tied = weightedSummary.topLocations.filter((l) => l.score === bestScore);
+    if (tied.length >= 2) {
+      tiedTopLocations = tied;
+    }
+  }
+
+  // Collective group mission (informational reward only — never added to W_i)
+  const groupCounts = new Map<string, number>();
+  for (const m of orderedCrew) {
+    if (m.status === 'declined' || !m.groupMission) continue;
+    const key = m.groupMission.trim();
+    groupCounts.set(key, (groupCounts.get(key) ?? 0) + 1);
+  }
+  let leadingGroupMission: UltimateVoteSummary['leadingGroupMission'] = null;
+  let maxGroupVotes = 0;
+  for (const [text, votes] of groupCounts.entries()) {
+    if (votes > maxGroupVotes) {
+      maxGroupVotes = votes;
+      leadingGroupMission = {
+        meta: getGroupMissionBonus(text),
+        votes,
+      };
+    }
+  }
+
+  return {
+    isRevealed,
+    totalSubmitted: orderedCrew.length,
+    requiredForReveal,
+    memberWeights,
+    weightedSummary,
+    tiedTopLocations,
+    leadingGroupMission,
   };
 }

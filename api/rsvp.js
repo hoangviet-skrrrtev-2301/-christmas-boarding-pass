@@ -1,11 +1,24 @@
 // Vercel Serverless Function: /api/rsvp
-// Universal Redis/KV persistence supporting:
-// 1) Upstash Redis / Vercel KV REST API (any prefix: KV_REST_API_URL, UPSTASH_REDIS_REST_URL, *_KV_REST_API_URL, etc.)
-// 2) Standard TCP Redis URL (REDIS_URL, KV_URL, *_REDIS_URL, etc. from Vercel Marketplace Redis Labs / Upstash)
+// Universal Redis/KV persistence + Ultimate Vote server-side engine:
+// - Pre-shuffles the 6 unique time-order multipliers [0.90, 0.96, 1.02, 1.08, 1.14, 1.20] per round
+// - Locks each member's vote once submitted (409 on duplicate submit)
+// - Keeps timeMultiplier strictly secret (null) until all 6/6 members have submitted!
 
 import Redis from 'ioredis';
 
 const REDIS_KEY = 'xmas-express-keke-2026:v2:checkins';
+const POOL_KEY = 'xmas-express-keke-2026:v2:time-order-pool';
+const BASE_TIME_MULTIPLIERS = [0.9, 0.96, 1.02, 1.08, 1.14, 1.2];
+const REQUIRED_VOTERS_FOR_REVEAL = 6;
+
+function shuffleArray(values) {
+  const arr = [...values];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
 
 function discoverRestConfig() {
   const env = process.env;
@@ -20,7 +33,6 @@ function discoverRestConfig() {
     }
   }
 
-  // Auto-discover custom-prefixed Vercel Storage env vars (e.g. KEKE_KV_REST_API_URL)
   for (const key of Object.keys(env)) {
     if (
       (key.endsWith('_KV_REST_API_URL') ||
@@ -80,6 +92,9 @@ async function createStoreAdapter() {
   if (restConfig) {
     return {
       mode: 'rest',
+      get: async (key) => restCommand(restConfig, ['GET', key]),
+      set: async (key, value) => restCommand(restConfig, ['SET', key, value]),
+      hget: async (key, field) => restCommand(restConfig, ['HGET', key, field]),
       hvals: async (key) => (await restCommand(restConfig, ['HVALS', key])) || [],
       hset: async (key, field, value) => restCommand(restConfig, ['HSET', key, field, value]),
       hdel: async (key, field) => restCommand(restConfig, ['HDEL', key, field]),
@@ -98,6 +113,9 @@ async function createStoreAdapter() {
     });
     return {
       mode: 'tcp',
+      get: async (key) => client.get(key),
+      set: async (key, value) => client.set(key, value),
+      hget: async (key, field) => client.hget(key, field),
       hvals: async (key) => (await client.hvals(key)) || [],
       hset: async (key, field, value) => client.hset(key, field, value),
       hdel: async (key, field) => client.hdel(key, field),
@@ -115,6 +133,23 @@ async function createStoreAdapter() {
   return null;
 }
 
+async function getOrCreateShuffledPool(store) {
+  const raw = await store.get(POOL_KEY);
+  if (raw) {
+    try {
+      const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      if (Array.isArray(parsed) && parsed.length === BASE_TIME_MULTIPLIERS.length) {
+        return parsed;
+      }
+    } catch {
+      // fall through and regenerate
+    }
+  }
+  const fresh = shuffleArray(BASE_TIME_MULTIPLIERS);
+  await store.set(POOL_KEY, JSON.stringify(fresh));
+  return fresh;
+}
+
 function parseEntries(rawList) {
   const arr = Array.isArray(rawList) ? rawList : [];
   return arr
@@ -126,9 +161,23 @@ function parseEntries(rawList) {
       }
     })
     .filter(Boolean)
-    .sort(
-      (a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime()
-    );
+    .sort((a, b) => {
+      const orderA = Number(a.submissionOrder || 99);
+      const orderB = Number(b.submissionOrder || 99);
+      if (orderA !== orderB) return orderA - orderB;
+      return new Date(a.updatedAt || 0).getTime() - new Date(b.updatedAt || 0).getTime();
+    });
+}
+
+function sanitizeEntriesForClient(entries) {
+  const isRevealed = entries.length >= REQUIRED_VOTERS_FOR_REVEAL;
+  return {
+    isRevealed,
+    entries: entries.map((entry) => ({
+      ...entry,
+      timeMultiplier: isRevealed ? entry.timeMultiplier ?? 1.0 : null,
+    })),
+  };
 }
 
 function normalizeNameKey(name) {
@@ -158,7 +207,7 @@ export default async function handler(req, res) {
   if (!store) {
     return res.status(200).json({
       storage: 'none',
-      hint: 'missing_redis_env',
+      isRevealed: false,
       entries: [],
     });
   }
@@ -166,10 +215,13 @@ export default async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       const rawList = await store.hvals(REDIS_KEY);
+      const parsed = parseEntries(rawList);
+      const { isRevealed, entries } = sanitizeEntriesForClient(parsed);
       return res.status(200).json({
         storage: 'cloud',
         driver: store.mode,
-        entries: parseEntries(rawList),
+        isRevealed,
+        entries,
       });
     }
 
@@ -181,6 +233,35 @@ export default async function handler(req, res) {
       }
 
       const fieldKey = normalizeNameKey(name) || `guest-${Date.now()}`;
+
+      // Enforce immutability: once a member has submitted, they cannot edit their vote!
+      const existing = await store.hget(REDIS_KEY, fieldKey);
+      if (existing) {
+        const rawList = await store.hvals(REDIS_KEY);
+        const { isRevealed, entries } = sanitizeEntriesForClient(parseEntries(rawList));
+        return res.status(409).json({
+          storage: 'cloud',
+          locked: true,
+          error: 'Bạn đã nộp phiếu rồi — không thể sửa lại lựa chọn!',
+          isRevealed,
+          entries,
+        });
+      }
+
+      // Assign the next unused submission order slot (1..6) and its secret pre-shuffled timeMultiplier
+      const currentEntries = parseEntries(await store.hvals(REDIS_KEY));
+      const usedOrders = new Set(
+        currentEntries.map((e) => Number(e.submissionOrder)).filter((n) => n >= 1 && n <= 6)
+      );
+      let submissionOrder = 1;
+      while (usedOrders.has(submissionOrder) && submissionOrder <= 6) {
+        submissionOrder += 1;
+      }
+
+      const pool = await getOrCreateShuffledPool(store);
+      const timeMultiplier =
+        pool[(submissionOrder - 1) % pool.length] ?? BASE_TIME_MULTIPLIERS[0];
+
       const record = {
         id: fieldKey,
         name,
@@ -201,17 +282,24 @@ export default async function handler(req, res) {
         secretMission: String(body.secretMission || '').trim().slice(0, 260),
         groupMission: String(body.groupMission || '').trim().slice(0, 240),
         vipPerk: String(body.vipPerk || '').trim().slice(0, 180),
+        submissionOrder,
+        timeMultiplier,
         updatedAt: new Date().toISOString(),
       };
 
       await store.hset(REDIS_KEY, fieldKey, JSON.stringify(record));
-      const rawList = await store.hvals(REDIS_KEY);
+      const updatedParsed = parseEntries(await store.hvals(REDIS_KEY));
+      const { isRevealed, entries } = sanitizeEntriesForClient(updatedParsed);
 
       return res.status(200).json({
         storage: 'cloud',
         driver: store.mode,
-        saved: record,
-        entries: parseEntries(rawList),
+        isRevealed,
+        saved: {
+          ...record,
+          timeMultiplier: isRevealed ? record.timeMultiplier : null,
+        },
+        entries,
       });
     }
 
@@ -222,21 +310,25 @@ export default async function handler(req, res) {
 
       if (deleteAll || !idToDelete) {
         await store.del(REDIS_KEY);
+        await store.del(POOL_KEY);
         return res.status(200).json({
           storage: 'cloud',
           driver: store.mode,
+          isRevealed: false,
           entries: [],
         });
       }
 
       const fieldKey = normalizeNameKey(idToDelete);
       await store.hdel(REDIS_KEY, fieldKey);
-      const rawList = await store.hvals(REDIS_KEY);
+      const updatedParsed = parseEntries(await store.hvals(REDIS_KEY));
+      const { isRevealed, entries } = sanitizeEntriesForClient(updatedParsed);
 
       return res.status(200).json({
         storage: 'cloud',
         driver: store.mode,
-        entries: parseEntries(rawList),
+        isRevealed,
+        entries,
       });
     }
 
