@@ -1403,7 +1403,7 @@ export function App() {
                               : 'Thử thách cá nhân #1'}
                           </p>
                           <span className="rounded bg-[#D8B162]/15 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-[#F6DA99]">
-                            {diff1.label} · ×{diff1.multiplier.toFixed(2)}
+                            {diff1.label}
                           </span>
                         </div>
                         <p
@@ -1443,7 +1443,7 @@ export function App() {
                             {isRollingNormal ? 'Đang đổi thử thách...' : 'Thử thách cá nhân #2'}
                           </p>
                           <span className="rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-[#D6E6DD]">
-                            {diff2.label} · ×{diff2.multiplier.toFixed(2)}
+                            {diff2.label}
                           </span>
                         </div>
                         <p
@@ -1484,7 +1484,7 @@ export function App() {
                         </p>
                         {diff3 && (
                           <span className="rounded bg-rose-400/15 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-[#F5BDB9]">
-                            {diff3.label} · ×{diff3.multiplier.toFixed(2)}
+                            {diff3.label}
                           </span>
                         )}
                       </div>
@@ -1727,7 +1727,7 @@ export function App() {
                   onClick={() => openSummaryModal('standard')}
                   className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-4 py-2.5 text-xs font-semibold text-[#FAF4E8] transition hover:bg-white/12"
                 >
-                  <span>Top 4 &amp; Top 5</span>
+                  <span>Kết quả</span>
                 </button>
                 <button
                   type="button"
