@@ -102,8 +102,9 @@ export default async function handler(req, res) {
           : [],
         note: String(body.note || '').trim().slice(0, 120),
         wishlist: String(body.wishlist || '').trim().slice(0, 160),
-        mission: String(body.mission || '').trim().slice(0, 360),
-        groupMission: String(body.groupMission || '').trim().slice(0, 220),
+        mission: String(body.mission || '').trim().slice(0, 420),
+        secretMission: String(body.secretMission || '').trim().slice(0, 260),
+        groupMission: String(body.groupMission || '').trim().slice(0, 240),
         vipPerk: String(body.vipPerk || '').trim().slice(0, 180),
         updatedAt: new Date().toISOString(),
       };

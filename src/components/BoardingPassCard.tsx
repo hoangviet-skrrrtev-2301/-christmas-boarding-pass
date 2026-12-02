@@ -23,6 +23,7 @@ interface BoardingPassCardProps {
   note: string;
   mission: string;
   bonusMission?: string;
+  secretMission?: string;
   groupMission: string;
   isConfirmed: boolean;
   bookingCode: string;
@@ -73,6 +74,7 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
       note,
       mission,
       bonusMission,
+      secretMission,
       groupMission,
       isConfirmed,
       bookingCode,
@@ -299,19 +301,51 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
           <div className="ticket-notch-right -right-3" />
         </div>
 
-        {/* Stub Footer: Personal Mission + Group Mission + Barcode */}
+        {/* Stub Footer: Mandatory + Personal + Secret #3 + Group Mission + Barcode */}
         <div className="space-y-2.5 bg-[#F3E9D6] px-4 py-3.5 sm:px-5">
           {mission && (
-            <div className="rounded-lg border border-dashed border-[#C7A974] bg-[#FAF4E8]/85 px-3 py-2">
+            <div className="rounded-lg border border-dashed border-[#C7A974] bg-[#FAF4E8]/90 px-3 py-2">
               <p className="font-mono text-[8.5px] font-bold tracking-[0.16em] text-[#8C6420] uppercase">
-                {bonusMission ? 'THỬ THÁCH CÁ NHÂN (X2 KHÔNG ĐỔI)' : 'THỬ THÁCH CÁ NHÂN'}
+                THỬ THÁCH CÁ NHÂN
               </p>
-              <p className="mt-0.5 text-[11.5px] font-medium text-[#1B2B23]">{mission}</p>
+              <p className="mt-0.5 text-[11.5px] leading-snug font-medium text-[#1B2B23]">
+                1. {mission}
+              </p>
               {bonusMission && (
-                <p className="mt-1 border-t border-dashed border-[#D8C5A3] pt-1 text-[11.5px] font-medium text-[#1B2B23]">
-                  + {bonusMission}
+                <p className="mt-1.5 border-t border-dashed border-[#D8C5A3] pt-1.5 text-[11.5px] leading-snug font-medium text-[#1B2B23]">
+                  2. {bonusMission}
                 </p>
               )}
+            </div>
+          )}
+
+          {/* Secret 3rd Challenge — unlocks ONLY after confirming! */}
+          {isConfirmed && secretMission ? (
+            <motion.div
+              initial={{ opacity: 0, y: 6, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ duration: 0.35 }}
+              style={{ borderColor: `${profile.accentHex}75` }}
+              className="rounded-lg border border-dashed bg-[#FDF7EC] px-3 py-2"
+            >
+              <p
+                className="font-mono text-[8.5px] font-bold tracking-[0.16em] uppercase"
+                style={{ color: profile.accentHex }}
+              >
+                THỬ THÁCH BÍ MẬT #3 · ĐÃ MỞ KHÓA
+              </p>
+              <p className="mt-0.5 text-[11.5px] leading-snug font-semibold text-[#1B2B23]">
+                {secretMission}
+              </p>
+            </motion.div>
+          ) : (
+            <div className="rounded-lg border border-dashed border-[#C7B38E] bg-[#EFE5D2]/70 px-3 py-2">
+              <p className="font-mono text-[8.5px] font-bold tracking-[0.16em] text-[#7D6C52] uppercase">
+                THỬ THÁCH BÍ MẬT #3
+              </p>
+              <p className="mt-0.5 text-[11px] italic text-[#6D5E47]">
+                Sẽ tự động mở khóa ngay sau khi bấm “Đóng Dấu &amp; Chốt Kèo”
+              </p>
             </div>
           )}
 
@@ -320,7 +354,9 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
               <p className="font-mono text-[8.5px] font-bold tracking-[0.16em] text-[#164234] uppercase">
                 THỬ THÁCH CẢ NHÓM KEKE
               </p>
-              <p className="mt-0.5 text-[11.5px] font-medium text-[#1B2B23]">{groupMission}</p>
+              <p className="mt-0.5 text-[11.5px] leading-snug font-medium text-[#1B2B23]">
+                {groupMission}
+              </p>
             </div>
           )}
 

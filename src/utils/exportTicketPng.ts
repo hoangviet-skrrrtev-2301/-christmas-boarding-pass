@@ -20,6 +20,7 @@ export interface ExportTicketData {
   note: string;
   mission: string;
   bonusMission?: string;
+  secretMission?: string;
   groupMission: string;
   isConfirmed: boolean;
   bookingCode: string;
@@ -155,14 +156,22 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
 
   // Personal + bonus mission
   mctx.font = '500 12.5px "Be Vietnam Pro", sans-serif';
-  const missionLines = data.mission ? wrapText(mctx, data.mission, CONTENT_W - 26) : [];
+  const missionLines = data.mission ? wrapText(mctx, `1. ${data.mission}`, CONTENT_W - 26) : [];
   const bonusLines = data.bonusMission
-    ? wrapText(mctx, `+ ${data.bonusMission}`, CONTENT_W - 26)
+    ? wrapText(mctx, `2. ${data.bonusMission}`, CONTENT_W - 26)
     : [];
   const missionBoxH =
     missionLines.length > 0
       ? 32 + missionLines.length * 18 + (bonusLines.length > 0 ? 12 + bonusLines.length * 18 : 0)
       : 0;
+
+  // Secret 3rd mission (when confirmed)
+  const secretText =
+    data.isConfirmed && data.secretMission
+      ? data.secretMission
+      : '';
+  const secretLines = secretText ? wrapText(mctx, secretText, CONTENT_W - 26) : [];
+  const secretBoxH = secretLines.length > 0 ? 32 + secretLines.length * 18 : 0;
 
   // Group mission
   const groupLines = data.groupMission
@@ -192,6 +201,7 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
   const STUB_H =
     22 +
     (missionBoxH > 0 ? missionBoxH + 12 : 0) +
+    (secretBoxH > 0 ? secretBoxH + 12 : 0) +
     (groupBoxH > 0 ? groupBoxH + 16 : 0) +
     62 + // status + barcode row
     22;
@@ -527,11 +537,7 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
 
     ctx.fillStyle = '#8C6420';
     ctx.font = '700 9.5px "JetBrains Mono", monospace';
-    ctx.fillText(
-      bonusLines.length > 0 ? 'THỬ THÁCH CÁ NHÂN (X2 KHÔNG ĐỔI)' : 'THỬ THÁCH CÁ NHÂN',
-      CARD_X + INNER_PAD + 13,
-      sy + 18
-    );
+    ctx.fillText('THỬ THÁCH CÁ NHÂN', CARD_X + INNER_PAD + 13, sy + 18);
 
     ctx.fillStyle = '#1B2B23';
     ctx.font = '500 12.5px "Be Vietnam Pro", sans-serif';
@@ -546,6 +552,29 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
       });
     }
     sy += missionBoxH + 12;
+  }
+
+  if (secretBoxH > 0) {
+    roundRectPath(ctx, CARD_X + INNER_PAD, sy, CONTENT_W, secretBoxH, 10);
+    ctx.fillStyle = '#FDF7EC';
+    ctx.fill();
+    ctx.save();
+    ctx.strokeStyle = profile.accentHex;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 3]);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = profile.accentHex;
+    ctx.font = '700 9.5px "JetBrains Mono", monospace';
+    ctx.fillText('THỬ THÁCH BÍ MẬT #3 · ĐÃ MỞ KHÓA', CARD_X + INNER_PAD + 13, sy + 18);
+
+    ctx.fillStyle = '#1B2B23';
+    ctx.font = '600 12.5px "Be Vietnam Pro", sans-serif';
+    secretLines.forEach((line, idx) => {
+      ctx.fillText(line, CARD_X + INNER_PAD + 13, sy + 36 + idx * 18);
+    });
+    sy += secretBoxH + 12;
   }
 
   if (groupBoxH > 0) {

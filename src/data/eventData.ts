@@ -70,28 +70,28 @@ export const GUEST_PROFILES: GuestProfile[] = [
     ticketClass: 'FIRST CLASS · THỎ HỮU DUYÊN',
     accentHex: '#A62626',
     greeting:
-      'Noel năm nay hữu duyên nhất định phải gặp nhau thật rực rỡ và chụp thật nhiều ảnh đẹp nhé Chị Gái Thỏ Hữu Duyên.',
-    vipPerk: 'Ưu tiên góc chụp ảnh đẹp nhất bàn.',
+      '2027 sẽ là một năm vạn sự hữu duyên, mọi điều mong đợi đều có hồi âm và những điều tốt đẹp nhất sẽ tìm đến với Chị Gái!',
+    vipPerk: 'Ưu tiên góc chụp ảnh đẹp nhất bàn để thoả sức Locket.',
   },
   {
     slug: 'thuy-linh',
-    tabLabel: 'Em TLinh',
+    tabLabel: 'Thuỳ Linh',
     name: 'Em Linh Mèo Lý Trí',
     ticketClass: 'EXECUTIVE · MÈO LÝ TRÍ',
     accentHex: '#1D4B3B',
     greeting:
-      'Tạm gác mọi tính toán lý trí sang một bên, tối Noel này chỉ cần ăn ngon và vui hết mình cùng Nhóm Keke nha Em Linh Mèo Lý Trí.',
-    vipPerk: 'Ưu tiên chọn món đầu tiên cho cả nhóm.',
+      'Chúc Em Linh luôn sáng suốt trong mọi quyết định, nhưng cũng đừng quên dành chỗ cho những phút ngẫu hứng và những niềm vui chẳng cần lý do!',
+    vipPerk: 'Ưu tiên chọn món đầu tiên cho cả nhóm (mà không có hành).',
   },
   {
     slug: 'phuong-linh',
     tabLabel: 'Em Gái',
-    name: 'Em Gái Phương Linh',
+    name: 'Em Gái Phương Linh Xinh Gái Đáng Yêu',
     ticketClass: 'ROYAL SUITE · PHƯƠNG LINH',
     accentHex: '#8C2D46',
     greeting:
-      'Lên đồ thật xinh để đi đón Giáng sinh và làm một bộ ảnh kỷ niệm cuối năm cùng Nhóm Keke nha Em Gái Phương Linh.',
-    vipPerk: 'Miễn phí 1 ly đồ uống nóng giữ ấm.',
+      'Chúc Em Gái luôn tự tin với phiên bản của chính mình, ngày càng có nhiều trải nghiệm mới và luôn tìm thấy niềm vui trong những điều nhỏ bé!',
+    vipPerk: 'Miễn phí một ly đồ uống nóng để giữ ấm trong đêm Noel.',
   },
   {
     slug: 'meo-meo',
@@ -100,8 +100,8 @@ export const GUEST_PROFILES: GuestProfile[] = [
     ticketClass: 'VIP LOUNGE · MEO MEO',
     accentHex: '#233B57',
     greeting:
-      'Chuyến tàu Giáng sinh của Nhóm Keke đã sẵn sàng, chỉ chờ Em Sơn Meo Meo check-in là cả hội xuất phát.',
-    vipPerk: 'Ưu tiên chọn một hoạt động chung cho cả nhóm mà chưa từng làm trước đây.',
+      'Chúc Meo Meo năm mới luôn tràn đầy năng lượng, có thật nhiều ý tưởng thú vị và biến những ngày bình thường thành những cuộc phiêu lưu đáng nhớ!',
+    vipPerk: 'Gợi ý một hoạt động chung cho cả nhóm mà chưa từng làm trước đây.',
   },
   {
     slug: 'me-be-xoai',
@@ -110,17 +110,18 @@ export const GUEST_PROFILES: GuestProfile[] = [
     ticketClass: 'PRIORITY CARE · MẸ BÉ XOÀI',
     accentHex: '#8C4E27',
     greeting:
-      'Gửi Hà Vy - Mẹ Bé Xoài một buổi tối Giáng sinh thật ấm áp, thư giãn và đầy ắp tiếng cười cùng Nhóm Keke.',
+      'Mong Bé Xoài luôn khỏe mạnh, đáng yêu và mang đến thật nhiều niềm vui; còn mẹ Vy thì luôn có những ngày thật nhẹ nhàng, nhiều yêu thương và ít phải lo toan!',
     vipPerk: 'Ghế ngồi êm nhất bàn & đặc quyền về sớm chăm Bé Xoài không bị phạt.',
   },
   {
     slug: 'meo-cam',
     tabLabel: 'Mèo Cam',
-    name: 'Mèo Cam - Mèo Pallas',
+    name: 'Mèo Cam/Mèo Pallas',
     ticketClass: 'VIP PASS · MÈO PALLAS',
     accentHex: '#C28F14',
-    greeting: 'Mèo Cam của ai đó sống thật vui vẻ và hạnh phúc trong năm 2027 nhé',
-    vipPerk: 'Không có',
+    greeting:
+      'Chúc Mèo Cam của ai đó luôn sống thật vui vẻ, hạnh phúc và gặp thật nhiều điều may mắn trong năm 2027.',
+    vipPerk: '“你会回到我身边的，对吧?”',
   },
 ];
 
@@ -147,82 +148,89 @@ export function resolveGuestProfile(nameOrSlug: string): GuestProfile | null {
   );
 }
 
+// Nhóm A — 3 câu Bắt buộc (luôn xuất hiện 1 câu trên vé, có thể đổi giữa 3 câu; lượt đổi đầu từ câu 2/3 sẽ bẫy vào câu 1)
 export const SPECIAL_LOCKED_MISSIONS: string[] = [
-  'Nói về người bạn đang yêu/thích/đang để ý/từng để ý và đoán họ đang làm gì lúc này',
-  'Chia sẻ về đám cưới mơ ước của bạn sẽ diễn ra khi nào và như thế nào?',
-  'Một điều mà bạn sẽ muốn làm cùng người mình yêu',
+  'Kể về một người bạn đang thích, đang để ý hoặc từng có cảm tình. Thử đoán xem ngay lúc này người đó đang làm gì?',
+  'Nếu được tự lên kế hoạch cho đám cưới tương lai, bạn muốn tổ chức vào thời điểm nào, ở đâu và theo phong cách gì?',
+  'Có một trải nghiệm nào bạn rất muốn thực hiện cùng người mình yêu trong tương lai không? Hãy chia sẻ nhé!',
 ];
+
+export const CRUSH_TRAP_MISSION = SPECIAL_LOCKED_MISSIONS[0];
 
 export function isSpecialLockedMission(mission: string): boolean {
   return SPECIAL_LOCKED_MISSIONS.includes(mission);
 }
 
-export const NORMAL_CHRISTMAS_MISSIONS: string[] = [
-  'Tìm ra 1 cây thông/ông già Noel và chụp 1 tấm ảnh Locket cùng cả hội',
-  'Khen thật lòng 1 điều ở người ngồi bên trái và bên phải bạn',
-  'Đề xuất 1 món ăn hoặc tráng miệng cả bàn phải thử',
-  'Kể 1 kỷ niệm đáng nhớ nhất của bạn trong năm 2026',
-  'Chia sẻ 1 mục tiêu nhỏ bạn muốn làm trong năm 2027',
-  'Đoán xem ai sẽ là người đến muộn nhất hôm đi chơi',
-  'Gợi ý 1 bộ phim hoặc bài hát hợp không khí đêm Noel',
-  'Kể lại một khoảnh khắc ngớ ngẩn, lú lẫn hoặc tự làm khó bản thân trong năm 2026',
-  'Chọn 1 người bất kỳ trong nhóm, nhìn thẳng vào mắt nhau trong 15 giây; ai bật cười trước phải trả lời 1 câu hỏi "hơi nhạy cảm" do cả bàn đặt ra',
-  'Xếp hạng 6 thành viên Nhóm Keke từ "lụy tình nhất" đến "vô tâm nhất" và nêu ví dụ minh họa cho người đứng đầu bảng.',
-  'Rủ LQuy tham gia buổi hẹn này',
-];
+export function pickInitialMandatoryMission(): string {
+  return (
+    SPECIAL_LOCKED_MISSIONS[
+      Math.floor(Math.random() * SPECIAL_LOCKED_MISSIONS.length)
+    ] ?? CRUSH_TRAP_MISSION
+  );
+}
 
-export const CRUSH_TRAP_MISSION = SPECIAL_LOCKED_MISSIONS[0];
-
-export function pickRandomSpecialMission(exclude?: string): string {
-  // Trap mechanic: if user uses their 1 swap from either of the other 2 questions,
-  // it ALWAYS traps them straight into the Crush question!
-  if (exclude && exclude !== CRUSH_TRAP_MISSION) {
+export function swapMandatoryMission(current: string, isFirstSwap: boolean): string {
+  // First swap from Q2/Q3 traps directly into Q1 (Crush challenge!)
+  if (isFirstSwap && current !== CRUSH_TRAP_MISSION) {
     return CRUSH_TRAP_MISSION;
   }
-  const pool = SPECIAL_LOCKED_MISSIONS.filter((m) => m !== exclude);
+  const pool = SPECIAL_LOCKED_MISSIONS.filter((m) => m !== current);
   const source = pool.length > 0 ? pool : SPECIAL_LOCKED_MISSIONS;
   return source[Math.floor(Math.random() * source.length)] ?? CRUSH_TRAP_MISSION;
 }
 
-// High-probability special love/crush missions (all 3 have equal 1/3 weight):
-// - On initial load (isInitial=true): ~68% chance to land directly on one of the 3 special missions.
-// - On reroll (isInitial=false): 100% guaranteed to land on one of the 3 special missions and lock!
-export function pickBonusMission(lockedMission: string, excludeBonus?: string): string {
-  const otherSpecials = SPECIAL_LOCKED_MISSIONS.filter((m) => m !== lockedMission);
-  const fullPool = [...NORMAL_CHRISTMAS_MISSIONS, ...otherSpecials].filter(
-    (m) => m !== lockedMission && m !== excludeBonus
-  );
-  return fullPool[Math.floor(Math.random() * fullPool.length)] ?? NORMAL_CHRISTMAS_MISSIONS[0];
-}
+// Nhóm B — 10 câu Thử thách cá nhân thường
+export const NORMAL_CHRISTMAS_MISSIONS: string[] = [
+  'Tìm một cây thông hoặc ông già Noel và chụp ảnh Locket cùng cả hội',
+  'Khen thật lòng một điều ở người ngồi bên trái và bên phải',
+  'Kể kỷ niệm đáng nhớ nhất trong năm 2026',
+  'Chia sẻ một mục tiêu nhỏ muốn thực hiện trong năm 2027',
+  'Đoán xem ai sẽ là người thay đổi nhiều nhất trong năm 2027',
+  'Gợi ý một bộ phim hoặc bài hát hợp không khí Noel',
+  'Kể một khoảnh khắc ngớ ngẩn hoặc tự làm khó bản thân trong năm 2026',
+  'Nhìn vào mắt một người bất kỳ trong nhóm 15 giây. Ai bật cười trước sẽ phải trả lời 1 câu hỏi do cả bàn đặt ra',
+  'Xếp hạng 6 thành viên từ người "lụy tình nhất" đến "vô tâm nhất". Giải thích lý do lựa chọn',
+  'Rủ LQuy tham gia buổi hẹn này',
+];
 
-export function rollWeightedPersonalMission(exclude?: string, isInitial = false): string {
-  if (!isInitial && !isSpecialLockedMission(exclude || '')) {
-    return pickRandomSpecialMission();
-  }
-  if (Math.random() < 0.68 && !isSpecialLockedMission(exclude || '')) {
-    return pickRandomSpecialMission();
-  }
+export function pickNormalMission(exclude?: string): string {
   const pool = NORMAL_CHRISTMAS_MISSIONS.filter((m) => m !== exclude);
   return pool[Math.floor(Math.random() * pool.length)] ?? NORMAL_CHRISTMAS_MISSIONS[0];
 }
 
+// 5 Thử thách bí mật — CHỈ XUẤT HIỆN KHI ĐÃ CHỐT KÈO (Thử thách thứ 3)
+export const SECRET_MISSIONS: string[] = [
+  'Dự đoán một sự kiện thú vị sẽ xảy ra với một thành viên bất kỳ trong năm 2027. Phải giải thích lý do dự đoán.',
+  'Viết một lời khen ẩn danh dành cho một người trong nhóm. Cả bàn đoán xem người viết là ai và lời khen dành cho ai.',
+  'Dùng đúng 5 emoji để mô tả một thành viên trong nhóm. Những người còn lại phải đoán nhân vật đó.',
+  'Kể lại một chi tiết nhỏ về một thành viên khác mà bạn vô tình ghi nhớ. Người đó xác nhận xem có đúng không.',
+  'Bắt chước cách nói chuyện hoặc một thói quen đặc trưng của thành viên khác để mọi người đoán.',
+];
+
+export function pickSecretMission(exclude?: string): string {
+  const pool = SECRET_MISSIONS.filter((m) => m !== exclude);
+  return pool[Math.floor(Math.random() * pool.length)] ?? SECRET_MISSIONS[0];
+}
+
 export const SNOWMAN_QUOTES: string[] = [
-  'Nhóm Keke Noel này nhớ mặc ấm nha!',
-  'Ai bốc trúng câu crush nhớ kể thật đó!',
-  'Chị Gái chọn sẵn góc chụp đẹp chưa?',
-  'Thuỳ Linh nhớ duyệt menu thật ngon nha!',
-  'Phương Linh có ly cacao nóng giữ ấm nè!',
-  'Meo Meo nghĩ ra hoạt động mới chưa?',
-  'Chúc Mẹ Bé Xoài một mùa Noel thật ấm áp!',
+  'Nhóm Keke Noel này nhớ mặc ấm nhé! Đừng để ông già Noel phải phát thêm khăn len!',
+  'Nghe nói hôm nay có người bốc trúng câu hỏi về tình cảm!',
+  'Chị Gái đã chọn được góc chụp ảnh đẹp nhất chưa?',
+  'Thuỳ Linh hôm nay không cần lý trí quá nhiều đâu!',
+  'Phương Linh có cacao nóng giữ ấm nè!',
+  'Meo Meo nghĩ ra hoạt động mới cho cả nhóm chưa?',
+  'Mẹ Bé Xoài nhớ tận hưởng buổi tối thật vui nhé!',
+  'Chúc Bé Xoài một mùa Noel thật ấm áp!',
   'Ông già Noel đang bay qua kia kìa!',
+  'Mèo Cam, người ấy quay lại rồi kìa!',
 ];
 
 export const GROUP_MISSIONS: string[] = [
-  'Cả nhóm 6 người chụp 1 tấm ảnh tạo dáng Giáng sinh (gồm cả thành viên tham gia online qua video call)',
+  'Cả nhóm chụp 1 tấm ảnh tạo dáng Giáng sinh (gồm cả thành viên tham gia online qua video call)',
   'Mỗi người nói 1 điều khiến mình vui nhất khi ở bên Nhóm Keke trong năm 2026',
-  'Cả hội cùng gọi và chấm điểm 1 món đồ uống hoặc món ăn mới chưa ai từng thử',
-  'Quay 1 video ngắn 10 giây chúc Giáng sinh 2026 để Noel năm sau mở ra xem lại',
-  'Cả nhóm unbox quà Giáng sinh đã được chuẩn bị',
+  'Cả nhóm chấm điểm 1 món đồ uống hoặc món ăn mới chưa ai từng thử',
+  'Mỗi người viết một dự đoán về Nhóm Keke trong Noel 2027, lưu lại để năm sau mở ra',
+  'Cả nhóm cùng tổng kết năm bằng 3 từ khóa: Khoảnh khắc đáng nhớ, câu nói cửa miệng và sự kiện bất ngờ nhất',
 ];
 
 export const TIME_OPTIONS: TimeOption[] = [
@@ -365,6 +373,7 @@ export interface CrewCheckIn {
   note: string;
   wishlist?: string;
   mission: string;
+  secretMission?: string;
   groupMission: string;
   vipPerk: string;
   updatedAt: string;

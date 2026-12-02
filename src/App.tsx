@@ -27,6 +27,7 @@ import {
 import { TicketTiltFrame } from './components/TicketTiltFrame';
 import {
   ACTIVITY_OPTIONS,
+  CRUSH_TRAP_MISSION,
   CrewCheckIn,
   DEFAULT_GUEST_PROFILE,
   DRESS_CODE,
@@ -40,11 +41,11 @@ import {
   RsvpStatus,
   SPECIAL_LOCKED_MISSIONS,
   TIME_OPTIONS,
-  isSpecialLockedMission,
-  pickBonusMission,
-  pickRandomSpecialMission,
+  pickInitialMandatoryMission,
+  pickNormalMission,
+  pickSecretMission,
   resolveGuestProfile,
-  rollWeightedPersonalMission,
+  swapMandatoryMission,
 } from './data/eventData';
 import { musicBox } from './utils/musicBox';
 import { renderBoardingPassPng } from './utils/exportTicketPng';
@@ -121,16 +122,17 @@ export function App() {
   const [status, setStatus] = useState<RsvpStatus>('going');
   const [note, setNote] = useState('');
   const [wishlist, setWishlist] = useState('');
-  const [mission, setMission] = useState<string>(() =>
-    rollWeightedPersonalMission(undefined, true)
-  );
-  const [specialSwapUsed, setSpecialSwapUsed] = useState(false);
-  const [bonusMission, setBonusMission] = useState<string>('');
+  const [mission, setMission] = useState<string>(() => pickInitialMandatoryMission());
+  const [hasSwappedMandatory, setHasSwappedMandatory] = useState(false);
+  const [bonusMission, setBonusMission] = useState<string>(() => pickNormalMission());
+  const [secretMission, setSecretMission] = useState<string>('');
   const [groupMission, setGroupMission] = useState<string>(() =>
     pickRandomFrom(GROUP_MISSIONS)
   );
-  const [isRollingPersonal, setIsRollingPersonal] = useState(false);
-  const [rollingPersonalText, setRollingPersonalText] = useState<string | null>(null);
+  const [isRollingMandatory, setIsRollingMandatory] = useState(false);
+  const [rollingMandatoryText, setRollingMandatoryText] = useState<string | null>(null);
+  const [isRollingNormal, setIsRollingNormal] = useState(false);
+  const [rollingNormalText, setRollingNormalText] = useState<string | null>(null);
   const [isRollingGroup, setIsRollingGroup] = useState(false);
   const [rollingGroupText, setRollingGroupText] = useState<string | null>(null);
   const [isConfirmed, setIsConfirmed] = useState(false);
@@ -186,6 +188,7 @@ export function App() {
     const qWish = params.get('wish');
     const qMission = params.get('mission');
     const qBonusMission = params.get('bmission');
+    const qSecretMission = params.get('smission');
     const qGroupMission = params.get('gmission');
     const qConfirmed = params.get('confirmed');
 
@@ -224,6 +227,7 @@ export function App() {
     if (qWish) setWishlist(qWish);
     if (qMission) setMission(qMission);
     if (qBonusMission) setBonusMission(qBonusMission);
+    if (qSecretMission) setSecretMission(qSecretMission);
     if (qGroupMission) setGroupMission(qGroupMission);
     if (qConfirmed === '1') setIsConfirmed(true);
   }, []);
@@ -404,9 +408,6 @@ export function App() {
     );
   };
 
-  const isSpecialMissionActive = isSpecialLockedMission(mission);
-  const isSpecialHardLocked = isSpecialMissionActive && specialSwapUsed;
-
   const runRollingDelay = (
     pool: string[],
     setRolling: (v: boolean) => void,
@@ -433,50 +434,45 @@ export function App() {
     tick();
   };
 
-  const handleDrawMission = () => {
-    if (isRollingPersonal) return;
+  // Challenge #1: Swaps among the 3 mandatory questions (1st swap from Q2/Q3 traps into Q1 Crush!)
+  const handleSwapMandatoryMission = () => {
+    if (isRollingMandatory) return;
     setIsConfirmed(false);
-    const previewPool = [...NORMAL_CHRISTMAS_MISSIONS, ...SPECIAL_LOCKED_MISSIONS];
+    const nextMandatory = swapMandatoryMission(mission, !hasSwappedMandatory);
+    const isTrapHit = !hasSwappedMandatory && mission !== CRUSH_TRAP_MISSION;
 
-    if (isSpecialMissionActive) {
-      // Allow exactly 1 swap (traps straight into the Crush question!)
-      if (!specialSwapUsed) {
-        const swappedSpecial = pickRandomSpecialMission(mission);
-        runRollingDelay(previewPool, setIsRollingPersonal, setRollingPersonalText, () => {
-          setMission(swappedSpecial);
-          setSpecialSwapUsed(true);
-          musicBox.playDiceSfx(true);
-          showToast('Đã dùng lượt đổi duy nhất — giờ khóa cứng rồi không né được nữa đâu nhé!');
-        });
-        return;
-      }
-
-      // Already used the 1 allowed swap -> keep locked and roll bonus challenge!
-      const nextBonus = pickBonusMission(mission, bonusMission);
-      const hadBonus = Boolean(bonusMission);
-      runRollingDelay(previewPool, setIsRollingPersonal, setRollingPersonalText, () => {
-        setBonusMission(nextBonus);
-        musicBox.playDiceSfx(true);
+    runRollingDelay(
+      SPECIAL_LOCKED_MISSIONS,
+      setIsRollingMandatory,
+      setRollingMandatoryText,
+      () => {
+        setMission(nextMandatory);
+        setHasSwappedMandatory(true);
+        musicBox.playDiceSfx(nextMandatory === CRUSH_TRAP_MISSION);
         showToast(
-          hadBonus
-            ? 'Thử thách bắt buộc vẫn giữ nguyên — đã đổi thử thách kèm thêm'
-            : 'Hết lượt đổi rồi — giữ nguyên câu bắt buộc và tặng thêm 1 thử thách nữa nhé!'
+          isTrapHit
+            ? 'Trúng bẫy câu tình cảm rồi nha — vẫn có thể đổi qua lại giữa 3 câu bắt buộc!'
+            : 'Đã đổi sang câu bắt buộc khác'
         );
-      });
-      return;
-    }
-
-    const next = rollWeightedPersonalMission(mission, false);
-    runRollingDelay(previewPool, setIsRollingPersonal, setRollingPersonalText, () => {
-      setMission(next);
-      const hitSpecial = isSpecialLockedMission(next);
-      musicBox.playDiceSfx(hitSpecial);
-      if (hitSpecial) {
-        showToast('Trúng thử thách bắt buộc rồi (chỉ được đổi 1 lần duy nhất thôi nhé)!');
-      } else {
-        showToast('Đã đổi thử thách cá nhân');
       }
-    });
+    );
+  };
+
+  // Challenge #2: Swaps freely among the 10 normal personal challenges
+  const handleSwapNormalMission = () => {
+    if (isRollingNormal) return;
+    setIsConfirmed(false);
+    const nextNormal = pickNormalMission(bonusMission);
+    runRollingDelay(
+      NORMAL_CHRISTMAS_MISSIONS,
+      setIsRollingNormal,
+      setRollingNormalText,
+      () => {
+        setBonusMission(nextNormal);
+        musicBox.playDiceSfx(false);
+        showToast('Đã đổi thử thách cá nhân #2');
+      }
+    );
   };
 
   const handleDrawGroupMission = () => {
@@ -505,20 +501,12 @@ export function App() {
       LOCKED_ACTIVITY_ID,
       ...shuffledActs.slice(0, 3).map((a) => a.id),
     ]);
-    if (isSpecialMissionActive) {
-      if (!specialSwapUsed) {
-        setMission(pickRandomSpecialMission(mission));
-        setSpecialSwapUsed(true);
-      } else {
-        setBonusMission(pickBonusMission(mission, bonusMission));
-      }
-      musicBox.playDiceSfx(true);
-    } else {
-      const next = rollWeightedPersonalMission(mission, false);
-      setMission(next);
-      musicBox.playDiceSfx(isSpecialLockedMission(next));
-    }
+    const nextMandatory = swapMandatoryMission(mission, !hasSwappedMandatory);
+    setMission(nextMandatory);
+    setHasSwappedMandatory(true);
+    setBonusMission(pickNormalMission(bonusMission));
     setGroupMission(pickRandomFrom(GROUP_MISSIONS, groupMission));
+    musicBox.playDiceSfx(nextMandatory === CRUSH_TRAP_MISSION);
     setIsConfirmed(false);
     showToast(`Gợi ý: ${chosenLocs.map((l) => l.name).join(' → ')}`);
   };
@@ -532,19 +520,23 @@ export function App() {
       return;
     }
 
-    const activeMission = mission || rollWeightedPersonalMission(undefined, true);
-    const combinedMission = bonusMission
-      ? `${activeMission} + ${bonusMission}`
-      : activeMission;
+    const activeMission = mission || pickInitialMandatoryMission();
+    const activeNormal = bonusMission || pickNormalMission();
+    const newlyUnlockedSecret = !secretMission;
+    const activeSecret = secretMission || pickSecretMission();
+    const combinedMission = `${activeMission} + ${activeNormal}`;
     const activeGroupMission = groupMission || pickRandomFrom(GROUP_MISSIONS);
+
     if (!mission) setMission(activeMission);
+    if (!bonusMission) setBonusMission(activeNormal);
+    if (!secretMission) setSecretMission(activeSecret);
     if (!groupMission) setGroupMission(activeGroupMission);
 
     setIsConfirmed(true);
     musicBox.playStampSfx();
     confetti({
-      particleCount: 80,
-      spread: 70,
+      particleCount: 85,
+      spread: 74,
       origin: { y: 0.65 },
       colors: [guestProfile?.accentHex ?? '#A62626', '#D8B162', '#FAF4E8', '#1E7F53'],
     });
@@ -560,6 +552,7 @@ export function App() {
       note: note.trim(),
       wishlist: wishlist.trim(),
       mission: combinedMission,
+      secretMission: activeSecret,
       groupMission: activeGroupMission,
       vipPerk: (guestProfile ?? DEFAULT_GUEST_PROFILE).vipPerk,
       updatedAt: new Date().toISOString(),
@@ -590,13 +583,25 @@ export function App() {
           setStorageMode('cloud');
           setCrewList(data.entries);
           saveLocalCrew(data.entries);
-          showToast('Đã đóng dấu & lưu lên bảng chốt kèo Nhóm Keke');
+          showToast(
+            newlyUnlockedSecret
+              ? 'Đã chốt kèo & mở khóa Thử thách bí mật #3 trên tấm vé!'
+              : 'Đã cập nhật vé lên bảng chốt kèo Nhóm Keke'
+          );
           return;
         }
       }
-      showToast('Đã đóng dấu Boarding Pass thành công');
+      showToast(
+        newlyUnlockedSecret
+          ? 'Đã đóng dấu vé & mở khóa Thử thách bí mật #3!'
+          : 'Đã đóng dấu Boarding Pass thành công'
+      );
     } catch {
-      showToast('Đã đóng dấu Boarding Pass thành công');
+      showToast(
+        newlyUnlockedSecret
+          ? 'Đã đóng dấu vé & mở khóa Thử thách bí mật #3!'
+          : 'Đã đóng dấu Boarding Pass thành công'
+      );
     } finally {
       setIsSaving(false);
     }
@@ -619,6 +624,7 @@ export function App() {
     if (wishlist.trim()) url.searchParams.set('wish', wishlist.trim());
     if (mission) url.searchParams.set('mission', mission);
     if (bonusMission) url.searchParams.set('bmission', bonusMission);
+    if (isConfirmed && secretMission) url.searchParams.set('smission', secretMission);
     if (groupMission) url.searchParams.set('gmission', groupMission);
     url.searchParams.set('confirmed', isConfirmed ? '1' : '0');
     return url.toString();
@@ -647,9 +653,9 @@ export function App() {
       `Thời gian: ${selectedTime.dayOfWeek}, ${selectedTime.dateLabel} · ${customTime.trim() || selectedTime.defaultTime}`,
       `Lịch trình: ${locRoute}`,
       `Hoạt động: ${actList || 'Tùy cơ ứng biến'}`,
-      mission
-        ? `Thử thách cá nhân: ${bonusMission ? `${mission} + ${bonusMission}` : mission}`
-        : null,
+      mission ? `Thử thách #1 (bắt buộc): ${mission}` : null,
+      bonusMission ? `Thử thách #2: ${bonusMission}` : null,
+      isConfirmed && secretMission ? `Thử thách bí mật #3: ${secretMission}` : null,
       groupMission ? `Thử thách Nhóm Keke: ${groupMission}` : null,
       wishlist.trim() ? `Wishlist: ${wishlist.trim()}` : null,
       note.trim() ? `Lời nhắn: "${note.trim()}"` : null,
@@ -690,6 +696,7 @@ export function App() {
         note,
         mission,
         bonusMission,
+        secretMission,
         groupMission,
         isConfirmed,
         bookingCode,
@@ -735,6 +742,7 @@ export function App() {
         setBonusMission('');
       }
     }
+    setSecretMission(member.secretMission || '');
     if (member.groupMission) setGroupMission(member.groupMission);
     setIsConfirmed(true);
     window.scrollTo({ top: 180, behavior: 'smooth' });
@@ -1201,59 +1209,81 @@ export function App() {
                 />
               </div>
 
-              {/* Personal & Group Missions */}
+              {/* Mandatory #1, Personal #2, Secret #3 (unlocks on confirm) & Group Mission */}
               <div className="space-y-2.5">
-                <div className="flex flex-col items-start justify-between gap-2.5 rounded-xl border border-white/10 bg-white/[0.025] px-4 py-3 sm:flex-row sm:items-center sm:gap-3">
+                {/* #1 Mandatory Love/Crush Challenge (always one of the 3; swappable among the 3) */}
+                <div className="flex flex-col items-start justify-between gap-2.5 rounded-xl border border-[#D8B162]/30 bg-[#D8B162]/[0.05] px-4 py-3 sm:flex-row sm:items-center sm:gap-3">
                   <div className="min-w-0 flex-1">
                     <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-[#D8B162] uppercase">
-                      {isRollingPersonal
-                        ? 'Đang bốc thử thách...'
-                        : isSpecialHardLocked
-                          ? 'Thử thách bắt buộc · Đã khóa không đổi'
-                          : isSpecialMissionActive
-                            ? 'Thử thách bắt buộc · Còn 1 lượt đổi'
-                            : 'Thử thách cá nhân'}
+                      {isRollingMandatory
+                        ? 'Đang đổi câu bắt buộc...'
+                        : 'Thử thách #1 · Câu bắt buộc (3 câu xoay vòng)'}
                     </p>
                     <p
                       className={`mt-1 text-xs leading-relaxed font-medium transition-opacity duration-150 ${
-                        isRollingPersonal && !isSpecialHardLocked
-                          ? 'text-[#D8B162]/80 opacity-65'
-                          : 'text-[#E5EFEA]'
+                        isRollingMandatory ? 'text-[#D8B162]/80 opacity-65' : 'text-[#FAF4E8]'
                       }`}
                     >
-                      {isRollingPersonal && !isSpecialHardLocked && rollingPersonalText
-                        ? rollingPersonalText
+                      {isRollingMandatory && rollingMandatoryText
+                        ? rollingMandatoryText
                         : mission}
                     </p>
-                    {(bonusMission || (isRollingPersonal && isSpecialHardLocked && rollingPersonalText)) && (
-                      <p
-                        className={`mt-1.5 border-t border-white/10 pt-1.5 text-xs leading-relaxed font-medium transition-opacity duration-150 ${
-                          isRollingPersonal && isSpecialHardLocked
-                            ? 'text-[#F5D692]/70 opacity-65'
-                            : 'text-[#F5D692]'
-                        }`}
-                      >
-                        + Thử thách kèm thêm:{' '}
-                        {isRollingPersonal && isSpecialHardLocked && rollingPersonalText
-                          ? rollingPersonalText
-                          : bonusMission}
-                      </p>
-                    )}
                   </div>
                   <button
                     type="button"
-                    onClick={handleDrawMission}
-                    disabled={isRollingPersonal}
-                    className="min-h-[34px] shrink-0 self-end rounded-lg border border-[#D8B162]/35 bg-[#D8B162]/10 px-3 py-1.5 text-xs font-semibold text-[#F6DA99] transition hover:bg-[#D8B162]/20 disabled:opacity-60 sm:self-center"
+                    onClick={handleSwapMandatoryMission}
+                    disabled={isRollingMandatory}
+                    className="min-h-[34px] shrink-0 self-end rounded-lg border border-[#D8B162]/40 bg-[#D8B162]/15 px-3 py-1.5 text-xs font-semibold text-[#F6DA99] transition hover:bg-[#D8B162]/25 disabled:opacity-60 sm:self-center"
                   >
-                    {isRollingPersonal
-                      ? 'Đang bốc...'
-                      : bonusMission
-                        ? 'Đổi thử thách kèm'
-                        : 'Đổi thử thách'}
+                    {isRollingMandatory ? 'Đang bốc...' : 'Đổi câu #1'}
                   </button>
                 </div>
 
+                {/* #2 Normal Personal Challenge */}
+                <div className="flex flex-col items-start justify-between gap-2.5 rounded-xl border border-white/10 bg-white/[0.025] px-4 py-3 sm:flex-row sm:items-center sm:gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-[#C2D8CC] uppercase">
+                      {isRollingNormal ? 'Đang bốc thử thách #2...' : 'Thử thách #2 · Cá nhân'}
+                    </p>
+                    <p
+                      className={`mt-1 text-xs leading-relaxed font-medium transition-opacity duration-150 ${
+                        isRollingNormal ? 'text-[#C2D8CC]/75 opacity-65' : 'text-[#E5EFEA]'
+                      }`}
+                    >
+                      {isRollingNormal && rollingNormalText ? rollingNormalText : bonusMission}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleSwapNormalMission}
+                    disabled={isRollingNormal}
+                    className="min-h-[34px] shrink-0 self-end rounded-lg border border-white/15 bg-white/[0.05] px-3 py-1.5 text-xs font-semibold text-[#D8E8E0] transition hover:border-white/30 disabled:opacity-60 sm:self-center"
+                  >
+                    {isRollingNormal ? 'Đang bốc...' : 'Đổi câu #2'}
+                  </button>
+                </div>
+
+                {/* #3 Secret Challenge — ONLY revealed when confirmed! */}
+                <div className="rounded-xl border border-dashed border-[#D8B162]/35 bg-white/[0.02] px-4 py-3">
+                  <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-[#F2A7A3] uppercase">
+                    {isConfirmed && secretMission
+                      ? 'Thử thách bí mật #3 · Đã mở khóa!'
+                      : 'Thử thách bí mật #3 · Chưa mở khóa'}
+                  </p>
+                  <p
+                    className={`mt-1 text-xs leading-relaxed ${
+                      isConfirmed && secretMission
+                        ? 'font-semibold text-[#FAF4E8]'
+                        : 'italic text-[#8AA698]'
+                    }`}
+                  >
+                    {isConfirmed && secretMission
+                      ? secretMission
+                      : 'Chỉ xuất hiện bất ngờ ngay khi bạn bấm “Đóng Dấu & Chốt Kèo” bên dưới!'}
+                  </p>
+                </div>
+
+                {/* Group Challenge */}
                 <div className="flex flex-col items-start justify-between gap-2.5 rounded-xl border border-white/10 bg-white/[0.025] px-4 py-3 sm:flex-row sm:items-center sm:gap-3">
                   <div className="min-w-0 flex-1">
                     <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-[#8BD3B2] uppercase">
@@ -1320,6 +1350,7 @@ export function App() {
                 note={note}
                 mission={mission}
                 bonusMission={bonusMission}
+                secretMission={secretMission}
                 groupMission={groupMission}
                 isConfirmed={isConfirmed}
                 bookingCode={bookingCode}
@@ -1588,6 +1619,12 @@ export function App() {
                     {member.mission && (
                       <p className="mt-2 line-clamp-1 text-[11px] text-[#D8B162]/90">
                         Thử thách: {member.mission}
+                      </p>
+                    )}
+
+                    {member.secretMission && (
+                      <p className="mt-1 line-clamp-1 text-[11px] text-[#F2A7A3]">
+                        Bí mật #3: {member.secretMission}
                       </p>
                     )}
 
