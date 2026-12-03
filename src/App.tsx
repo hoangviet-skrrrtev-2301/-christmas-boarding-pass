@@ -9,7 +9,6 @@ import {
   Download,
   Gift,
   Link2,
-  MapPin,
   Music2,
   Plus,
   RefreshCw,
@@ -1759,89 +1758,19 @@ export function App() {
                 onOpenMap={setActiveMapLocation}
               />
 
-              {/* Selectable custom venue cards (separate from the 4-column carousel so layout never shifts) */}
+              {/* Custom member venue suggestions — uses the exact same 3x1 LocationCarousel for 100% visual consistency */}
               {customLocations.length > 0 && (
-                <div className="mt-4 space-y-2">
+                <div className="mt-5 space-y-2.5">
                   <p className="font-mono text-[10px] font-semibold tracking-[0.16em] text-[#9BB4A7] uppercase">
                     GỢI Ý THÊM TỪ THÀNH VIÊN · BẤM ĐỂ CHỌN VOTE ({customLocations.length})
                   </p>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {customLocations.map((loc) => {
-                      const orderIndex = selectedLocationIds.indexOf(loc.id);
-                      const active = orderIndex !== -1;
-                      const catLabel = LOCATION_CATEGORY_META[loc.category].label;
-                      return (
-                        <div
-                          key={loc.id}
-                          role="button"
-                          tabIndex={0}
-                          onClick={() => toggleLocation(loc.id)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              toggleLocation(loc.id);
-                            }
-                          }}
-                          className={`flex h-full min-h-[126px] cursor-pointer flex-col justify-between rounded-2xl border p-3.5 text-left transition ${
-                            active
-                              ? 'border-[#D8B162] bg-[#142D22] ring-1 ring-[#D8B162]/30'
-                              : 'border-white/[0.08] bg-white/[0.025] hover:border-white/20 hover:bg-white/[0.045]'
-                          }`}
-                        >
-                          <div className="min-w-0">
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0">
-                                <span className="inline-block rounded bg-white/[0.07] px-1.5 py-0.5 font-mono text-[9px] font-semibold text-[#D8B162] uppercase">
-                                  {catLabel}
-                                </span>
-                                <h3 className="mt-1 truncate text-[13.5px] leading-snug font-bold text-[#FAF4E8]">
-                                  {loc.name}
-                                </h3>
-                              </div>
-                              {active && (
-                                <span className="shrink-0 rounded-full bg-[#D8B162] px-2 py-0.5 font-mono text-[10px] font-bold text-[#0A1612]">
-                                  Chặng {orderIndex + 1}
-                                </span>
-                              )}
-                            </div>
-                            <p className="mt-1 truncate text-[11px] text-[#95B0A2]">
-                              {loc.address || loc.subtitle}
-                            </p>
-                          </div>
-
-                          <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-white/[0.07] pt-2">
-                            <span className="truncate text-[10.5px] text-[#7E998B]">
-                              {loc.subtitle}
-                            </span>
-                            <div className="flex shrink-0 items-center gap-1.5">
-                              {loc.tiktokUrl && (
-                                <a
-                                  href={loc.tiktokUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="inline-flex min-h-[28px] items-center rounded-lg border border-pink-400/25 bg-pink-500/10 px-2 py-0.5 text-[10.5px] font-semibold text-pink-200 transition hover:bg-pink-500/20"
-                                >
-                                  TikTok
-                                </a>
-                              )}
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setActiveMapLocation(loc);
-                                }}
-                                className="inline-flex min-h-[28px] items-center gap-1 rounded-lg border border-[#D8B162]/25 bg-[#D8B162]/10 px-2 py-0.5 text-[10.5px] font-semibold text-[#F5D692] transition hover:bg-[#D8B162]/20"
-                              >
-                                <MapPin className="h-3 w-3" />
-                                <span>Bản đồ</span>
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                  <LocationCarousel
+                    locations={customLocations}
+                    selectedLocationIds={selectedLocationIds}
+                    onToggleLocation={toggleLocation}
+                    onOpenMap={setActiveMapLocation}
+                    showCategoryBadge
+                  />
                 </div>
               )}
 

@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, MapPin } from 'lucide-react';
-import { LocationOption } from '../data/eventData';
+import { LOCATION_CATEGORY_META, LocationOption } from '../data/eventData';
 
 interface LocationCarouselProps {
   locations: LocationOption[];
   selectedLocationIds: string[];
   onToggleLocation: (id: string) => void;
   onOpenMap: (loc: LocationOption) => void;
+  showCategoryBadge?: boolean;
 }
 
 const COL_GAP = 14;
@@ -22,6 +23,7 @@ export function LocationCarousel({
   selectedLocationIds,
   onToggleLocation,
   onOpenMap,
+  showCategoryBadge = false,
 }: LocationCarouselProps) {
   // Group locations into vertical columns of 3 rows each (3 hàng 1 cột)
   const columns = useMemo<LocationOption[][]>(() => {
@@ -73,11 +75,20 @@ export function LocationCarousel({
     return () => ro.disconnect();
   }, []);
 
+  // Reset track cleanly whenever column count changes dynamically (e.g. adding custom suggestions)
+  useEffect(() => {
+    setInstantSnap(true);
+    setTrackIdx(canLoop ? 1 : 0);
+  }, [canLoop, totalCols]);
+
   // Compact card width so options stay sleek and adjacent column peeks cleanly beside it
   const safeViewportW =
     viewportWidth > 0 ? Math.min(viewportWidth, window.innerWidth - 24) : 0;
-  const colWidth =
-    safeViewportW > 0
+  const colWidth = !canLoop
+    ? safeViewportW > 0
+      ? safeViewportW
+      : 320
+    : safeViewportW > 0
       ? safeViewportW >= 520
         ? Math.min(340, Math.floor(safeViewportW * 0.68))
         : Math.min(308, Math.floor(safeViewportW * 0.85))
@@ -210,6 +221,10 @@ export function LocationCarousel({
                 <span className="shrink-0 rounded-full bg-[#D8B162] px-2 py-0.5 font-mono text-[10px] font-bold text-[#0A1612]">
                   Chặng {orderIndex + 1}
                 </span>
+              ) : showCategoryBadge ? (
+                <span className="shrink-0 rounded bg-white/[0.07] px-1.5 py-0.5 font-mono text-[9px] font-semibold text-[#D8B162] uppercase">
+                  {LOCATION_CATEGORY_META[loc.category]?.label ?? loc.code}
+                </span>
               ) : (
                 <span className="shrink-0 font-mono text-[10px] font-semibold text-[#7A9688]">
                   {loc.code}
@@ -296,7 +311,7 @@ export function LocationCarousel({
                 }}
                 transition={{ duration: 0.3, ease: 'easeOut' }}
                 style={{ width: `${colWidth}px`, flex: `0 0 ${colWidth}px` }}
-                className="grid grid-rows-3 gap-2.5"
+                className="flex flex-col gap-2.5"
               >
                 {col.items.map((loc) => renderCard(loc))}
               </motion.div>
