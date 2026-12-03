@@ -46,7 +46,7 @@ export function InteractivePineTree({ crewList }: InteractivePineTreeProps) {
   };
 
   return (
-    <section className="mt-16 border-t border-white/10 pt-10 sm:mt-20 sm:pt-12">
+    <section id="pine-tree" className="scroll-mt-20">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <span className="font-mono text-[10.5px] font-semibold tracking-[0.18em] text-[#D8B162] uppercase">

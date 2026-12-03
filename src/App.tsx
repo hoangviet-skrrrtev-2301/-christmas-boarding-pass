@@ -4,6 +4,7 @@ import confetti from 'canvas-confetti';
 import {
   BarChart3,
   Check,
+  ChevronDown,
   Copy,
   Disc3,
   Download,
@@ -25,6 +26,7 @@ import { GroupSummaryModal } from './components/GroupSummaryModal';
 import { InteractivePineTree } from './components/InteractivePineTree';
 import { LocationCarousel } from './components/LocationCarousel';
 import { MemoryWallSection } from './components/MemoryWallSection';
+import { QuickNavDock } from './components/QuickNavDock';
 import { SecretSantaModal } from './components/SecretSantaModal';
 import { SpinWheelModal } from './components/SpinWheelModal';
 import { TrainProgressTrack } from './components/TrainProgressTrack';
@@ -34,6 +36,7 @@ import {
   FairyLightsBar,
   FooterWinterScene,
   SantaSleighFlyby,
+  SectionDivider,
 } from './components/ChristmasDecor';
 import { TicketTiltFrame } from './components/TicketTiltFrame';
 import {
@@ -218,6 +221,7 @@ export function App() {
   const [summaryInitialTab, setSummaryInitialTab] = useState<'standard' | 'ultimate'>('standard');
   const [showSecretSantaModal, setShowSecretSantaModal] = useState(false);
   const [showSpinWheelModal, setShowSpinWheelModal] = useState(false);
+  const [isLockedFormExpanded, setIsLockedFormExpanded] = useState(false);
 
   const [crewList, setCrewList] = useState<CrewCheckIn[]>(() => loadLocalCrew());
   const [isUltimateRevealed, setIsUltimateRevealed] = useState<boolean>(
@@ -590,6 +594,7 @@ export function App() {
       setGroupMission(existingMemberSubmission.groupMission);
     }
     setIsConfirmed(true);
+    setIsLockedFormExpanded(false);
   }, [existingMemberSubmission]);
 
   const openSummaryModal = (tab: 'standard' | 'ultimate' = 'standard') => {
@@ -1650,6 +1655,34 @@ export function App() {
               )}
             </div>
 
+            {/* Compact collapse bar for already-locked members so the page stays short & clean */}
+            {isVoteLocked && existingMemberSubmission && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D8B162]/35 bg-[#12281E] px-4 py-3.5">
+                <div className="min-w-0">
+                  <p className="font-mono text-[10px] font-bold tracking-[0.16em] text-[#D8B162] uppercase">
+                    ĐÃ CHỐT &amp; KHÓA PHIẾU · LƯỢT #{existingMemberSubmission.submissionOrder ?? 1}
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#C7DBD0]">
+                    Tấm vé của bạn đã hoàn tất — xem hoặc tải ảnh PNG ở khung vé ngay bên cạnh.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsLockedFormExpanded((v) => !v)}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.05] px-3 py-1.5 text-xs font-semibold text-[#FAF4E8] transition hover:border-[#D8B162]/50 hover:text-[#F5D692]"
+                >
+                  <span>{isLockedFormExpanded ? 'Thu gọn' : 'Xem lại lựa chọn'}</span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform ${
+                      isLockedFormExpanded ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+              </div>
+            )}
+
+            {(!isVoteLocked || isLockedFormExpanded) && (
+              <div className="space-y-8 sm:space-y-10">
             {/* 02. DATE & CUSTOM TIME */}
             <div>
               <div className="mb-3.5 flex items-baseline justify-between">
@@ -2241,10 +2274,13 @@ export function App() {
                     : 'Đóng Dấu & Chốt Kèo'}
               </button>
             </form>
+              </div>
+            )}
           </div>
 
           {/* RIGHT: Sticky Live Boarding Pass */}
           <div
+            id="ticket-panel"
             ref={ticketPanelRef}
             className="min-w-0 w-full scroll-mt-20 lg:sticky lg:top-24 lg:col-span-5"
           >
@@ -2310,8 +2346,10 @@ export function App() {
           </div>
         </section>
 
+        <SectionDivider />
+
         {/* SHARED CREW CHECK-IN BOARD */}
-        <section className="mt-20 border-t border-white/10 pt-12">
+        <section id="checkin-board" className="scroll-mt-20">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2">
@@ -2586,8 +2624,12 @@ export function App() {
           )}
         </section>
 
+        <SectionDivider />
+
         {/* INTERACTIVE CHRISTMAS PINE TREE WITH 6 MEMBER ORNAMENTS */}
         <InteractivePineTree crewList={crewList} />
+
+        <SectionDivider />
 
         {/* DEDICATED WISHLIST & PERSONAL NOTES BOARD (Freeform + Ticket Notes, 3x2 + Expand) */}
         <WishlistNotesWall
@@ -2596,6 +2638,8 @@ export function App() {
           onOpenSecretSanta={() => setShowSecretSantaModal(true)}
           onNotify={showToast}
         />
+
+        <SectionDivider />
 
         {/* SHARED POST-TRIP PHOTO & NOTE MEMORY WALL */}
         <MemoryWallSection
@@ -2610,6 +2654,12 @@ export function App() {
           XMAS EXPRESS 2026 · {EVENT_CONFIG.hostName}
         </footer>
       </main>
+
+      {/* Auto-hiding quick section dock (mobile bottom bar & desktop compact pill) */}
+      <QuickNavDock
+        hidden={showEnvelope || anyModalOpen || Boolean(toast)}
+        onOpenSpinWheel={() => setShowSpinWheelModal(true)}
+      />
 
       {/* Minimal Toast (safe-area aware on mobile) */}
       {toast && (

@@ -37,6 +37,15 @@ const STATUS_META: Record<RsvpStatus, { label: string; bg: string }> = {
   declined: { label: 'HẸN DỊP SAU', bg: '#6E2B2B' },
 };
 
+// Unified print-ready ticket geometry (2x Retina => exact 1240 × 2000 px for all 6 members)
+export const TICKET_PRINT_SPEC = {
+  scale: 2,
+  logicalWidth: 620,
+  logicalHeight: 1000,
+  pixelWidth: 1240,
+  pixelHeight: 2000,
+} as const;
+
 function roundRectPath(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -55,31 +64,156 @@ function roundRectPath(
   ctx.closePath();
 }
 
+/**
+ * Word-wraps Latin/Vietnamese text AND safely breaks unspaced CJK/URL strings
+ * so nothing ever overflows the horizontal margins of the ticket.
+ */
 function wrapText(
   ctx: CanvasRenderingContext2D,
   text: string,
   maxWidth: number
 ): string[] {
-  const words = text.split(/\s+/).filter(Boolean);
+  const paragraphs = text.replace(/\r\n/g, '\n').split('\n');
   const lines: string[] = [];
-  let current = '';
 
-  for (const word of words) {
-    const test = current ? `${current} ${word}` : word;
-    if (ctx.measureText(test).width <= maxWidth) {
-      current = test;
-    } else {
-      if (current) lines.push(current);
-      current = word;
+  for (const para of paragraphs) {
+    const words = para.split(/\s+/).filter(Boolean);
+    if (words.length === 0) continue;
+
+    let current = '';
+    for (const word of words) {
+      const test = current ? `${current} ${word}` : word;
+      if (ctx.measureText(test).width <= maxWidth) {
+        current = test;
+      } else {
+        if (current) {
+          lines.push(current);
+          current = '';
+        }
+        if (ctx.measureText(word).width > maxWidth) {
+          let chunk = '';
+          for (const ch of Array.from(word)) {
+            if (chunk && ctx.measureText(chunk + ch).width > maxWidth) {
+              lines.push(chunk);
+              chunk = ch;
+            } else {
+              chunk += ch;
+            }
+          }
+          current = chunk;
+        } else {
+          current = word;
+        }
+      }
     }
+    if (current) lines.push(current);
   }
-  if (current) lines.push(current);
+
   return lines.length > 0 ? lines : [''];
 }
 
+function clampLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxLines: number
+): string[] {
+  const lines = wrapText(ctx, text, maxWidth);
+  if (lines.length <= maxLines) return lines;
+  const kept = lines.slice(0, maxLines);
+  let last = kept[maxLines - 1];
+  while (last.length > 1 && ctx.measureText(`${last}…`).width > maxWidth) {
+    last = last.slice(0, -1).trimEnd();
+  }
+  kept[maxLines - 1] = `${last}…`;
+  return kept;
+}
+
+interface PillLayout {
+  text: string;
+  x: number;
+  y: number;
+  w: number;
+  isOverflow?: boolean;
+}
+
+function layoutPillsToMaxRows(
+  ctx: CanvasRenderingContext2D,
+  labels: string[],
+  maxWidth: number,
+  maxRows: number,
+  pillH: number,
+  gapX: number,
+  gapY: number
+): { pills: PillLayout[]; totalH: number } {
+  if (labels.length === 0) return { pills: [], totalH: 20 };
+
+  const measurePillW = (label: string) => Math.ceil(ctx.measureText(label).width + 20);
+  const placed: PillLayout[] = [];
+  let px = 0;
+  let row = 0;
+
+  for (let i = 0; i < labels.length; i++) {
+    const text = labels[i];
+    const w = Math.min(measurePillW(text), maxWidth);
+    if (px > 0 && px + w > maxWidth) {
+      row += 1;
+      px = 0;
+    }
+
+    if (row >= maxRows) {
+      const lastRowY = (maxRows - 1) * (pillH + gapY);
+      let hiddenCount = labels.length - i;
+      while (placed.length > 0) {
+        const overflowText = `+${hiddenCount} khác`;
+        const ow = measurePillW(overflowText);
+        const lastRowPills = placed.filter((p) => p.y === lastRowY);
+        const usedW =
+          lastRowPills.length > 0
+            ? lastRowPills[lastRowPills.length - 1].x +
+              lastRowPills[lastRowPills.length - 1].w +
+              gapX
+            : 0;
+        if (usedW + ow <= maxWidth) {
+          placed.push({ text: overflowText, x: usedW, y: lastRowY, w: ow, isOverflow: true });
+          break;
+        }
+        placed.pop();
+        hiddenCount += 1;
+      }
+      break;
+    }
+
+    placed.push({ text, x: px, y: row * (pillH + gapY), w });
+    px += w + gapX;
+  }
+
+  const usedRows =
+    placed.length > 0 ? Math.max(...placed.map((p) => p.y)) / (pillH + gapY) + 1 : 1;
+  return { pills: placed, totalH: usedRows * pillH + (usedRows - 1) * gapY };
+}
+
+interface MissionPreset {
+  fontSize: number;
+  lineH: number;
+  labelH: number;
+  padV: number;
+  boxGap: number;
+  bonusGap: number;
+  maxLinesEach: number;
+}
+
+const MISSION_PRESETS: MissionPreset[] = [
+  { fontSize: 12, lineH: 16.5, labelH: 18, padV: 8, boxGap: 10, bonusGap: 5, maxLinesEach: 3 },
+  { fontSize: 11.2, lineH: 15, labelH: 16, padV: 7, boxGap: 8, bonusGap: 4, maxLinesEach: 2 },
+  { fontSize: 10.4, lineH: 13.8, labelH: 15, padV: 6, boxGap: 6, bonusGap: 3, maxLinesEach: 2 },
+  { fontSize: 9.6, lineH: 12.6, labelH: 14, padV: 5, boxGap: 5, bonusGap: 2, maxLinesEach: 2 },
+];
+
 /**
  * Renders a crisp, Retina-quality (2x) PNG postcard of the Christmas Boarding Pass
- * directly on HTML5 Canvas 2D — 100% consistent warm ivory paper & colors on iOS, Android, and desktop.
+ * at UNIFIED FIXED PRINT DIMENSIONS (1240 × 2000 px) across all 6 members.
+ * Every card shares identical borders, perforated tear line, and QR position when printed & stacked.
  */
 export async function renderBoardingPassPng(data: ExportTicketData): Promise<string> {
   if (document.fonts?.ready) {
@@ -108,123 +242,20 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
       ? data.selectedLocations.map((l) => l.name).join('  →  ')
       : 'Đi đâu cũng được, theo số đông';
 
-  // Logical design units (rendered at 2x DPI -> 1240px wide PNG)
-  const SCALE = 2;
-  const OUTER_PAD = 42;
+  // Fixed print-ready geometry (2x DPI => 1240 × 2000 px PNG for every single member)
+  const { scale: SCALE, logicalWidth: CANVAS_W, logicalHeight: CANVAS_H } = TICKET_PRINT_SPEC;
   const CARD_W = 540;
-  const CANVAS_W = CARD_W + OUTER_PAD * 2;
-  const CARD_X = OUTER_PAD;
-  const CARD_Y = OUTER_PAD;
+  const CARD_X = (CANVAS_W - CARD_W) / 2; // 40
+  const CARD_Y = 34;
+  const HEADER_H = 68;
+  const GOLD_STRIPE_H = 4;
+  const BODY_H = 516;
+  const STUB_H = 322;
+  const CARD_H = HEADER_H + GOLD_STRIPE_H + BODY_H + STUB_H; // 910
+  const CARD_BOTTOM = CARD_Y + CARD_H; // 944
   const INNER_PAD = 28;
-  const CONTENT_W = CARD_W - INNER_PAD * 2;
-
-  // Measure dynamic text heights on a scratch canvas first
-  const measureCanvas = document.createElement('canvas');
-  const mctx = measureCanvas.getContext('2d');
-  if (!mctx) throw new Error('Canvas 2D unsupported');
-
-  mctx.font = '600 13px "Be Vietnam Pro", sans-serif';
-  const vipLines = wrapText(mctx, profile.vipPerk, CONTENT_W - 28);
-  const vipBoxH = 34 + vipLines.length * 19;
-
-  mctx.font = '700 14px "Be Vietnam Pro", sans-serif';
-  const routeLines = wrapText(mctx, routeText, CONTENT_W);
-  const routeBlockH = 22 + routeLines.length * 20;
-
-  // Activity pills layout calculation
-  mctx.font = '600 12px "Be Vietnam Pro", sans-serif';
-  const actPills: Array<{ text: string; x: number; y: number; w: number }> = [];
-  let px = 0;
-  let py = 0;
-  const pillH = 26;
-  const pillGapX = 8;
-  const pillGapY = 8;
-  for (const act of chosenActivities) {
-    const tw = mctx.measureText(act.shortName).width;
-    const pw = Math.ceil(tw + 22);
-    if (px > 0 && px + pw > CONTENT_W) {
-      px = 0;
-      py += pillH + pillGapY;
-    }
-    actPills.push({ text: act.shortName, x: px, y: py, w: pw });
-    px += pw + pillGapX;
-  }
-  const actRowsH = chosenActivities.length > 0 ? py + pillH : 22;
-
-  // Optional Wishlist & Note stationery card
-  mctx.font = '600 12.5px "Be Vietnam Pro", sans-serif';
-  const wishlistLines = data.wishlist?.trim()
-    ? wrapText(mctx, data.wishlist.trim(), CONTENT_W - 30)
-    : [];
-  mctx.font = 'italic 13px "Be Vietnam Pro", sans-serif';
-  const noteLines = data.note.trim()
-    ? wrapText(mctx, `“${data.note.trim()}”`, CONTENT_W - 30)
-    : [];
-  const hasWishlist = wishlistLines.length > 0;
-  const hasNote = noteLines.length > 0;
-  const noteBoxH =
-    hasWishlist || hasNote
-      ? 14 +
-        (hasWishlist ? 16 + wishlistLines.length * 18 : 0) +
-        (hasWishlist && hasNote ? 14 : 0) +
-        (hasNote ? 16 + noteLines.length * 18 : 0) +
-        10
-      : 0;
-
-  // Personal + bonus mission
-  mctx.font = '500 12.5px "Be Vietnam Pro", sans-serif';
-  const missionLines = data.mission ? wrapText(mctx, `1. ${data.mission}`, CONTENT_W - 26) : [];
-  const bonusLines = data.bonusMission
-    ? wrapText(mctx, `2. ${data.bonusMission}`, CONTENT_W - 26)
-    : [];
-  const missionBoxH =
-    missionLines.length > 0
-      ? 32 + missionLines.length * 18 + (bonusLines.length > 0 ? 12 + bonusLines.length * 18 : 0)
-      : 0;
-
-  // Secret 3rd mission (when confirmed)
-  const secretText =
-    data.isConfirmed && data.secretMission
-      ? data.secretMission
-      : '';
-  const secretLines = secretText ? wrapText(mctx, secretText, CONTENT_W - 26) : [];
-  const secretBoxH = secretLines.length > 0 ? 32 + secretLines.length * 18 : 0;
-
-  // Group mission
-  const groupLines = data.groupMission
-    ? wrapText(mctx, data.groupMission, CONTENT_W - 26)
-    : [];
-  const groupBoxH = groupLines.length > 0 ? 32 + groupLines.length * 18 : 0;
-
-  const HEADER_H = 74;
-  const GOLD_STRIPE_H = 5;
-  const BODY_H =
-    26 + // top pad
-    64 + // FROM -> TO route
-    22 + // gap
-    44 + // Passenger name
-    16 + // gap
-    40 + // Date / Time / Gate
-    18 + // gap
-    vipBoxH +
-    18 + // gap
-    routeBlockH +
-    18 + // divider gap
-    22 +
-    actRowsH +
-    (noteBoxH > 0 ? 16 + noteBoxH : 0) +
-    26; // bottom pad
-
-  const STUB_H =
-    22 +
-    (missionBoxH > 0 ? missionBoxH + 12 : 0) +
-    (secretBoxH > 0 ? secretBoxH + 12 : 0) +
-    (groupBoxH > 0 ? groupBoxH + 16 : 0) +
-    108 + // status + dress code + custom Memory QR code row
-    22;
-
-  const CARD_H = HEADER_H + GOLD_STRIPE_H + BODY_H + STUB_H;
-  const CANVAS_H = CARD_H + OUTER_PAD * 2 + 24; // extra room for subtle footer caption
+  const CONTENT_W = CARD_W - INNER_PAD * 2; // 484
+  const tearY = CARD_Y + HEADER_H + GOLD_STRIPE_H + BODY_H; // 622 (always identical!)
 
   const canvas = document.createElement('canvas');
   canvas.width = CANVAS_W * SCALE;
@@ -233,7 +264,180 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
   if (!ctx) throw new Error('Canvas 2D unsupported');
   ctx.scale(SCALE, SCALE);
 
-  // 1. Rich Festive Pine-Night Backdrop (matches live website!)
+  // --- PRE-MEASURE ADAPTIVE BODY CONTENT TO FIT FIXED BODY_H (516px) ---
+  const hasWishlist = Boolean(data.wishlist?.trim());
+  const hasNote = Boolean(data.note.trim());
+  const hasStationery = hasWishlist || hasNote;
+
+  ctx.font = '600 12.5px "Be Vietnam Pro", sans-serif';
+  const vipLines = clampLines(ctx, profile.vipPerk, CONTENT_W - 28, 2);
+  const vipBoxH = 26 + vipLines.length * 17;
+
+  // Allow more route lines & pill rows when stationery card is absent
+  const maxRouteLines = hasWishlist && hasNote ? 2 : hasStationery ? 2 : 3;
+  const maxPillRows = hasStationery ? 2 : 3;
+
+  ctx.font = '700 13.5px "Be Vietnam Pro", sans-serif';
+  const routeLines = clampLines(ctx, routeText, CONTENT_W, maxRouteLines);
+  const routeLineH = 18;
+  const routeBlockH = 17 + routeLines.length * routeLineH;
+
+  const pillH = 23;
+  const pillGapX = 7;
+  const pillGapY = 6;
+  ctx.font = '600 11.5px "Be Vietnam Pro", sans-serif';
+  const { pills: actPills, totalH: actRowsH } = layoutPillsToMaxRows(
+    ctx,
+    chosenActivities.map((a) => a.shortName),
+    CONTENT_W,
+    maxPillRows,
+    pillH,
+    pillGapX,
+    pillGapY
+  );
+
+  // Fixed top section heights in BODY
+  const bodyTop = CARD_Y + HEADER_H + GOLD_STRIPE_H;
+  const fixedTopH = 18 + 52 + 14 + 40 + 40 + 10 + vipBoxH + 14;
+  const availLowerBodyH = BODY_H - fixedTopH - 16; // space for route + divider + activities + stationery
+  const routeAndActsBaseH = routeBlockH + 22 + 18 + actRowsH;
+
+  // Compute adaptive Wishlist & Note stationery card inside remaining space
+  let noteFontSize = 12;
+  let noteLineH = 16;
+  let notePadTop = 10;
+  let wishlistLines: string[] = [];
+  let noteLines: string[] = [];
+  let noteBoxH = 0;
+
+  if (hasStationery) {
+    const maxNoteBudget = Math.max(58, availLowerBodyH - routeAndActsBaseH - 12);
+    const tryConfigs = [
+      { font: 12, lh: 16, maxW: hasNote ? 2 : 3, maxN: hasWishlist ? 2 : 3, padTop: 10, padBot: 8 },
+      { font: 11.4, lh: 15, maxW: hasNote ? 2 : 3, maxN: hasWishlist ? 2 : 3, padTop: 9, padBot: 7 },
+      { font: 10.6, lh: 13.8, maxW: hasNote ? 2 : 3, maxN: hasWishlist ? 2 : 3, padTop: 8, padBot: 6 },
+      { font: 10, lh: 13, maxW: 1, maxN: 2, padTop: 7, padBot: 6 },
+    ];
+
+    let chosen = tryConfigs[tryConfigs.length - 1];
+    for (const cfg of tryConfigs) {
+      ctx.font = `600 ${cfg.font}px "Be Vietnam Pro", sans-serif`;
+      const wl = hasWishlist ? clampLines(ctx, data.wishlist!.trim(), CONTENT_W - 28, cfg.maxW) : [];
+      ctx.font = `italic ${cfg.font}px "Be Vietnam Pro", sans-serif`;
+      const nl = hasNote ? clampLines(ctx, `“${data.note.trim()}”`, CONTENT_W - 28, cfg.maxN) : [];
+
+      let nyRel = cfg.padTop + 8;
+      if (hasWishlist) {
+        nyRel += 13 + Math.max(0, wl.length - 1) * cfg.lh;
+      }
+      if (hasWishlist && hasNote) {
+        nyRel += 15;
+      }
+      if (hasNote) {
+        nyRel += 13 + Math.max(0, nl.length - 1) * cfg.lh;
+      }
+      const h = Math.ceil(nyRel + cfg.padBot + 4);
+
+      chosen = cfg;
+      wishlistLines = wl;
+      noteLines = nl;
+      noteBoxH = h;
+      if (h <= maxNoteBudget) break;
+    }
+    noteFontSize = chosen.font;
+    noteLineH = chosen.lh;
+    notePadTop = chosen.padTop;
+  }
+
+  // Distribute gentle breathing room when ticket has lighter content (so sparse tickets still look balanced)
+  const contentUsedInBody =
+    fixedTopH + routeAndActsBaseH + (noteBoxH > 0 ? 12 + noteBoxH : 0) + 16;
+  const spareBodyH = Math.max(0, BODY_H - contentUsedInBody);
+  const extraGap = Math.min(10, spareBodyH / 6);
+
+  // --- PRE-MEASURE ADAPTIVE STUB MISSIONS TO FIT FIXED STUB_H (322px) ---
+  const qrOuterSize = 92;
+  const qrBottomPad = 16;
+  const qrY = CARD_BOTTOM - qrBottomPad - qrOuterSize; // 836 (always identical!)
+  const stubMissionsTop = tearY + 14;
+  const availMissionH = qrY - 12 - stubMissionsTop; // 188px
+
+  const hasMission = Boolean(data.mission);
+  const hasBonus = Boolean(data.bonusMission);
+  const secretText = data.isConfirmed && data.secretMission ? data.secretMission : '';
+  const hasSecret = Boolean(secretText);
+  const hasGroup = Boolean(data.groupMission);
+
+  let chosenPreset = MISSION_PRESETS[MISSION_PRESETS.length - 1];
+  let missionLines: string[] = [];
+  let bonusLines: string[] = [];
+  let secretLines: string[] = [];
+  let groupLines: string[] = [];
+  let missionBoxH = 0;
+  let secretBoxH = 0;
+  let groupBoxH = 0;
+  let totalMissionsH = 0;
+
+  for (const preset of MISSION_PRESETS) {
+    ctx.font = `500 ${preset.fontSize}px "Be Vietnam Pro", sans-serif`;
+    const ml = hasMission ? clampLines(ctx, `1. ${data.mission}`, CONTENT_W - 24, preset.maxLinesEach) : [];
+    const bl = hasBonus ? clampLines(ctx, `2. ${data.bonusMission}`, CONTENT_W - 24, preset.maxLinesEach) : [];
+    ctx.font = `600 ${preset.fontSize}px "Be Vietnam Pro", sans-serif`;
+    const sl = hasSecret ? clampLines(ctx, secretText, CONTENT_W - 24, preset.maxLinesEach) : [];
+    ctx.font = `500 ${preset.fontSize}px "Be Vietnam Pro", sans-serif`;
+    const gl = hasGroup ? clampLines(ctx, data.groupMission, CONTENT_W - 24, preset.maxLinesEach) : [];
+
+    const mH = hasMission
+      ? preset.labelH +
+        ml.length * preset.lineH +
+        (bl.length > 0 ? preset.bonusGap + bl.length * preset.lineH : 0) +
+        preset.padV
+      : 0;
+    const sH = hasSecret ? preset.labelH + sl.length * preset.lineH + preset.padV : 0;
+    const gH = hasGroup ? preset.labelH + gl.length * preset.lineH + preset.padV : 0;
+
+    const boxesCount = (mH > 0 ? 1 : 0) + (sH > 0 ? 1 : 0) + (gH > 0 ? 1 : 0);
+    const sumH = mH + sH + gH + Math.max(0, boxesCount - 1) * preset.boxGap;
+
+    chosenPreset = preset;
+    missionLines = ml;
+    bonusLines = bl;
+    secretLines = sl;
+    groupLines = gl;
+    missionBoxH = mH;
+    secretBoxH = sH;
+    groupBoxH = gH;
+    totalMissionsH = sumH;
+
+    if (sumH <= availMissionH) break;
+  }
+
+  // Final hard safety clamp if all 3 boxes are extraordinarily dense
+  if (totalMissionsH > availMissionH) {
+    const p = chosenPreset;
+    ctx.font = `500 ${p.fontSize}px "Be Vietnam Pro", sans-serif`;
+    if (hasMission) missionLines = clampLines(ctx, `1. ${data.mission}`, CONTENT_W - 24, 1);
+    if (hasBonus) bonusLines = clampLines(ctx, `2. ${data.bonusMission}`, CONTENT_W - 24, 1);
+    ctx.font = `600 ${p.fontSize}px "Be Vietnam Pro", sans-serif`;
+    if (hasSecret) secretLines = clampLines(ctx, secretText, CONTENT_W - 24, 1);
+    ctx.font = `500 ${p.fontSize}px "Be Vietnam Pro", sans-serif`;
+    if (hasGroup) groupLines = clampLines(ctx, data.groupMission, CONTENT_W - 24, 1);
+
+    missionBoxH = hasMission
+      ? p.labelH +
+        missionLines.length * p.lineH +
+        (bonusLines.length > 0 ? p.bonusGap + bonusLines.length * p.lineH : 0) +
+        p.padV
+      : 0;
+    secretBoxH = hasSecret ? p.labelH + secretLines.length * p.lineH + p.padV : 0;
+    groupBoxH = hasGroup ? p.labelH + groupLines.length * p.lineH + p.padV : 0;
+    const boxesCount = (missionBoxH > 0 ? 1 : 0) + (secretBoxH > 0 ? 1 : 0) + (groupBoxH > 0 ? 1 : 0);
+    totalMissionsH = missionBoxH + secretBoxH + groupBoxH + Math.max(0, boxesCount - 1) * p.boxGap;
+  }
+
+  // =========================================================================
+  // 1. RICH FESTIVE PINE-NIGHT BACKDROP
+  // =========================================================================
   const bgGrad = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
   bgGrad.addColorStop(0, '#0F251C');
   bgGrad.addColorStop(0.5, '#0B1A14');
@@ -256,26 +460,29 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-  // Subtle decorative falling snowflakes in the outer margin
+  // Subtle decorative snowflakes in the outer dark margin
   const snowSpots = [
     [22, 34, 2.2],
-    [600, 26, 2.6],
-    [18, 210, 1.8],
-    [606, 290, 2.2],
-    [24, 520, 2.4],
-    [602, 580, 1.9],
-    [95, 18, 1.6],
-    [490, 20, 2.0],
-    [320, CANVAS_H - 18, 1.5],
+    [598, 28, 2.5],
+    [18, 220, 1.8],
+    [604, 300, 2.2],
+    [22, 540, 2.4],
+    [600, 610, 1.9],
+    [95, 16, 1.6],
+    [495, 18, 2.0],
+    [24, 860, 1.7],
+    [598, 910, 1.8],
   ];
   for (const [sx, sy, sr] of snowSpots) {
-    ctx.fillStyle = 'rgba(250, 244, 232, 0.35)';
+    ctx.fillStyle = 'rgba(250, 244, 232, 0.34)';
     ctx.beginPath();
     ctx.arc(sx, sy, sr, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // 2. Ticket Card Shadow & Main Warm Ivory Paper Container
+  // =========================================================================
+  // 2. TICKET CARD CONTAINER (FIXED 540 × 910 LOGICAL)
+  // =========================================================================
   ctx.save();
   ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
   ctx.shadowBlur = 32;
@@ -290,16 +497,15 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
   roundRectPath(ctx, CARD_X, CARD_Y, CARD_W, CARD_H, 24);
   ctx.clip();
 
-  // Main warm cream body fill
+  // Warm cream upper paper fill
   ctx.fillStyle = '#FAF4E8';
   ctx.fillRect(CARD_X, CARD_Y, CARD_W, CARD_H);
 
-  // Stub background tint
-  const tearY = CARD_Y + HEADER_H + GOLD_STRIPE_H + BODY_H;
+  // Lower stub tint
   ctx.fillStyle = '#F3E9D6';
   ctx.fillRect(CARD_X, tearY, CARD_W, STUB_H);
 
-  // Header band (guest's personalized accent color)
+  // Personalized header band
   ctx.fillStyle = profile.accentHex;
   ctx.fillRect(CARD_X, CARD_Y, CARD_W, HEADER_H);
 
@@ -311,55 +517,58 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
   ctx.fillStyle = goldGrad;
   ctx.fillRect(CARD_X, CARD_Y + HEADER_H, CARD_W, GOLD_STRIPE_H);
 
-  // Header Text
+  // Header typography
   ctx.fillStyle = '#F5D692';
-  ctx.font = '600 10px "JetBrains Mono", monospace';
-  ctx.fillText(profile.ticketClass, CARD_X + INNER_PAD, CARD_Y + 28);
+  ctx.font = '600 9.5px "JetBrains Mono", monospace';
+  ctx.fillText(profile.ticketClass, CARD_X + INNER_PAD, CARD_Y + 25);
 
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '700 20px "Playfair Display", Georgia, serif';
+  ctx.font = '700 19px "Playfair Display", Georgia, serif';
   ctx.fillText(
     `${EVENT_CONFIG.brandName} · ${EVENT_CONFIG.hostName.toUpperCase()}`,
     CARD_X + INNER_PAD,
-    CARD_Y + 54
+    CARD_Y + 50
   );
 
   ctx.textAlign = 'right';
   ctx.fillStyle = 'rgba(255,255,255,0.78)';
-  ctx.font = '600 10px "JetBrains Mono", monospace';
-  ctx.fillText('TRAIN', CARD_X + CARD_W - INNER_PAD, CARD_Y + 28);
+  ctx.font = '600 9.5px "JetBrains Mono", monospace';
+  ctx.fillText('TRAIN', CARD_X + CARD_W - INNER_PAD, CARD_Y + 25);
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '700 15px "JetBrains Mono", monospace';
-  ctx.fillText(EVENT_CONFIG.flightNumber, CARD_X + CARD_W - INNER_PAD, CARD_Y + 50);
+  ctx.font = '700 14.5px "JetBrains Mono", monospace';
+  ctx.fillText(EVENT_CONFIG.flightNumber, CARD_X + CARD_W - INNER_PAD, CARD_Y + 47);
   ctx.textAlign = 'left';
 
-  // --- BODY ---
-  let y = CARD_Y + HEADER_H + GOLD_STRIPE_H + 26;
+  // =========================================================================
+  // 3. UPPER BODY (FIXED HEIGHT = 516px, ENDS AT tearY = 622)
+  // =========================================================================
+  let y = bodyTop + 18 + extraGap * 0.5;
 
   // FROM -> TO Route Row
   ctx.fillStyle = '#857761';
-  ctx.font = '600 10px "JetBrains Mono", monospace';
-  ctx.fillText('FROM', CARD_X + INNER_PAD, y + 10);
+  ctx.font = '600 9.5px "JetBrains Mono", monospace';
+  ctx.fillText('FROM', CARD_X + INNER_PAD, y + 9);
 
   ctx.fillStyle = '#16382B';
-  ctx.font = '700 28px "JetBrains Mono", monospace';
-  ctx.fillText(EVENT_CONFIG.originCode, CARD_X + INNER_PAD, y + 40);
+  ctx.font = '700 27px "JetBrains Mono", monospace';
+  ctx.fillText(EVENT_CONFIG.originCode, CARD_X + INNER_PAD, y + 38);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = '#857761';
-  ctx.font = '600 10px "JetBrains Mono", monospace';
-  ctx.fillText('TO', CARD_X + CARD_W - INNER_PAD, y + 10);
+  ctx.font = '600 9.5px "JetBrains Mono", monospace';
+  ctx.fillText('TO', CARD_X + CARD_W - INNER_PAD, y + 9);
 
   ctx.fillStyle = profile.accentHex;
-  ctx.font = '700 26px "JetBrains Mono", monospace';
-  ctx.fillText(destinationHeadline, CARD_X + CARD_W - INNER_PAD, y + 40);
+  ctx.font = '700 25px "JetBrains Mono", monospace';
+  ctx.fillText(destinationHeadline, CARD_X + CARD_W - INNER_PAD, y + 38);
   ctx.textAlign = 'left';
 
-  // Dashed route line + center emblem
-  const lineStartX = CARD_X + INNER_PAD + 95;
-  const lineEndX = CARD_X + CARD_W - INNER_PAD - 145;
+  // Dashed route line + Christmas Express train front emblem
+  const lineStartX = CARD_X + INNER_PAD + 92;
+  const lineEndX = CARD_X + CARD_W - INNER_PAD - 142;
   const lineMidX = (lineStartX + lineEndX) / 2;
-  const lineY = y + 30;
+  const lineY = y + 28;
+
   ctx.save();
   ctx.strokeStyle = '#C5B293';
   ctx.lineWidth = 1.5;
@@ -370,22 +579,18 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
   ctx.stroke();
   ctx.restore();
 
-  // Crisp Christmas Express train front emblem in center
   ctx.save();
   roundRectPath(ctx, lineMidX - 7, lineY - 8, 14, 14, 3);
   ctx.fillStyle = profile.accentHex;
   ctx.fill();
-  // Train cabin windshield
   roundRectPath(ctx, lineMidX - 4.5, lineY - 5.5, 9, 4.5, 1.2);
   ctx.fillStyle = '#FAF4E8';
   ctx.fill();
-  // Warm golden twin headlights
   ctx.fillStyle = '#F5D692';
   ctx.beginPath();
   ctx.arc(lineMidX - 3, lineY + 2.5, 1.3, 0, Math.PI * 2);
   ctx.arc(lineMidX + 3, lineY + 2.5, 1.3, 0, Math.PI * 2);
   ctx.fill();
-  // Rail wheels / track legs
   ctx.strokeStyle = profile.accentHex;
   ctx.lineWidth = 1.6;
   ctx.beginPath();
@@ -399,12 +604,12 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
   if (data.selectedLocations.length > 1) {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#164234';
-    ctx.font = '700 10px "JetBrains Mono", monospace';
-    ctx.fillText(`${data.selectedLocations.length} CHẶNG`, lineMidX, lineY + 18);
+    ctx.font = '700 9.5px "JetBrains Mono", monospace';
+    ctx.fillText(`${data.selectedLocations.length} CHẶNG`, lineMidX, lineY + 17);
     ctx.textAlign = 'left';
   }
 
-  y += 58;
+  y += 52;
   ctx.strokeStyle = '#E5D8BF';
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -412,42 +617,67 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
   ctx.lineTo(CARD_X + CARD_W - INNER_PAD, y);
   ctx.stroke();
 
-  y += 22;
+  y += 14 + extraGap * 0.6;
 
-  // PASSENGER
+  // PASSENGER (with Confirmed circular inspector stamp cleanly aligned on the right!)
+  const passengerRowY = y;
   ctx.fillStyle = '#857761';
-  ctx.font = '600 10px "JetBrains Mono", monospace';
+  ctx.font = '600 9.5px "JetBrains Mono", monospace';
   ctx.fillText('PASSENGER', CARD_X + INNER_PAD, y + 8);
   ctx.fillStyle = '#14251E';
-  ctx.font = '800 19px "Be Vietnam Pro", sans-serif';
-  ctx.fillText(displayName, CARD_X + INNER_PAD, y + 33);
+  ctx.font = '800 18.5px "Be Vietnam Pro", sans-serif';
+  const passengerMaxW = data.isConfirmed ? CONTENT_W - 84 : CONTENT_W;
+  const passengerDisplay = clampLines(ctx, displayName, passengerMaxW, 1)[0];
+  ctx.fillText(passengerDisplay, CARD_X + INNER_PAD, y + 31);
 
-  y += 54;
+  if (data.isConfirmed) {
+    ctx.save();
+    ctx.translate(CARD_X + CARD_W - INNER_PAD - 34, passengerRowY + 18);
+    ctx.rotate((-10 * Math.PI) / 180);
+    ctx.beginPath();
+    ctx.arc(0, 0, 29, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(250, 244, 232, 0.94)';
+    ctx.fill();
+    ctx.strokeStyle = profile.accentHex;
+    ctx.lineWidth = 1.75;
+    ctx.setLineDash([3.5, 2.5]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = profile.accentHex;
+    ctx.textAlign = 'center';
+    ctx.font = '800 8.2px "JetBrains Mono", monospace';
+    ctx.fillText('CONFIRMED', 0, -1);
+    ctx.font = '700 7.8px "JetBrains Mono", monospace';
+    ctx.fillText('KEKE 2026', 0, 10);
+    ctx.restore();
+  }
+
+  y += 40 + extraGap * 0.5;
 
   // DATE / TIME / PLATFORM
   const colW = CONTENT_W / 3;
   ctx.fillStyle = '#857761';
-  ctx.font = '600 10px "JetBrains Mono", monospace';
+  ctx.font = '600 9.5px "JetBrains Mono", monospace';
   ctx.fillText('DATE', CARD_X + INNER_PAD, y + 8);
   ctx.fillText('TIME', CARD_X + INNER_PAD + colW, y + 8);
   ctx.textAlign = 'right';
   ctx.fillText('PLATFORM', CARD_X + CARD_W - INNER_PAD, y + 8);
   ctx.textAlign = 'left';
 
-  ctx.font = '700 15px "JetBrains Mono", monospace';
+  ctx.font = '700 14.5px "JetBrains Mono", monospace';
   ctx.fillStyle = '#14251E';
-  ctx.fillText(data.selectedTime.shortDate, CARD_X + INNER_PAD, y + 29);
+  ctx.fillText(data.selectedTime.shortDate, CARD_X + INNER_PAD, y + 27);
   ctx.fillStyle = profile.accentHex;
-  ctx.fillText(displayTime, CARD_X + INNER_PAD + colW, y + 29);
+  ctx.fillText(displayTime, CARD_X + INNER_PAD + colW, y + 27);
   ctx.textAlign = 'right';
   ctx.fillStyle = '#164234';
-  ctx.fillText(data.selectedTime.gate, CARD_X + CARD_W - INNER_PAD, y + 29);
+  ctx.fillText(data.selectedTime.gate, CARD_X + CARD_W - INNER_PAD, y + 27);
   ctx.textAlign = 'left';
 
-  y += 48;
+  y += 40 + extraGap * 0.5;
 
   // VIP Perk Box
-  roundRectPath(ctx, CARD_X + INNER_PAD, y, CONTENT_W, vipBoxH, 12);
+  roundRectPath(ctx, CARD_X + INNER_PAD, y, CONTENT_W, vipBoxH, 11);
   ctx.fillStyle = '#F5EBDA';
   ctx.fill();
   ctx.strokeStyle = '#DFC89B';
@@ -455,34 +685,34 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
   ctx.stroke();
 
   ctx.fillStyle = '#8C6420';
-  ctx.font = '700 9.5px "JetBrains Mono", monospace';
-  ctx.fillText('ĐẶC QUYỀN RIÊNG', CARD_X + INNER_PAD + 14, y + 19);
+  ctx.font = '700 9px "JetBrains Mono", monospace';
+  ctx.fillText('ĐẶC QUYỀN RIÊNG', CARD_X + INNER_PAD + 14, y + 16);
 
   ctx.fillStyle = '#2A2317';
-  ctx.font = '600 13px "Be Vietnam Pro", sans-serif';
+  ctx.font = '600 12.5px "Be Vietnam Pro", sans-serif';
   vipLines.forEach((line, idx) => {
-    ctx.fillText(line, CARD_X + INNER_PAD + 14, y + 39 + idx * 19);
+    ctx.fillText(line, CARD_X + INNER_PAD + 14, y + 34 + idx * 17);
   });
 
-  y += vipBoxH + 18;
+  y += vipBoxH + 14 + extraGap * 0.7;
 
   // Itinerary Stops
   ctx.fillStyle = '#857761';
-  ctx.font = '600 10px "JetBrains Mono", monospace';
+  ctx.font = '600 9.5px "JetBrains Mono", monospace';
   ctx.fillText(
     data.selectedLocations.length > 1 ? 'ITINERARY STOPS' : 'DESTINATION',
     CARD_X + INNER_PAD,
-    y + 10
+    y + 8
   );
   ctx.fillStyle = '#1A2F26';
-  ctx.font = '700 14px "Be Vietnam Pro", sans-serif';
+  ctx.font = '700 13.5px "Be Vietnam Pro", sans-serif';
   routeLines.forEach((line, idx) => {
-    ctx.fillText(line, CARD_X + INNER_PAD, y + 31 + idx * 20);
+    ctx.fillText(line, CARD_X + INNER_PAD, y + 26 + idx * routeLineH);
   });
 
-  y += routeBlockH + 18;
+  y += routeBlockH + 12 + extraGap * 0.6;
 
-  // Divider before Activities
+  // Subtle divider before Activities
   ctx.strokeStyle = '#E5D8BF';
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -490,27 +720,33 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
   ctx.lineTo(CARD_X + CARD_W - INNER_PAD, y);
   ctx.stroke();
 
-  y += 18;
+  y += 12 + extraGap * 0.5;
   ctx.fillStyle = '#857761';
-  ctx.font = '600 10px "JetBrains Mono", monospace';
+  ctx.font = '600 9.5px "JetBrains Mono", monospace';
   ctx.fillText(`ACTIVITIES (${chosenActivities.length})`, CARD_X + INNER_PAD, y + 8);
 
-  const pillsStartY = y + 18;
-  ctx.font = '600 12px "Be Vietnam Pro", sans-serif';
-  for (const pill of actPills) {
-    roundRectPath(ctx, CARD_X + INNER_PAD + pill.x, pillsStartY + pill.y, pill.w, pillH, 13);
-    ctx.fillStyle = '#EFE4CE';
-    ctx.fill();
-    ctx.fillStyle = '#1E342A';
-    ctx.fillText(pill.text, CARD_X + INNER_PAD + pill.x + 11, pillsStartY + pill.y + 17);
+  const pillsStartY = y + 16;
+  if (actPills.length > 0) {
+    ctx.font = '600 11.5px "Be Vietnam Pro", sans-serif';
+    for (const pill of actPills) {
+      roundRectPath(ctx, CARD_X + INNER_PAD + pill.x, pillsStartY + pill.y, pill.w, pillH, 11.5);
+      ctx.fillStyle = pill.isOverflow ? '#E7D4AE' : '#EFE4CE';
+      ctx.fill();
+      ctx.fillStyle = pill.isOverflow ? '#7A5417' : '#1E342A';
+      ctx.fillText(pill.text, CARD_X + INNER_PAD + pill.x + 10, pillsStartY + pill.y + 15.5);
+    }
+  } else {
+    ctx.fillStyle = '#7D6F5A';
+    ctx.font = 'italic 12px "Be Vietnam Pro", sans-serif';
+    ctx.fillText('Linh hoạt cùng cả nhóm trên chuyến tàu', CARD_X + INNER_PAD, pillsStartY + 14);
   }
 
   y = pillsStartY + actRowsH;
 
-  // Optional Wishlist & Note Stationery Card
+  // Optional Wishlist & Note Stationery Card (or subtle editorial collector's footer if blank)
   if (noteBoxH > 0) {
-    y += 16;
-    roundRectPath(ctx, CARD_X + INNER_PAD, y, CONTENT_W, noteBoxH, 12);
+    const noteY = Math.min(y + 12 + extraGap * 0.5, tearY - 12 - noteBoxH);
+    roundRectPath(ctx, CARD_X + INNER_PAD, noteY, CONTENT_W, noteBoxH, 11);
     ctx.fillStyle = '#FDF7E8';
     ctx.fill();
     ctx.strokeStyle = '#DFC9A1';
@@ -519,76 +755,73 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
 
     // Left accent ribbon matching guest color
     ctx.save();
-    roundRectPath(ctx, CARD_X + INNER_PAD, y, 4.5, noteBoxH, 3);
+    roundRectPath(ctx, CARD_X + INNER_PAD, noteY, 4.5, noteBoxH, 3);
     ctx.fillStyle = profile.accentHex;
     ctx.fill();
     ctx.restore();
 
-    let ny = y + 18;
+    let ny = noteY + notePadTop + 8;
     if (hasWishlist) {
       ctx.fillStyle = profile.accentHex;
-      ctx.font = '700 9px "JetBrains Mono", monospace';
-      ctx.fillText('WISHLIST GIÁNG SINH', CARD_X + INNER_PAD + 15, ny);
-      ny += 16;
+      ctx.font = '700 8.5px "JetBrains Mono", monospace';
+      ctx.fillText('WISHLIST GIÁNG SINH', CARD_X + INNER_PAD + 14, ny);
+      ny += 13;
       ctx.fillStyle = '#232018';
-      ctx.font = '600 12.5px "Be Vietnam Pro", sans-serif';
+      ctx.font = `600 ${noteFontSize}px "Be Vietnam Pro", sans-serif`;
       wishlistLines.forEach((line, idx) => {
-        ctx.fillText(line, CARD_X + INNER_PAD + 15, ny + idx * 18);
+        ctx.fillText(line, CARD_X + INNER_PAD + 14, ny + idx * noteLineH);
       });
-      ny += wishlistLines.length * 18;
+      ny += Math.max(0, wishlistLines.length - 1) * noteLineH;
     }
 
     if (hasWishlist && hasNote) {
-      ny += 4;
       ctx.save();
       ctx.strokeStyle = '#DEC9A2';
       ctx.lineWidth = 1;
       ctx.setLineDash([4, 3]);
       ctx.beginPath();
-      ctx.moveTo(CARD_X + INNER_PAD + 15, ny);
-      ctx.lineTo(CARD_X + CARD_W - INNER_PAD - 14, ny);
+      ctx.moveTo(CARD_X + INNER_PAD + 14, ny + 6);
+      ctx.lineTo(CARD_X + CARD_W - INNER_PAD - 14, ny + 6);
       ctx.stroke();
       ctx.restore();
-      ny += 14;
+      ny += 15;
     }
 
     if (hasNote) {
       ctx.fillStyle = '#7D6947';
-      ctx.font = '700 9px "JetBrains Mono", monospace';
-      ctx.fillText('LỜI NHẮN GỬI NHÓM KEKE', CARD_X + INNER_PAD + 15, ny);
-      ny += 16;
+      ctx.font = '700 8.5px "JetBrains Mono", monospace';
+      ctx.fillText('LỜI NHẮN GỬI NHÓM KEKE', CARD_X + INNER_PAD + 14, ny);
+      ny += 13;
       ctx.fillStyle = '#2B3932';
-      ctx.font = 'italic 13px "Be Vietnam Pro", sans-serif';
+      ctx.font = `italic ${noteFontSize}px "Be Vietnam Pro", sans-serif`;
       noteLines.forEach((line, idx) => {
-        ctx.fillText(line, CARD_X + INNER_PAD + 15, ny + idx * 18);
+        ctx.fillText(line, CARD_X + INNER_PAD + 14, ny + idx * noteLineH);
       });
     }
-  }
-
-  // Confirmed Circular Stamp
-  if (data.isConfirmed) {
+  } else {
+    // Understated railway-stationery imprint so light tickets have balanced visual weight
+    const imprintY = tearY - 26;
     ctx.save();
-    ctx.translate(CARD_X + CARD_W - INNER_PAD - 44, tearY - 52);
-    ctx.rotate((-11 * Math.PI) / 180);
+    ctx.strokeStyle = '#E5D8BF';
+    ctx.lineWidth = 0.9;
     ctx.beginPath();
-    ctx.arc(0, 0, 38, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(250, 244, 232, 0.92)';
-    ctx.fill();
-    ctx.strokeStyle = profile.accentHex;
-    ctx.lineWidth = 2;
-    ctx.setLineDash([4, 3]);
+    ctx.moveTo(CARD_X + INNER_PAD, imprintY - 12);
+    ctx.lineTo(CARD_X + CARD_W - INNER_PAD, imprintY - 12);
     ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.fillStyle = profile.accentHex;
+    ctx.fillStyle = '#9A8B73';
+    ctx.font = 'italic 11px "Playfair Display", Georgia, serif';
     ctx.textAlign = 'center';
-    ctx.font = '800 10px "JetBrains Mono", monospace';
-    ctx.fillText('CONFIRMED', 0, -2);
-    ctx.font = '700 9px "JetBrains Mono", monospace';
-    ctx.fillText('KEKE 2026', 0, 12);
+    ctx.fillText(
+      'Merry Christmas · Hẹn gặp nhau trên chuyến tàu Giáng Sinh Nhóm Keke 2026',
+      CARD_X + CARD_W / 2,
+      imprintY + 5
+    );
     ctx.restore();
   }
 
-  // --- PERFORATED TEAR LINE ---
+  // =========================================================================
+  // 4. PERFORATED TEAR LINE (FIXED AT tearY = 622 ON EVERY TICKET)
+  // =========================================================================
   ctx.save();
   ctx.strokeStyle = '#CBB794';
   ctx.lineWidth = 1.5;
@@ -599,11 +832,16 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
   ctx.stroke();
   ctx.restore();
 
-  // --- STUB CONTENT ---
-  let sy = tearY + 20;
+  // =========================================================================
+  // 5. LOWER STUB (FIXED HEIGHT = 322px, QR ALWAYS ANCHORED AT qrY = 836)
+  // =========================================================================
+  const p = chosenPreset;
+  // Vertically center mission boxes nicely in the upper stub zone when there's spare room
+  const missionSpare = Math.max(0, availMissionH - totalMissionsH);
+  let sy = stubMissionsTop + Math.min(10, missionSpare / 2);
 
   if (missionBoxH > 0) {
-    roundRectPath(ctx, CARD_X + INNER_PAD, sy, CONTENT_W, missionBoxH, 10);
+    roundRectPath(ctx, CARD_X + INNER_PAD, sy, CONTENT_W, missionBoxH, 9);
     ctx.fillStyle = '#FAF4E8';
     ctx.fill();
     ctx.save();
@@ -614,26 +852,27 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
     ctx.restore();
 
     ctx.fillStyle = '#8C6420';
-    ctx.font = '700 9.5px "JetBrains Mono", monospace';
-    ctx.fillText('THỬ THÁCH CÁ NHÂN', CARD_X + INNER_PAD + 13, sy + 18);
+    ctx.font = '700 8.5px "JetBrains Mono", monospace';
+    ctx.fillText('THỬ THÁCH CÁ NHÂN', CARD_X + INNER_PAD + 12, sy + p.labelH - 3);
 
     ctx.fillStyle = '#1B2B23';
-    ctx.font = '500 12.5px "Be Vietnam Pro", sans-serif';
+    ctx.font = `500 ${p.fontSize}px "Be Vietnam Pro", sans-serif`;
+    const firstTextY = sy + p.labelH + p.lineH - 2;
     missionLines.forEach((line, idx) => {
-      ctx.fillText(line, CARD_X + INNER_PAD + 13, sy + 36 + idx * 18);
+      ctx.fillText(line, CARD_X + INNER_PAD + 12, firstTextY + idx * p.lineH);
     });
 
     if (bonusLines.length > 0) {
-      const bStart = sy + 36 + missionLines.length * 18 + 6;
+      const bStart = firstTextY + missionLines.length * p.lineH + p.bonusGap;
       bonusLines.forEach((line, idx) => {
-        ctx.fillText(line, CARD_X + INNER_PAD + 13, bStart + idx * 18);
+        ctx.fillText(line, CARD_X + INNER_PAD + 12, bStart + idx * p.lineH);
       });
     }
-    sy += missionBoxH + 12;
+    sy += missionBoxH + p.boxGap;
   }
 
   if (secretBoxH > 0) {
-    roundRectPath(ctx, CARD_X + INNER_PAD, sy, CONTENT_W, secretBoxH, 10);
+    roundRectPath(ctx, CARD_X + INNER_PAD, sy, CONTENT_W, secretBoxH, 9);
     ctx.fillStyle = '#FDF7EC';
     ctx.fill();
     ctx.save();
@@ -644,19 +883,20 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
     ctx.restore();
 
     ctx.fillStyle = profile.accentHex;
-    ctx.font = '700 9.5px "JetBrains Mono", monospace';
-    ctx.fillText('THỬ THÁCH BÍ MẬT #3 · ĐÃ MỞ KHÓA', CARD_X + INNER_PAD + 13, sy + 18);
+    ctx.font = '700 8.5px "JetBrains Mono", monospace';
+    ctx.fillText('THỬ THÁCH BÍ MẬT #3 · ĐÃ MỞ KHÓA', CARD_X + INNER_PAD + 12, sy + p.labelH - 3);
 
     ctx.fillStyle = '#1B2B23';
-    ctx.font = '600 12.5px "Be Vietnam Pro", sans-serif';
+    ctx.font = `600 ${p.fontSize}px "Be Vietnam Pro", sans-serif`;
+    const firstTextY = sy + p.labelH + p.lineH - 2;
     secretLines.forEach((line, idx) => {
-      ctx.fillText(line, CARD_X + INNER_PAD + 13, sy + 36 + idx * 18);
+      ctx.fillText(line, CARD_X + INNER_PAD + 12, firstTextY + idx * p.lineH);
     });
-    sy += secretBoxH + 12;
+    sy += secretBoxH + p.boxGap;
   }
 
   if (groupBoxH > 0) {
-    roundRectPath(ctx, CARD_X + INNER_PAD, sy, CONTENT_W, groupBoxH, 10);
+    roundRectPath(ctx, CARD_X + INNER_PAD, sy, CONTENT_W, groupBoxH, 9);
     ctx.fillStyle = '#EFE3CC';
     ctx.fill();
     ctx.save();
@@ -667,32 +907,32 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
     ctx.restore();
 
     ctx.fillStyle = '#164234';
-    ctx.font = '700 9.5px "JetBrains Mono", monospace';
-    ctx.fillText('THỬ THÁCH CẢ NHÓM KEKE', CARD_X + INNER_PAD + 13, sy + 18);
+    ctx.font = '700 8.5px "JetBrains Mono", monospace';
+    ctx.fillText('THỬ THÁCH CẢ NHÓM KEKE', CARD_X + INNER_PAD + 12, sy + p.labelH - 3);
 
     ctx.fillStyle = '#1B2B23';
-    ctx.font = '500 12.5px "Be Vietnam Pro", sans-serif';
+    ctx.font = `500 ${p.fontSize}px "Be Vietnam Pro", sans-serif`;
+    const firstTextY = sy + p.labelH + p.lineH - 2;
     groupLines.forEach((line, idx) => {
-      ctx.fillText(line, CARD_X + INNER_PAD + 13, sy + 36 + idx * 18);
+      ctx.fillText(line, CARD_X + INNER_PAD + 12, firstTextY + idx * p.lineH);
     });
-    sy += groupBoxH + 16;
   }
 
-  // Status badge + Dress Code dots + Booking Code (left) & Real Scannable Memory QR (right)
-  ctx.font = '700 10px "JetBrains Mono", monospace';
+  // Bottom Status + Dress Code + Booking Code (left) & Real Scannable Memory QR (right)
+  ctx.font = '700 9.5px "JetBrains Mono", monospace';
   const statusW = Math.ceil(ctx.measureText(statusInfo.label).width + 18);
-  roundRectPath(ctx, CARD_X + INNER_PAD, sy + 6, statusW, 22, 5);
+  roundRectPath(ctx, CARD_X + INNER_PAD, qrY + 4, statusW, 21, 5);
   ctx.fillStyle = statusInfo.bg;
   ctx.fill();
   ctx.fillStyle = '#FAF4E8';
-  ctx.fillText(statusInfo.label, CARD_X + INNER_PAD + 9, sy + 21);
+  ctx.fillText(statusInfo.label, CARD_X + INNER_PAD + 9, qrY + 18);
 
-  // Dress code dots
+  // Dress code swatches
   DRESS_CODE.forEach((c, idx) => {
     const cx = CARD_X + INNER_PAD + 7 + idx * 20;
-    const cy = sy + 45;
+    const cy = qrY + 42;
     ctx.beginPath();
-    ctx.arc(cx, cy, 6.5, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 6.2, 0, Math.PI * 2);
     ctx.fillStyle = c.hex;
     ctx.fill();
     ctx.strokeStyle = c.border ?? 'rgba(0,0,0,0.18)';
@@ -703,19 +943,17 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
   const qrLabel = data.guestProfile?.tabLabel ?? (data.passengerName.trim() || 'Nhóm Keke');
   ctx.fillStyle = '#5B4F3E';
   ctx.font = '700 10.5px "JetBrains Mono", monospace';
-  ctx.fillText(data.bookingCode, CARD_X + INNER_PAD, sy + 72);
+  ctx.fillText(data.bookingCode, CARD_X + INNER_PAD, qrY + 68);
   ctx.fillStyle = '#7B694C';
-  ctx.font = '600 9.5px "JetBrains Mono", monospace';
-  ctx.fillText(`QUÉT QR · KỶ NIỆM ${qrLabel.toUpperCase()}`, CARD_X + INNER_PAD, sy + 90);
+  ctx.font = '600 9.2px "JetBrains Mono", monospace';
+  ctx.fillText(`QUÉT QR · KỶ NIỆM ${qrLabel.toUpperCase()}`, CARD_X + INNER_PAD, qrY + 85);
 
-  // Real scannable QR code on crisp white rounded card (right-aligned)
+  // Real scannable QR code on crisp white rounded card (always fixed at qrX, qrY)
   const memoryQrUrl = buildMemberMemoryUrl(data.passengerName, data.guestProfile);
   const qrMatrix = createQrMatrix(memoryQrUrl);
-  const qrOuterSize = 96;
   const qrPad = 7;
   const qrInnerSize = qrOuterSize - qrPad * 2;
   const qrX = CARD_X + CARD_W - INNER_PAD - qrOuterSize;
-  const qrY = sy + 2;
 
   roundRectPath(ctx, qrX, qrY, qrOuterSize, qrOuterSize, 10);
   ctx.fillStyle = '#FFFFFF';
@@ -729,7 +967,6 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
   for (let r = 0; r < qrMatrix.size; r++) {
     for (let c = 0; c < qrMatrix.size; c++) {
       if (qrMatrix.isDark(r, c)) {
-        // Tiny +0.15px overlap prevents anti-alias hairline seams on Retina scaling
         ctx.fillRect(
           qrX + qrPad + c * cellSize,
           qrY + qrPad + r * cellSize,
@@ -752,7 +989,7 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
   // Subtle festive caption below ticket
   ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(216, 177, 98, 0.72)';
-  ctx.font = '600 11px "JetBrains Mono", monospace';
+  ctx.font = '600 10.5px "JetBrains Mono", monospace';
   ctx.fillText('XMAS EXPRESS 2026 · NHÓM KEKE', CANVAS_W / 2, CANVAS_H - 22);
 
   return canvas.toDataURL('image/png', 1.0);

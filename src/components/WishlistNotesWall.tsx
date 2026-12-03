@@ -342,7 +342,7 @@ export function WishlistNotesWall({
   };
 
   return (
-    <div className="mt-16 border-t border-white/10 pt-10 sm:mt-20 sm:pt-12">
+    <div id="wishlist-wall" className="scroll-mt-20">
       {/* Header Row */}
       <div className="flex flex-col justify-between gap-3.5 sm:flex-row sm:items-end">
         <div>

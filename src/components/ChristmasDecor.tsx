@@ -9,7 +9,7 @@ export function SantaSleighFlyby() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-x-0 top-12 z-[55] h-24 overflow-hidden select-none sm:top-16 sm:h-32"
+      className="pointer-events-none absolute inset-x-0 top-12 z-[5] h-24 overflow-hidden select-none opacity-85 sm:top-16 sm:h-32"
     >
       <div className="animate-santa-glide w-[180px] sm:w-[285px]">
         <svg viewBox="0 0 320 96" className="h-auto w-full">
@@ -646,6 +646,35 @@ export function FooterWinterScene() {
       <div className="absolute bottom-1 left-1/2 -translate-x-1/2">
         <InteractiveSnowman size="sm" bubbleAlign="center" />
       </div>
+    </div>
+  );
+}
+
+/** Understated railway-editorial brass hairline divider between page chapters */
+export function SectionDivider() {
+  return (
+    <div
+      aria-hidden="true"
+      className="my-12 flex items-center justify-center gap-3.5 sm:my-16"
+    >
+      <div className="h-px flex-1 bg-gradient-to-r from-transparent via-[#D8B162]/25 to-[#D8B162]/40" />
+      <svg
+        width="32"
+        height="10"
+        viewBox="0 0 32 10"
+        className="shrink-0 text-[#D8B162]/65"
+      >
+        <circle cx="4" cy="5" r="1.2" fill="currentColor" opacity="0.6" />
+        <path
+          d="M16 1 L20 5 L16 9 L12 5 Z"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.15"
+        />
+        <circle cx="16" cy="5" r="1.1" fill="currentColor" />
+        <circle cx="28" cy="5" r="1.2" fill="currentColor" opacity="0.6" />
+      </svg>
+      <div className="h-px flex-1 bg-gradient-to-l from-transparent via-[#D8B162]/25 to-[#D8B162]/40" />
     </div>
   );
 }
