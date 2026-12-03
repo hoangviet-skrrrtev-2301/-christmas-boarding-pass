@@ -46,6 +46,13 @@ export function SpinWheelModal({ onClose }: SpinWheelModalProps) {
     timersRef.current = [];
   };
 
+  // Only cancel timers when modal unmounts (NOT when isSpinning toggles!)
+  useEffect(() => {
+    return () => {
+      clearTimers();
+    };
+  }, []);
+
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !isSpinning) onClose();
@@ -53,7 +60,6 @@ export function SpinWheelModal({ onClose }: SpinWheelModalProps) {
     window.addEventListener('keydown', handleKey);
     return () => {
       window.removeEventListener('keydown', handleKey);
-      clearTimers();
     };
   }, [onClose, isSpinning]);
 
