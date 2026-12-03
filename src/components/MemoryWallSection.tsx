@@ -33,7 +33,6 @@ export interface MemoryPost {
 interface MemoryWallSectionProps {
   selectedGuestName: string;
   initialFilterMember?: string;
-  isAdmin?: boolean;
   onNotify: (message: string) => void;
 }
 
@@ -104,7 +103,6 @@ function formatMemoryDate(iso: string): string {
 export function MemoryWallSection({
   selectedGuestName,
   initialFilterMember,
-  isAdmin = false,
   onNotify,
 }: MemoryWallSectionProps) {
   const [memories, setMemories] = useState<MemoryPost[]>(() => loadLocalMemories());
@@ -843,20 +841,18 @@ export function MemoryWallSection({
                       </div>
                     </button>
 
-                    {/* Admin-only desktop quick delete */}
-                    {isAdmin && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void handleDeleteMemory(post);
-                        }}
-                        title="Xóa ảnh này (Admin)"
-                        className="absolute top-2 right-2 hidden rounded-full bg-black/65 p-1.5 text-white/75 opacity-0 transition hover:bg-rose-600 hover:text-white group-hover:opacity-100 sm:flex"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    )}
+                    {/* Subtle desktop-only quick delete (on mobile delete safely inside Lightbox) */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void handleDeleteMemory(post);
+                      }}
+                      title="Xóa ảnh này"
+                      className="absolute top-2 right-2 hidden rounded-full bg-black/65 p-1.5 text-white/75 opacity-0 transition hover:bg-rose-600 hover:text-white group-hover:opacity-100 sm:flex"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
                   </article>
                 );
               }
@@ -903,16 +899,14 @@ export function MemoryWallSection({
                           </button>
                         );
                       })()}
-                      {isAdmin && (
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteMemory(post)}
-                          title="Xóa ghi chú này (Admin)"
-                          className="rounded-md p-1 text-[#7A9688] transition hover:bg-rose-500/15 hover:text-rose-300"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteMemory(post)}
+                        title="Xóa ghi chú này"
+                        className="rounded-md p-1 text-[#7A9688] transition hover:bg-rose-500/15 hover:text-rose-300"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   </div>
                 </article>
@@ -1048,16 +1042,14 @@ export function MemoryWallSection({
                     <Download className="h-4 w-4" />
                   </button>
 
-                  {isAdmin && (
-                    <button
-                      type="button"
-                      onClick={() => void handleDeleteMemory(activeLightboxItem)}
-                      aria-label="Xóa ảnh này (Admin)"
-                      className="rounded-lg border border-white/10 p-1.5 text-[#9BB4A7] transition hover:border-rose-400/40 hover:bg-rose-500/15 hover:text-rose-300"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => void handleDeleteMemory(activeLightboxItem)}
+                    aria-label="Xóa ảnh này"
+                    className="rounded-lg border border-white/10 p-1.5 text-[#9BB4A7] transition hover:border-rose-400/40 hover:bg-rose-500/15 hover:text-rose-300"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
                   <button
                     type="button"
                     onClick={() => setLightboxId(null)}

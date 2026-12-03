@@ -2745,7 +2745,6 @@ export function App() {
         <WishlistNotesWall
           crewList={crewList}
           selectedGuestName={passengerName}
-          isAdmin={isAdmin}
           onOpenSecretSanta={() => setShowSecretSantaModal(true)}
           onNotify={showToast}
         />
@@ -2756,7 +2755,6 @@ export function App() {
         <MemoryWallSection
           selectedGuestName={passengerName}
           initialFilterMember={initialMemoryMember}
-          isAdmin={isAdmin}
           onNotify={showToast}
         />
 
