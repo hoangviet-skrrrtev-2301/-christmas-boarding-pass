@@ -83,6 +83,25 @@ function saveLocalNotes(list: FreeNoteEntry[]) {
   }
 }
 
+// Gentle organic post-it tilts (stays neatly framed inside the 2x3 mobile / 3x2 desktop board)
+const NOTE_TILTS = [
+  '-rotate-[1.1deg]',
+  'rotate-[0.9deg]',
+  '-rotate-[0.7deg]',
+  'rotate-[1.1deg]',
+  '-rotate-[0.9deg]',
+  'rotate-[0.7deg]',
+];
+
+const TAPE_TILTS = [
+  '-rotate-[2.5deg]',
+  'rotate-[2deg]',
+  '-rotate-[1.5deg]',
+  'rotate-[2.5deg]',
+  '-rotate-[2deg]',
+  'rotate-[1.5deg]',
+];
+
 export function WishlistNotesWall({
   crewList,
   selectedGuestName,
@@ -468,40 +487,43 @@ export function WishlistNotesWall({
         </div>
       ) : (
         <>
-          <div className="mt-6 grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {visibleNotes.map((card) => {
+        <div className="mt-5 rounded-2xl border border-white/[0.08] bg-[#081510]/70 p-3 sm:mt-6 sm:p-5">
+          <div className="grid grid-cols-2 items-stretch gap-2.5 sm:gap-4 lg:grid-cols-3">
+            {visibleNotes.map((card, idx) => {
               const profile = resolveGuestProfile(card.author);
               const accent = profile?.accentHex ?? '#A62626';
               const isExpanded = Boolean(expandedCardIds[card.id]);
-              const isLongText = card.note.length > 120 || card.wishlist.length > 90;
+              const isLongText = card.note.length > 100 || card.wishlist.length > 75;
+              const tiltClass = NOTE_TILTS[idx % NOTE_TILTS.length];
+              const tapeTiltClass = TAPE_TILTS[idx % TAPE_TILTS.length];
 
               return (
                 <div
                   key={card.id}
-                  className="relative flex h-full min-w-0 flex-col justify-between rounded-xl border border-[#DFC9A1]/85 bg-gradient-to-b from-[#FFFDF7] to-[#F6EBD4] p-4 pt-5 text-[#1E2420] shadow-[0_12px_26px_-14px_rgba(0,0,0,0.75)] transition-transform duration-200 hover:-translate-y-0.5"
+                  className={`relative flex h-full min-w-0 flex-col justify-between rounded-xl border border-[#DFC9A1]/85 bg-gradient-to-b from-[#FFFDF7] to-[#F6EBD4] p-2.5 pt-3.5 text-[#1E2420] shadow-[0_10px_22px_-12px_rgba(0,0,0,0.75)] transition-transform duration-250 hover:z-10 hover:-translate-y-0.5 hover:rotate-0 sm:p-4 sm:pt-5 ${tiltClass}`}
                 >
-                  {/* Straight centered translucent paper tape */}
+                  {/* Delicate paper tape at top center */}
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute -top-2 left-1/2 h-3.5 w-14 -translate-x-1/2 rounded-[2px] border border-white/30 bg-[#E9D7B1]/85 shadow-sm"
+                    className={`pointer-events-none absolute -top-1.5 left-1/2 h-2.5 w-10 -translate-x-1/2 rounded-[2px] border border-white/30 bg-[#E9D7B1]/90 shadow-sm sm:-top-2 sm:h-3.5 sm:w-14 ${tapeTiltClass}`}
                   />
 
                   <div className="min-w-0">
                     {/* Author header */}
-                    <div className="flex items-center justify-between gap-2 border-b border-dashed border-[#D7C098] pb-2.5">
-                      <div className="flex min-w-0 items-center gap-2">
+                    <div className="flex items-center justify-between gap-1.5 border-b border-dashed border-[#D7C098] pb-1.5 sm:gap-2 sm:pb-2.5">
+                      <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
                         <span
-                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          className="h-2 w-2 shrink-0 rounded-full sm:h-2.5 sm:w-2.5"
                           style={{ backgroundColor: accent }}
                         />
-                        <p className="truncate text-xs font-extrabold text-[#182620]">
+                        <p className="truncate text-[11px] font-extrabold text-[#182620] sm:text-xs">
                           {profile?.tabLabel ?? card.author}
                         </p>
                       </div>
 
                       <div className="flex shrink-0 items-center gap-1">
                         {card.source === 'ticket' ? (
-                          <span className="rounded bg-[#E9DAB9] px-1.5 py-0.5 font-mono text-[8.5px] font-bold text-[#7A643F] uppercase">
+                          <span className="rounded bg-[#E9DAB9] px-1 py-0.5 font-mono text-[7.5px] font-bold text-[#7A643F] uppercase sm:px-1.5 sm:text-[8.5px]">
                             Trên vé
                           </span>
                         ) : (
@@ -509,30 +531,30 @@ export function WishlistNotesWall({
                             type="button"
                             onClick={() => void handleDeleteFreeNote(card)}
                             title="Xóa tờ note này"
-                            className="rounded p-1 text-[#99825E] transition hover:bg-rose-500/15 hover:text-rose-700"
+                            className="rounded p-0.5 text-[#99825E] transition hover:bg-rose-500/15 hover:text-rose-700 sm:p-1"
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
+                            <Trash2 className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                           </button>
                         )}
                       </div>
                     </div>
 
-                    {/* Note content (strict break-words + balanced clamp so 3x2 grid never breaks) */}
-                    <div className="mt-3 space-y-2.5">
+                    {/* Note content (compact 2x3 mobile / 3x2 desktop) */}
+                    <div className="mt-2 space-y-2 sm:mt-3 sm:space-y-2.5">
                       {card.wishlist && (
                         <div
-                          className="min-w-0 rounded-lg bg-[#F1E4C9]/75 px-3 py-2"
-                          style={{ borderLeft: `3px solid ${accent}` }}
+                          className="min-w-0 rounded-lg bg-[#F1E4C9]/75 px-2 py-1.5 sm:px-3 sm:py-2"
+                          style={{ borderLeft: `2.5px solid ${accent}` }}
                         >
                           <p
-                            className="font-mono text-[8.5px] font-bold tracking-[0.16em] uppercase"
+                            className="font-mono text-[7.5px] font-bold tracking-[0.14em] uppercase sm:text-[8.5px] sm:tracking-[0.16em]"
                             style={{ color: accent }}
                           >
-                            WISHLIST GIÁNG SINH
+                            WISHLIST
                           </p>
                           <p
-                            className={`mt-0.5 text-xs leading-relaxed font-semibold break-words text-[#231E15] ${
-                              !isExpanded ? 'line-clamp-3' : ''
+                            className={`mt-0.5 text-[11px] leading-snug font-semibold break-words text-[#231E15] sm:text-xs sm:leading-relaxed ${
+                              !isExpanded ? 'line-clamp-2 sm:line-clamp-3' : ''
                             }`}
                           >
                             {card.wishlist}
@@ -542,12 +564,12 @@ export function WishlistNotesWall({
 
                       {card.note && (
                         <div className="min-w-0 px-0.5">
-                          <p className="font-mono text-[8.5px] font-bold tracking-[0.16em] text-[#836F4D] uppercase">
+                          <p className="font-mono text-[7.5px] font-bold tracking-[0.14em] text-[#836F4D] uppercase sm:text-[8.5px] sm:tracking-[0.16em]">
                             LỜI NHẮN
                           </p>
                           <p
-                            className={`mt-1 font-serif text-[13px] leading-relaxed italic break-words whitespace-pre-wrap text-[#2B3730] ${
-                              !isExpanded ? 'line-clamp-4' : ''
+                            className={`mt-0.5 font-serif text-[11.5px] leading-snug italic break-words whitespace-pre-wrap text-[#2B3730] sm:mt-1 sm:text-[13px] sm:leading-relaxed ${
+                              !isExpanded ? 'line-clamp-3 sm:line-clamp-4' : ''
                             }`}
                           >
                             “{card.note}”
@@ -557,16 +579,16 @@ export function WishlistNotesWall({
                     </div>
                   </div>
 
-                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-dashed border-[#DFCA9F] pt-2">
+                  <div className="mt-2 flex items-center justify-between gap-1.5 border-t border-dashed border-[#DFCA9F] pt-1.5 sm:mt-3 sm:pt-2">
                     {isLongText ? (
                       <button
                         type="button"
                         onClick={() =>
                           setExpandedCardIds((prev) => ({ ...prev, [card.id]: !isExpanded }))
                         }
-                        className="font-mono text-[10px] font-bold text-[#8A6728] hover:underline"
+                        className="font-mono text-[9px] font-bold text-[#8A6728] hover:underline sm:text-[10px]"
                       >
-                        {isExpanded ? 'Thu gọn chữ' : 'Đọc thêm'}
+                        {isExpanded ? 'Thu gọn' : 'Đọc thêm'}
                       </button>
                     ) : (
                       <span />
@@ -579,13 +601,13 @@ export function WishlistNotesWall({
                           type="button"
                           onClick={() => void handleToggleLikeNote(card)}
                           aria-label={liked ? 'Bỏ thả tim' : 'Thả tim tờ note này'}
-                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10.5px] font-bold transition active:scale-90 ${
+                          className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold transition active:scale-90 sm:gap-1 sm:px-2 sm:text-[10.5px] ${
                             liked
                               ? 'bg-[#A62626]/12 text-[#A62626]'
                               : 'text-[#8B7653] hover:bg-[#E9DAC0] hover:text-[#A62626]'
                           }`}
                         >
-                          <Heart className={`h-3.5 w-3.5 ${liked ? 'fill-current' : ''}`} />
+                          <Heart className={`h-3 w-3 sm:h-3.5 sm:w-3.5 ${liked ? 'fill-current' : ''}`} />
                           <span>{card.likes.length > 0 ? card.likes.length : ''}</span>
                         </button>
                       );
@@ -595,6 +617,7 @@ export function WishlistNotesWall({
               );
             })}
           </div>
+        </div>
 
           {/* 3x2 Expand / Collapse Controls */}
           {(remainingCount > 0 || visibleCount > BASIC_VISIBLE_COUNT) && (
