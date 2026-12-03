@@ -96,16 +96,16 @@ export function SpinWheelModal({ onClose }: SpinWheelModalProps) {
     const desiredMod = (360 - (targetSliceCenter % 360) + 360) % 360;
     const currentMod = ((rotation % 360) + 360) % 360;
     const delta = (desiredMod - currentMod + 360) % 360;
-    const extraSpins = (5 + Math.floor(Math.random() * 2)) * 360;
+    const extraSpins = (8 + Math.floor(Math.random() * 2)) * 360;
     const nextRotation = rotation + extraSpins + delta;
 
     setRotation(nextRotation);
 
-    // Lightweight decelerating peg ticks
-    const totalTicks = 22;
+    // Suspenseful decelerating peg ticks over 7 seconds
+    const totalTicks = 36;
     for (let i = 0; i < totalTicks; i++) {
       const progress = i / (totalTicks - 1);
-      const t = Math.round(Math.pow(progress, 2.3) * 3850);
+      const t = Math.round(Math.pow(progress, 2.45) * 6650);
       const id = window.setTimeout(() => {
         musicBox.playWheelTick();
       }, t);
@@ -123,7 +123,7 @@ export function SpinWheelModal({ onClose }: SpinWheelModalProps) {
         origin: { y: 0.58 },
         colors: ['#F5D692', '#D8B162', '#FAF4E8'],
       });
-    }, 4150);
+    }, 7050);
     timersRef.current.push(finishId);
   };
 
@@ -196,7 +196,7 @@ export function SpinWheelModal({ onClose }: SpinWheelModalProps) {
                 style={{
                   transform: `rotate3d(0, 0, 1, ${rotation}deg)`,
                   transition: isSpinning
-                    ? 'transform 4.1s cubic-bezier(0.14, 0.86, 0.2, 1)'
+                    ? 'transform 7s cubic-bezier(0.12, 0.88, 0.16, 1)'
                     : 'none',
                   willChange: 'transform',
                 }}
