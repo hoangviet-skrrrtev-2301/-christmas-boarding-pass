@@ -5,6 +5,7 @@ import {
   BarChart3,
   Check,
   Copy,
+  Disc3,
   Download,
   Gift,
   Link2,
@@ -22,9 +23,11 @@ import { BoardingPassCard } from './components/BoardingPassCard';
 import { EnvelopeIntro } from './components/EnvelopeIntro';
 import { LocationDetailModal } from './components/LocationDetailModal';
 import { GroupSummaryModal } from './components/GroupSummaryModal';
+import { InteractivePineTree } from './components/InteractivePineTree';
 import { LocationCarousel } from './components/LocationCarousel';
 import { MemoryWallSection } from './components/MemoryWallSection';
 import { SecretSantaModal } from './components/SecretSantaModal';
+import { SpinWheelModal } from './components/SpinWheelModal';
 import { TrainProgressTrack } from './components/TrainProgressTrack';
 import { WishlistNotesWall } from './components/WishlistNotesWall';
 import {
@@ -218,6 +221,7 @@ export function App() {
   const [showSummaryModal, setShowSummaryModal] = useState(false);
   const [summaryInitialTab, setSummaryInitialTab] = useState<'standard' | 'ultimate'>('standard');
   const [showSecretSantaModal, setShowSecretSantaModal] = useState(false);
+  const [showSpinWheelModal, setShowSpinWheelModal] = useState(false);
 
   const [crewList, setCrewList] = useState<CrewCheckIn[]>(() => loadLocalCrew());
   const [isUltimateRevealed, setIsUltimateRevealed] = useState<boolean>(
@@ -1365,6 +1369,12 @@ export function App() {
         )}
       </AnimatePresence>
 
+      <AnimatePresence>
+        {showSpinWheelModal && (
+          <SpinWheelModal onClose={() => setShowSpinWheelModal(false)} />
+        )}
+      </AnimatePresence>
+
       {/* Center-screen cheeky modal when trying to disable the default locked activity */}
       <AnimatePresence>
         {showLockedActivityAlert && (
@@ -1427,6 +1437,15 @@ export function App() {
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => setShowSpinWheelModal(true)}
+              className="hidden items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-[#D8E5DE] transition hover:border-[#D8B162]/50 hover:text-white md:inline-flex"
+            >
+              <Disc3 className="h-3.5 w-3.5 text-[#D8B162]" />
+              <span>Vòng quay</span>
+            </button>
+
             <button
               type="button"
               onClick={() =>
@@ -2368,7 +2387,15 @@ export function App() {
               </h2>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowSpinWheelModal(true)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#D8B162]/40 bg-[#D8B162]/12 px-3.5 py-1.5 text-xs font-semibold text-[#F5D692] transition hover:bg-[#D8B162]/22"
+              >
+                <Disc3 className="h-3.5 w-3.5" />
+                <span>Vòng quay</span>
+              </button>
               {isAdmin && crewList.length > 0 && (
                 <button
                   type="button"
@@ -2616,6 +2643,9 @@ export function App() {
             </div>
           )}
         </section>
+
+        {/* INTERACTIVE CHRISTMAS PINE TREE WITH 6 MEMBER ORNAMENTS */}
+        <InteractivePineTree crewList={crewList} />
 
         {/* DEDICATED WISHLIST & PERSONAL NOTES BOARD (Freeform + Ticket Notes, 3x2 + Expand) */}
         <WishlistNotesWall

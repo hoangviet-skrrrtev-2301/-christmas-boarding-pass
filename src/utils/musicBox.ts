@@ -185,6 +185,33 @@ class HolidayAudioEngine {
     osc.stop(now + 0.15);
   }
 
+  /** Crisp wooden/brass peg tick as the spin wheel passes each slice */
+  public playWheelTick() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(920, now);
+    osc.frequency.exponentialRampToValueAtTime(380, now + 0.032);
+    g.gain.setValueAtTime(0.055, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.038);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.04);
+  }
+
+  /** Delicate musical glass bell chime when tapping one of the 6 tree ornaments */
+  public playOrnamentChime(index: number) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+    const freq = scale[Math.abs(index) % scale.length];
+    this.playBellAt(ctx, freq, ctx.currentTime, 0.55, 0.075);
+  }
+
   private playBellAt(
     ctx: AudioContext,
     freq: number,
