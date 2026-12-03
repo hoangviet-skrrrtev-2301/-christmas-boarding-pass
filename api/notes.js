@@ -181,12 +181,42 @@ export default async function handler(req, res) {
         author,
         wishlist,
         note,
+        likes: [],
         createdAt: new Date().toISOString(),
       };
 
       await store.hset(NOTES_KEY, id, JSON.stringify(record));
       const entries = parseNotes(await store.hvals(NOTES_KEY));
       return res.status(200).json({ storage: 'cloud', saved: record, entries });
+    }
+
+    if (req.method === 'PATCH') {
+      const body = await parseJsonBody(req);
+      const id = String(body.id || '').replace(/[^a-zA-Z0-9_-]/g, '');
+      const voterKey = String(body.voterKey || '').trim().slice(0, 60);
+      if (!id || !voterKey) {
+        return res.status(400).json({ error: 'Thiếu thông tin thả tim' });
+      }
+
+      const rawList = await store.hvals(NOTES_KEY);
+      const parsed = parseNotes(rawList);
+      const target = parsed.find((item) => item.id === id);
+      if (!target) {
+        return res.status(404).json({ error: 'Không tìm thấy tờ note' });
+      }
+
+      const likes = Array.isArray(target.likes) ? [...target.likes] : [];
+      const idx = likes.indexOf(voterKey);
+      if (idx >= 0) {
+        likes.splice(idx, 1);
+      } else {
+        likes.push(voterKey);
+      }
+      target.likes = likes;
+
+      await store.hset(NOTES_KEY, id, JSON.stringify(target));
+      const entries = parseNotes(await store.hvals(NOTES_KEY));
+      return res.status(200).json({ storage: 'cloud', entries });
     }
 
     if (req.method === 'DELETE') {

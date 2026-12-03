@@ -8,6 +8,7 @@ import Redis from 'ioredis';
 
 const REDIS_KEY = 'xmas-express-keke-2026:v2:checkins';
 const POOL_KEY = 'xmas-express-keke-2026:v2:time-order-pool';
+const SANTA_KEY = 'xmas-express-keke-2026:v2:secret-santa';
 const BASE_TIME_MULTIPLIERS = [0.9, 0.96, 1.02, 1.08, 1.14, 1.2];
 const REQUIRED_VOTERS_FOR_REVEAL = 6;
 
@@ -311,6 +312,7 @@ export default async function handler(req, res) {
       if (deleteAll || !idToDelete) {
         await store.del(REDIS_KEY);
         await store.del(POOL_KEY);
+        await store.del(SANTA_KEY);
         return res.status(200).json({
           storage: 'cloud',
           driver: store.mode,

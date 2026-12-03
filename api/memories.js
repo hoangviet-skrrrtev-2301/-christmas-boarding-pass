@@ -284,6 +284,7 @@ export default async function handler(req, res) {
         authorKey,
         note,
         hasImage,
+        likes: [],
         createdAt: new Date().toISOString(),
       };
 
@@ -297,6 +298,37 @@ export default async function handler(req, res) {
           ...record,
           imageUrl: hasImage ? `/api/memories?img=${encodeURIComponent(id)}` : null,
         },
+        entries: updated,
+      });
+    }
+
+    if (req.method === 'PATCH') {
+      const body = await parseJsonBody(req);
+      const id = String(body.id || '').replace(/[^a-zA-Z0-9_-]/g, '');
+      const voterKey = String(body.voterKey || '').trim().slice(0, 60);
+      if (!id || !voterKey) {
+        return res.status(400).json({ error: 'Thiếu thông tin thả tim' });
+      }
+
+      const raw = await store.hget(META_KEY, id);
+      if (!raw) {
+        return res.status(404).json({ error: 'Không tìm thấy kỷ niệm' });
+      }
+      const target = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      const likes = Array.isArray(target.likes) ? [...target.likes] : [];
+      const idx = likes.indexOf(voterKey);
+      if (idx >= 0) {
+        likes.splice(idx, 1);
+      } else {
+        likes.push(voterKey);
+      }
+      target.likes = likes;
+
+      await store.hset(META_KEY, id, JSON.stringify(target));
+      const updated = parseMemories(await store.hvals(META_KEY));
+      return res.status(200).json({
+        storage: 'cloud',
+        maxPhotosPerMember: MAX_PHOTOS_PER_MEMBER,
         entries: updated,
       });
     }

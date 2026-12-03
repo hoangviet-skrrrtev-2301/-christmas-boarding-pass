@@ -6,6 +6,7 @@ import {
   Check,
   Copy,
   Download,
+  Gift,
   Link2,
   MapPin,
   Music2,
@@ -23,6 +24,8 @@ import { LocationDetailModal } from './components/LocationDetailModal';
 import { GroupSummaryModal } from './components/GroupSummaryModal';
 import { LocationCarousel } from './components/LocationCarousel';
 import { MemoryWallSection } from './components/MemoryWallSection';
+import { SecretSantaModal } from './components/SecretSantaModal';
+import { TrainProgressTrack } from './components/TrainProgressTrack';
 import { WishlistNotesWall } from './components/WishlistNotesWall';
 import {
   ChristmasWreathCrest,
@@ -170,6 +173,11 @@ export function App() {
     return params.get('memory') || '';
   });
 
+  const [isAdmin] = useState<boolean>(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('admin') === '1';
+  });
+
   const [snowIntensity, setSnowIntensity] = useState<SnowIntensity>('light');
   const [musicOn, setMusicOn] = useState(false);
 
@@ -209,6 +217,7 @@ export function App() {
   const [showLockedActivityAlert, setShowLockedActivityAlert] = useState(false);
   const [showSummaryModal, setShowSummaryModal] = useState(false);
   const [summaryInitialTab, setSummaryInitialTab] = useState<'standard' | 'ultimate'>('standard');
+  const [showSecretSantaModal, setShowSecretSantaModal] = useState(false);
 
   const [crewList, setCrewList] = useState<CrewCheckIn[]>(() => loadLocalCrew());
   const [isUltimateRevealed, setIsUltimateRevealed] = useState<boolean>(
@@ -1344,6 +1353,18 @@ export function App() {
         )}
       </AnimatePresence>
 
+      <AnimatePresence>
+        {showSecretSantaModal && (
+          <SecretSantaModal
+            crewList={crewList}
+            selectedGuestName={passengerName}
+            isAdmin={isAdmin}
+            onClose={() => setShowSecretSantaModal(false)}
+            onNotify={showToast}
+          />
+        )}
+      </AnimatePresence>
+
       {/* Center-screen cheeky modal when trying to disable the default locked activity */}
       <AnimatePresence>
         {showLockedActivityAlert && (
@@ -2327,16 +2348,23 @@ export function App() {
         <section className="mt-20 border-t border-white/10 pt-12">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <span className="font-mono text-[11px] font-semibold tracking-[0.18em] text-[#D8B162] uppercase">
-                BẢNG CHỐT KÈO NHÓM KEKE
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[11px] font-semibold tracking-[0.18em] text-[#D8B162] uppercase">
+                  BẢNG CHỐT KÈO NHÓM KEKE
+                </span>
+                {isAdmin && (
+                  <span className="rounded-full bg-[#D8B162]/20 px-2 py-0.5 font-mono text-[9.5px] font-bold text-[#F5D692]">
+                    ADMIN
+                  </span>
+                )}
+              </div>
               <h2 className="mt-1 font-serif text-2xl font-bold text-[#FAF4E8]">
                 Thành Viên Đã Check-in ({crewList.length}/6)
               </h2>
             </div>
 
             <div className="flex items-center gap-2">
-              {crewList.length > 0 && (
+              {isAdmin && crewList.length > 0 && (
                 <button
                   type="button"
                   onClick={() => void handleClearAllCrew()}
@@ -2361,32 +2389,8 @@ export function App() {
             </div>
           </div>
 
-          {/* 6-segment Crew Check-in Progress Bar */}
-          <div className="mt-5">
-            <div className="flex items-center justify-between text-[11px] text-[#8AA698]">
-              <span>Tiến độ lên tàu của Nhóm Keke</span>
-              <span className="font-mono font-semibold text-[#D8B162]">
-                {Math.min(crewList.length, 6)} / 6 thành viên
-              </span>
-            </div>
-            <div className="mt-2 grid grid-cols-6 gap-1.5">
-              {Array.from({ length: 6 }).map((_, idx) => {
-                const filled = idx < crewList.length;
-                return (
-                  <div
-                    key={idx}
-                    className={`h-2 rounded-full transition-all duration-500 ${
-                      filled
-                        ? crewList.length >= 6
-                          ? 'bg-gradient-to-r from-[#E6BE68] to-[#F5D692] shadow-[0_0_10px_rgba(245,214,146,0.5)]'
-                          : 'bg-[#D8B162]'
-                        : 'bg-white/10'
-                    }`}
-                  />
-                );
-              })}
-            </div>
-          </div>
+          {/* 6-Carriage Glowing Christmas Express Train Progress */}
+          <TrainProgressTrack crewList={crewList} />
 
           {/* FULL CREW 6/6 Celebration Banner */}
           {crewList.length >= 6 && (
@@ -2434,6 +2438,14 @@ export function App() {
                   className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-4 py-2.5 text-xs font-semibold text-[#FAF4E8] transition hover:bg-white/12"
                 >
                   <span>Kết quả</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowSecretSantaModal(true)}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-4 py-2.5 text-xs font-semibold text-[#FAF4E8] transition hover:border-[#D8B162]/50 hover:text-[#F5D692]"
+                >
+                  <Gift className="h-3.5 w-3.5 text-[#D8B162]" />
+                  <span>Secret Santa</span>
                 </button>
                 <button
                   type="button"
@@ -2548,17 +2560,19 @@ export function App() {
                                 ? '90% đi'
                                 : 'Bận rồi'}
                         </span>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void handleDeleteCrewMember(member);
-                          }}
-                          title={`Xóa kết quả của ${member.name}`}
-                          className="rounded-md p-1 text-[#7A9688] transition hover:bg-rose-500/15 hover:text-rose-300"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleDeleteCrewMember(member);
+                            }}
+                            title={`Xóa kết quả của ${member.name}`}
+                            className="rounded-md p-1 text-[#7A9688] transition hover:bg-rose-500/15 hover:text-rose-300"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                       </div>
                     </div>
 
@@ -2602,6 +2616,7 @@ export function App() {
         <WishlistNotesWall
           crewList={crewList}
           selectedGuestName={passengerName}
+          onOpenSecretSanta={() => setShowSecretSantaModal(true)}
           onNotify={showToast}
         />
 

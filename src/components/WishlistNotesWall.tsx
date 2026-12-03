@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronDown, ChevronUp, Plus, RefreshCw, StickyNote, Trash2, X } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronUp,
+  Gift,
+  Heart,
+  Plus,
+  RefreshCw,
+  StickyNote,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { CrewCheckIn, GUEST_PROFILES, resolveGuestProfile } from '../data/eventData';
 
 export interface FreeNoteEntry {
@@ -8,6 +18,7 @@ export interface FreeNoteEntry {
   author: string;
   wishlist?: string;
   note?: string;
+  likes?: string[];
   createdAt: string;
 }
 
@@ -16,6 +27,7 @@ interface UnifiedNoteCard {
   author: string;
   wishlist: string;
   note: string;
+  likes: string[];
   source: 'free' | 'ticket';
   createdAt: string;
 }
@@ -23,12 +35,34 @@ interface UnifiedNoteCard {
 interface WishlistNotesWallProps {
   crewList: CrewCheckIn[];
   selectedGuestName: string;
+  onOpenSecretSanta: () => void;
   onNotify: (message: string) => void;
 }
 
 const LOCAL_NOTES_KEY = 'xmas-express-keke-2026-v2-free-notes';
+const LOCAL_VOTER_KEY = 'xmas-express-keke-2026-device-voter';
 const BASIC_VISIBLE_COUNT = 6; // 3x2 grid on desktop
 const EXPAND_STEP = 6;
+
+function getVoterKey(guestName: string): string {
+  const clean = guestName
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, '-');
+  if (clean) return clean;
+  try {
+    let existing = window.localStorage.getItem(LOCAL_VOTER_KEY);
+    if (!existing) {
+      existing = `guest_${Math.random().toString(36).slice(2, 10)}`;
+      window.localStorage.setItem(LOCAL_VOTER_KEY, existing);
+    }
+    return existing;
+  } catch {
+    return 'guest_default';
+  }
+}
 
 function loadLocalNotes(): FreeNoteEntry[] {
   try {
@@ -61,6 +95,7 @@ const CARD_TILTS = [
 export function WishlistNotesWall({
   crewList,
   selectedGuestName,
+  onOpenSecretSanta,
   onNotify,
 }: WishlistNotesWallProps) {
   const [freeNotes, setFreeNotes] = useState<FreeNoteEntry[]>(() => loadLocalNotes());
@@ -116,6 +151,7 @@ export function WishlistNotesWall({
         author: n.author,
         wishlist: (n.wishlist || '').trim(),
         note: (n.note || '').trim(),
+        likes: Array.isArray(n.likes) ? n.likes : [],
         source: 'free',
         createdAt: n.createdAt || '',
       }));
@@ -127,6 +163,7 @@ export function WishlistNotesWall({
         author: m.name,
         wishlist: (m.wishlist || '').trim(),
         note: (m.note || '').trim(),
+        likes: [],
         source: 'ticket',
         createdAt: m.updatedAt || '',
       }));
@@ -224,6 +261,46 @@ export function WishlistNotesWall({
     }
   };
 
+  const voterKey = useMemo(() => getVoterKey(selectedGuestName), [selectedGuestName]);
+
+  const handleToggleLikeNote = async (card: UnifiedNoteCard) => {
+    if (card.source !== 'free') return;
+
+    // Optimistic update
+    setFreeNotes((prev) => {
+      const next = prev.map((item) => {
+        if (item.id !== card.id) return item;
+        const likes = Array.isArray(item.likes) ? [...item.likes] : [];
+        const idx = likes.indexOf(voterKey);
+        if (idx >= 0) likes.splice(idx, 1);
+        else likes.push(voterKey);
+        return { ...item, likes };
+      });
+      saveLocalNotes(next);
+      return next;
+    });
+
+    try {
+      const res = await fetch('/api/notes', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: card.id, voterKey }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          storage?: 'cloud' | 'none';
+          entries?: FreeNoteEntry[];
+        };
+        if (data.storage === 'cloud' && Array.isArray(data.entries)) {
+          setFreeNotes(data.entries);
+          saveLocalNotes(data.entries);
+        }
+      }
+    } catch {
+      // optimistic state stays
+    }
+  };
+
   const handleDeleteFreeNote = async (card: UnifiedNoteCard) => {
     if (card.source !== 'free') return;
     if (!window.confirm(`Xóa tờ note này của "${card.author}"?`)) return;
@@ -275,7 +352,7 @@ export function WishlistNotesWall({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => void fetchFreeNotes(false)}
@@ -285,6 +362,15 @@ export function WishlistNotesWall({
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
             <span className="hidden sm:inline">Làm mới</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenSecretSanta}
+            className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border border-[#D8B162]/45 bg-[#D8B162]/12 px-3.5 py-1.5 text-xs font-semibold text-[#F5D692] transition hover:bg-[#D8B162]/22 active:scale-95"
+          >
+            <Gift className="h-3.5 w-3.5" />
+            <span>Secret Santa</span>
           </button>
 
           <button
@@ -477,17 +563,40 @@ export function WishlistNotesWall({
                     </div>
                   </div>
 
-                  {isLongText && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setExpandedCardIds((prev) => ({ ...prev, [card.id]: !isExpanded }))
-                      }
-                      className="mt-2.5 self-start font-mono text-[10px] font-bold text-[#8A6728] hover:underline"
-                    >
-                      {isExpanded ? 'Thu gọn chữ' : 'Đọc thêm'}
-                    </button>
-                  )}
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-dashed border-[#DFCA9F] pt-2">
+                    {isLongText ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedCardIds((prev) => ({ ...prev, [card.id]: !isExpanded }))
+                        }
+                        className="font-mono text-[10px] font-bold text-[#8A6728] hover:underline"
+                      >
+                        {isExpanded ? 'Thu gọn chữ' : 'Đọc thêm'}
+                      </button>
+                    ) : (
+                      <span />
+                    )}
+
+                    {card.source === 'free' && (() => {
+                      const liked = card.likes.includes(voterKey);
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleLikeNote(card)}
+                          aria-label={liked ? 'Bỏ thả tim' : 'Thả tim tờ note này'}
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10.5px] font-bold transition active:scale-90 ${
+                            liked
+                              ? 'bg-[#A62626]/12 text-[#A62626]'
+                              : 'text-[#8B7653] hover:bg-[#E9DAC0] hover:text-[#A62626]'
+                          }`}
+                        >
+                          <Heart className={`h-3.5 w-3.5 ${liked ? 'fill-current' : ''}`} />
+                          <span>{card.likes.length > 0 ? card.likes.length : ''}</span>
+                        </button>
+                      );
+                    })()}
+                  </div>
                 </div>
               );
             })}

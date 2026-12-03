@@ -6,7 +6,11 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Download,
+  Heart,
   ImagePlus,
+  Pause,
+  Play,
   Plus,
   RefreshCw,
   Trash2,
@@ -22,6 +26,7 @@ export interface MemoryPost {
   note: string;
   hasImage: boolean;
   imageUrl: string | null;
+  likes?: string[];
   createdAt: string;
 }
 
@@ -32,9 +37,25 @@ interface MemoryWallSectionProps {
 }
 
 const LOCAL_MEMORIES_KEY = 'xmas-express-keke-2026-v2-memories';
+const LOCAL_VOTER_KEY = 'xmas-express-keke-2026-device-voter';
 const MAX_PHOTOS_PER_MEMBER = 15;
 const INITIAL_VISIBLE_COUNT = 8;
 const LOAD_MORE_STEP = 12;
+
+function getMemoryVoterKey(guestName: string): string {
+  const clean = normalizeKey(guestName);
+  if (clean) return clean;
+  try {
+    let existing = window.localStorage.getItem(LOCAL_VOTER_KEY);
+    if (!existing) {
+      existing = `guest_${Math.random().toString(36).slice(2, 10)}`;
+      window.localStorage.setItem(LOCAL_VOTER_KEY, existing);
+    }
+    return existing;
+  } catch {
+    return 'guest_default';
+  }
+}
 
 function normalizeKey(name: string): string {
   return name
@@ -101,8 +122,12 @@ export function MemoryWallSection({
   const [isUploading, setIsUploading] = useState(false);
 
   const [lightboxId, setLightboxId] = useState<string | null>(null);
+  const [isSlideshowPlaying, setIsSlideshowPlaying] = useState(false);
+  const [isDownloadingPhoto, setIsDownloadingPhoto] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const lightboxTouchStartXRef = useRef<number | null>(null);
+
+  const voterKey = useMemo(() => getMemoryVoterKey(selectedGuestName), [selectedGuestName]);
 
   useEffect(() => {
     if (selectedGuestName) {
@@ -204,15 +229,93 @@ export function MemoryWallSection({
   }, [activeLightboxIndex, photoMemories]);
 
   useEffect(() => {
-    if (!lightboxId) return;
+    if (!lightboxId) {
+      setIsSlideshowPlaying(false);
+      return;
+    }
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setLightboxId(null);
       if (e.key === 'ArrowRight') goLightboxNext();
       if (e.key === 'ArrowLeft') goLightboxPrev();
+      if (e.key === ' ') {
+        e.preventDefault();
+        setIsSlideshowPlaying((p) => !p);
+      }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
   }, [lightboxId, goLightboxNext, goLightboxPrev]);
+
+  // Auto-advance Slideshow every 4.2 seconds when playing
+  useEffect(() => {
+    if (!lightboxId || !isSlideshowPlaying || photoMemories.length <= 1) return;
+    const timer = window.setInterval(() => {
+      goLightboxNext();
+    }, 4200);
+    return () => window.clearInterval(timer);
+  }, [lightboxId, isSlideshowPlaying, photoMemories.length, goLightboxNext]);
+
+  const handleToggleLikeMemory = async (post: MemoryPost) => {
+    setMemories((prev) => {
+      const next = prev.map((item) => {
+        if (item.id !== post.id) return item;
+        const likes = Array.isArray(item.likes) ? [...item.likes] : [];
+        const idx = likes.indexOf(voterKey);
+        if (idx >= 0) likes.splice(idx, 1);
+        else likes.push(voterKey);
+        return { ...item, likes };
+      });
+      saveLocalMemories(next);
+      return next;
+    });
+
+    try {
+      const res = await fetch('/api/memories', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: post.id, voterKey }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          storage?: 'cloud' | 'none';
+          entries?: MemoryPost[];
+        };
+        if (data.storage === 'cloud' && Array.isArray(data.entries)) {
+          setMemories(data.entries);
+          saveLocalMemories(data.entries);
+        }
+      }
+    } catch {
+      // keep optimistic update
+    }
+  };
+
+  const handleDownloadMemoryPhoto = async (post: MemoryPost) => {
+    if (!post.imageUrl || isDownloadingPhoto) return;
+    setIsDownloadingPhoto(true);
+    try {
+      const res = await fetch(post.imageUrl);
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const slug = normalizeKey(post.author) || 'keke';
+      link.download = `keke-noel-2026-${slug}-${post.id.slice(-4)}.jpg`;
+      link.href = blobUrl;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+      onNotify('Đã tải ảnh kỷ niệm về máy!');
+    } catch {
+      onNotify('Không thể tải ảnh tự động, bạn có thể nhấn giữ ảnh để lưu nhé');
+    } finally {
+      setIsDownloadingPhoto(false);
+    }
+  };
+
+  const handleStartSlideshow = () => {
+    if (photoMemories.length === 0) return;
+    setLightboxId(photoMemories[0].id);
+    setIsSlideshowPlaying(true);
+  };
 
   const handleSelectFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
@@ -399,7 +502,7 @@ export function MemoryWallSection({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => void fetchMemories(false)}
@@ -410,6 +513,17 @@ export function MemoryWallSection({
             <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
             <span className="hidden sm:inline">Làm mới</span>
           </button>
+
+          {photoMemories.length > 0 && (
+            <button
+              type="button"
+              onClick={handleStartSlideshow}
+              className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border border-[#D8B162]/45 bg-[#D8B162]/12 px-3.5 py-1.5 text-xs font-semibold text-[#F5D692] transition hover:bg-[#D8B162]/22 active:scale-95"
+            >
+              <Play className="h-3.5 w-3.5 fill-current" />
+              <span>Slideshow</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -697,14 +811,22 @@ export function MemoryWallSection({
                         className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]"
                       />
                       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-2.5 pt-8 pb-2.5 sm:px-3">
-                        <div className="flex items-center gap-1.5">
-                          <span
-                            className="h-2 w-2 shrink-0 rounded-full"
-                            style={{ backgroundColor: profile?.accentHex ?? '#D8B162' }}
-                          />
-                          <span className="truncate text-[11px] font-bold text-[#FAF4E8]">
-                            {profile?.tabLabel ?? post.author}
-                          </span>
+                        <div className="flex items-center justify-between gap-1.5">
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <span
+                              className="h-2 w-2 shrink-0 rounded-full"
+                              style={{ backgroundColor: profile?.accentHex ?? '#D8B162' }}
+                            />
+                            <span className="truncate text-[11px] font-bold text-[#FAF4E8]">
+                              {profile?.tabLabel ?? post.author}
+                            </span>
+                          </div>
+                          {(post.likes?.length ?? 0) > 0 && (
+                            <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-black/55 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-rose-300">
+                              <Heart className="h-2.5 w-2.5 fill-current" />
+                              <span>{post.likes?.length}</span>
+                            </span>
+                          )}
                         </div>
                         {post.note && (
                           <p className="mt-0.5 line-clamp-1 text-[10.5px] text-[#DCE6E0]">
@@ -752,14 +874,35 @@ export function MemoryWallSection({
                         · {formatMemoryDate(post.createdAt)}
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => void handleDeleteMemory(post)}
-                      title="Xóa ghi chú này"
-                      className="rounded-md p-1 text-[#7A9688] transition hover:bg-rose-500/15 hover:text-rose-300"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    <div className="flex shrink-0 items-center gap-1">
+                      {(() => {
+                        const likes = post.likes ?? [];
+                        const liked = likes.includes(voterKey);
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => void handleToggleLikeMemory(post)}
+                            aria-label={liked ? 'Bỏ thả tim' : 'Thả tim'}
+                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold transition active:scale-90 ${
+                              liked
+                                ? 'bg-rose-500/15 text-rose-300'
+                                : 'text-[#7A9688] hover:text-rose-300'
+                            }`}
+                          >
+                            <Heart className={`h-3.5 w-3.5 ${liked ? 'fill-current' : ''}`} />
+                            {likes.length > 0 && <span>{likes.length}</span>}
+                          </button>
+                        );
+                      })()}
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteMemory(post)}
+                        title="Xóa ghi chú này"
+                        className="rounded-md p-1 text-[#7A9688] transition hover:bg-rose-500/15 hover:text-rose-300"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </article>
               );
@@ -829,7 +972,7 @@ export function MemoryWallSection({
               }}
               className="relative flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[#D8B162]/30 bg-[#0D1E17] shadow-2xl"
             >
-              <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
+              <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-bold text-[#FAF4E8]">
                     {activeLightboxItem.author}
@@ -840,6 +983,60 @@ export function MemoryWallSection({
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
+                  {/* Heart Like Toggle */}
+                  {(() => {
+                    const likes = activeLightboxItem.likes ?? [];
+                    const liked = likes.includes(voterKey);
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleLikeMemory(activeLightboxItem)}
+                        aria-label={liked ? 'Bỏ thả tim' : 'Thả tim ảnh này'}
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 font-mono text-[11px] font-bold transition active:scale-90 ${
+                          liked
+                            ? 'border-rose-400/50 bg-rose-500/15 text-rose-300'
+                            : 'border-white/10 text-[#9BB4A7] hover:border-rose-400/40 hover:text-rose-300'
+                        }`}
+                      >
+                        <Heart className={`h-3.5 w-3.5 ${liked ? 'fill-current' : ''}`} />
+                        <span>{likes.length}</span>
+                      </button>
+                    );
+                  })()}
+
+                  {/* Play / Pause Slideshow */}
+                  {photoMemories.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setIsSlideshowPlaying((p) => !p)}
+                      aria-label={isSlideshowPlaying ? 'Tạm dừng Slideshow' : 'Phát Slideshow'}
+                      title={isSlideshowPlaying ? 'Tạm dừng Slideshow' : 'Phát Slideshow'}
+                      className={`rounded-lg border p-1.5 transition ${
+                        isSlideshowPlaying
+                          ? 'border-[#D8B162]/60 bg-[#D8B162]/20 text-[#F5D692]'
+                          : 'border-white/10 text-[#9BB4A7] hover:border-white/25 hover:text-white'
+                      }`}
+                    >
+                      {isSlideshowPlaying ? (
+                        <Pause className="h-4 w-4" />
+                      ) : (
+                        <Play className="h-4 w-4" />
+                      )}
+                    </button>
+                  )}
+
+                  {/* Download Original Photo */}
+                  <button
+                    type="button"
+                    onClick={() => void handleDownloadMemoryPhoto(activeLightboxItem)}
+                    disabled={isDownloadingPhoto}
+                    aria-label="Tải ảnh về máy"
+                    title="Tải ảnh gốc về máy"
+                    className="rounded-lg border border-white/10 p-1.5 text-[#9BB4A7] transition hover:border-[#D8B162]/50 hover:text-[#F5D692] disabled:opacity-50"
+                  >
+                    <Download className="h-4 w-4" />
+                  </button>
+
                   <button
                     type="button"
                     onClick={() => void handleDeleteMemory(activeLightboxItem)}
@@ -858,6 +1055,20 @@ export function MemoryWallSection({
                   </button>
                 </div>
               </div>
+
+              {/* Subtle Slideshow progress line when auto-playing */}
+              {isSlideshowPlaying && photoMemories.length > 1 && (
+                <div className="h-0.5 w-full overflow-hidden bg-white/10">
+                  <motion.div
+                    key={activeLightboxItem.id}
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: 1 }}
+                    transition={{ duration: 4.2, ease: 'linear' }}
+                    style={{ transformOrigin: 'left center' }}
+                    className="h-full w-full bg-gradient-to-r from-[#D8B162] to-[#F5D692]"
+                  />
+                </div>
+              )}
 
               <div className="relative flex flex-1 items-center justify-center overflow-hidden bg-black/60">
                 <img
