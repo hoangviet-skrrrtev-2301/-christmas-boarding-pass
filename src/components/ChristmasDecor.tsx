@@ -9,7 +9,7 @@ export function SantaSleighFlyby() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-x-0 top-12 z-[5] h-24 overflow-hidden select-none opacity-85 sm:top-16 sm:h-32"
+      className="pointer-events-none absolute inset-x-0 top-12 z-[5] h-24 overflow-hidden select-none opacity-65 sm:top-16 sm:h-32 sm:opacity-85"
     >
       <div className="animate-santa-glide w-[180px] sm:w-[285px]">
         <svg viewBox="0 0 320 96" className="h-auto w-full">

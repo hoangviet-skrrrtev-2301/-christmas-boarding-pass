@@ -423,6 +423,11 @@ export function SecretSantaModal({
                       : `Bốc Thăm Bí Mật (${eligibleFromCrew.length} Thành Viên)`}
                   </span>
                 </button>
+              ) : eligibleFromCrew.length < 2 ? (
+                <div className="rounded-xl border border-dashed border-[#D8B162]/35 bg-[#D8B162]/[0.05] px-4 py-3 text-center text-xs text-[#E6D4AC]">
+                  Cần ít nhất <strong>2 thành viên đi trực tiếp</strong> chọn hoạt động{' '}
+                  <strong>Đổi quà Secret Santa</strong> để bắt đầu bốc thăm.
+                </div>
               ) : (
                 <div className="rounded-xl border border-dashed border-[#D8B162]/35 bg-[#D8B162]/[0.05] px-4 py-3 text-center text-xs text-[#E6D4AC]">
                   Đang chờ đủ <strong>6/6 thành viên</strong> chốt vé để chốt chính xác danh sách

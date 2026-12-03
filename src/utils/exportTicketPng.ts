@@ -668,7 +668,8 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
   ctx.fillStyle = '#14251E';
   ctx.fillText(data.selectedTime.shortDate, CARD_X + INNER_PAD, y + 27);
   ctx.fillStyle = profile.accentHex;
-  ctx.fillText(displayTime, CARD_X + INNER_PAD + colW, y + 27);
+  const safeDisplayTime = clampLines(ctx, displayTime, colW - 8, 1)[0];
+  ctx.fillText(safeDisplayTime, CARD_X + INNER_PAD + colW, y + 27);
   ctx.textAlign = 'right';
   ctx.fillStyle = '#164234';
   ctx.fillText(data.selectedTime.gate, CARD_X + CARD_W - INNER_PAD, y + 27);

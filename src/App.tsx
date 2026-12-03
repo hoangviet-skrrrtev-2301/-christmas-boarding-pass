@@ -1663,7 +1663,7 @@ export function App() {
                     ĐÃ CHỐT &amp; KHÓA PHIẾU · LƯỢT #{existingMemberSubmission.submissionOrder ?? 1}
                   </p>
                   <p className="mt-0.5 text-xs text-[#C7DBD0]">
-                    Tấm vé của bạn đã hoàn tất — xem hoặc tải ảnh PNG ở khung vé ngay bên cạnh.
+                    Tấm vé của bạn đã hoàn tất — xem hoặc tải ảnh PNG ngay ở khung vé.
                   </p>
                 </div>
                 <button
