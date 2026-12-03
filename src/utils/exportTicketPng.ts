@@ -9,6 +9,7 @@ import {
   RsvpStatus,
   TimeOption,
 } from '../data/eventData';
+import { buildMemberMemoryUrl, createQrMatrix } from './qrHelper';
 
 export interface ExportTicketData {
   passengerName: string;
@@ -219,7 +220,7 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
     (missionBoxH > 0 ? missionBoxH + 12 : 0) +
     (secretBoxH > 0 ? secretBoxH + 12 : 0) +
     (groupBoxH > 0 ? groupBoxH + 16 : 0) +
-    62 + // status + barcode row
+    108 + // status + dress code + custom Memory QR code row
     22;
 
   const CARD_H = HEADER_H + GOLD_STRIPE_H + BODY_H + STUB_H;
@@ -677,19 +678,19 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
     sy += groupBoxH + 16;
   }
 
-  // Status badge + Dress Code dots (left) & Crisp Barcode (right)
+  // Status badge + Dress Code dots + Booking Code (left) & Real Scannable Memory QR (right)
   ctx.font = '700 10px "JetBrains Mono", monospace';
   const statusW = Math.ceil(ctx.measureText(statusInfo.label).width + 18);
-  roundRectPath(ctx, CARD_X + INNER_PAD, sy + 4, statusW, 22, 5);
+  roundRectPath(ctx, CARD_X + INNER_PAD, sy + 6, statusW, 22, 5);
   ctx.fillStyle = statusInfo.bg;
   ctx.fill();
   ctx.fillStyle = '#FAF4E8';
-  ctx.fillText(statusInfo.label, CARD_X + INNER_PAD + 9, sy + 19);
+  ctx.fillText(statusInfo.label, CARD_X + INNER_PAD + 9, sy + 21);
 
   // Dress code dots
   DRESS_CODE.forEach((c, idx) => {
     const cx = CARD_X + INNER_PAD + 7 + idx * 20;
-    const cy = sy + 42;
+    const cy = sy + 45;
     ctx.beginPath();
     ctx.arc(cx, cy, 6.5, 0, Math.PI * 2);
     ctx.fillStyle = c.hex;
@@ -699,23 +700,45 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
     ctx.stroke();
   });
 
-  // Barcode right-aligned
-  const barcodeW = 168;
-  const barcodeX = CARD_X + CARD_W - INNER_PAD - barcodeW;
-  let bx = barcodeX;
-  ctx.fillStyle = '#1B2722';
-  for (let i = 0; i < 38; i++) {
-    const ch = data.bookingCode.charCodeAt(i % data.bookingCode.length) || 65;
-    const bw = ((ch + i * 7) % 3) + 1;
-    if (bx + bw > barcodeX + barcodeW) break;
-    ctx.fillRect(bx, sy + 2, bw, 34);
-    bx += bw + (i % 2 === 0 ? 1.8 : 2.5);
-  }
-  ctx.textAlign = 'right';
+  const qrLabel = data.guestProfile?.tabLabel ?? (data.passengerName.trim() || 'Nhóm Keke');
   ctx.fillStyle = '#5B4F3E';
-  ctx.font = '600 10px "JetBrains Mono", monospace';
-  ctx.fillText(data.bookingCode, CARD_X + CARD_W - INNER_PAD, sy + 50);
-  ctx.textAlign = 'left';
+  ctx.font = '700 10.5px "JetBrains Mono", monospace';
+  ctx.fillText(data.bookingCode, CARD_X + INNER_PAD, sy + 72);
+  ctx.fillStyle = '#7B694C';
+  ctx.font = '600 9.5px "JetBrains Mono", monospace';
+  ctx.fillText(`QUÉT QR · KỶ NIỆM ${qrLabel.toUpperCase()}`, CARD_X + INNER_PAD, sy + 90);
+
+  // Real scannable QR code on crisp white rounded card (right-aligned)
+  const memoryQrUrl = buildMemberMemoryUrl(data.passengerName, data.guestProfile);
+  const qrMatrix = createQrMatrix(memoryQrUrl);
+  const qrOuterSize = 96;
+  const qrPad = 7;
+  const qrInnerSize = qrOuterSize - qrPad * 2;
+  const qrX = CARD_X + CARD_W - INNER_PAD - qrOuterSize;
+  const qrY = sy + 2;
+
+  roundRectPath(ctx, qrX, qrY, qrOuterSize, qrOuterSize, 10);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fill();
+  ctx.strokeStyle = `${profile.accentHex}55`;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  const cellSize = qrInnerSize / qrMatrix.size;
+  ctx.fillStyle = '#14241D';
+  for (let r = 0; r < qrMatrix.size; r++) {
+    for (let c = 0; c < qrMatrix.size; c++) {
+      if (qrMatrix.isDark(r, c)) {
+        // Tiny +0.15px overlap prevents anti-alias hairline seams on Retina scaling
+        ctx.fillRect(
+          qrX + qrPad + c * cellSize,
+          qrY + qrPad + r * cellSize,
+          cellSize + 0.15,
+          cellSize + 0.15
+        );
+      }
+    }
+  }
 
   ctx.restore(); // end card clip
 

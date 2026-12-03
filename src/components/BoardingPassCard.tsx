@@ -1,4 +1,4 @@
-import { forwardRef } from 'react';
+import { forwardRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { TrainFront } from 'lucide-react';
 import {
@@ -12,6 +12,7 @@ import {
   RsvpStatus,
   TimeOption,
 } from '../data/eventData';
+import { buildMemberMemoryUrl, createQrMatrix } from '../utils/qrHelper';
 
 interface BoardingPassCardProps {
   passengerName: string;
@@ -39,28 +40,57 @@ const STATUS_META: Record<RsvpStatus, { label: string; bg: string }> = {
   declined: { label: 'HẸN DỊP SAU', bg: '#6E2B2B' },
 };
 
-function BarcodeGraphic({ code }: { code: string }) {
-  const bars: number[] = [];
-  for (let i = 0; i < 38; i++) {
-    const charCode = code.charCodeAt(i % code.length) || 65;
-    bars.push(((charCode + i * 7) % 3) + 1);
-  }
-  let x = 0;
+function MemoryQrGraphic({
+  url,
+  accentHex,
+  label,
+}: {
+  url: string;
+  accentHex: string;
+  label: string;
+}) {
+  const { size, rects } = useMemo(() => {
+    const matrix = createQrMatrix(url);
+    const cells: Array<{ x: number; y: number }> = [];
+    for (let r = 0; r < matrix.size; r++) {
+      for (let c = 0; c < matrix.size; c++) {
+        if (matrix.isDark(r, c)) {
+          cells.push({ x: c, y: r });
+        }
+      }
+    }
+    return { size: matrix.size, rects: cells };
+  }, [url]);
+
+  const quiet = 2;
+  const viewSize = size + quiet * 2;
+
   return (
-    <svg
-      viewBox="0 0 168 36"
-      className="h-8 w-[126px] sm:h-9 sm:w-[168px]"
-      aria-label={`Mã vé ${code}`}
+    <a
+      href={url}
+      title={`Quét hoặc bấm để xem Album Kỷ Niệm của ${label}`}
+      className="group relative block rounded-xl bg-white p-1.5 shadow-sm transition hover:scale-[1.03]"
+      style={{ border: `1.5px solid ${accentHex}45` }}
     >
-      {bars.map((w, idx) => {
-        const currentX = x;
-        x += w + (idx % 2 === 0 ? 1.8 : 2.5);
-        if (currentX > 164) return null;
-        return (
-          <rect key={idx} x={currentX} y={1} width={w} height={34} rx={0.4} fill="#1B2722" />
-        );
-      })}
-    </svg>
+      <svg
+        viewBox={`0 0 ${viewSize} ${viewSize}`}
+        className="h-[78px] w-[78px] sm:h-[84px] sm:w-[84px]"
+        shapeRendering="crispEdges"
+        aria-label={`Mã QR dẫn tới Album Kỷ Niệm của ${label}`}
+      >
+        <rect x={0} y={0} width={viewSize} height={viewSize} fill="#FFFFFF" />
+        {rects.map((cell, idx) => (
+          <rect
+            key={idx}
+            x={cell.x + quiet}
+            y={cell.y + quiet}
+            width={1}
+            height={1}
+            fill="#14241D"
+          />
+        ))}
+      </svg>
+    </a>
   );
 }
 
@@ -88,6 +118,11 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
   ) {
     const profile = guestProfile ?? DEFAULT_GUEST_PROFILE;
     const displayName = passengerName.trim() || 'THÀNH VIÊN KEKE';
+    const qrLabel = guestProfile?.tabLabel ?? (passengerName.trim() || 'Nhóm Keke');
+    const memoryQrUrl = useMemo(
+      () => buildMemberMemoryUrl(passengerName, guestProfile),
+      [passengerName, guestProfile]
+    );
     const chosenActivities = allActivities.filter((a) =>
       selectedActivityIds.includes(a.id)
     );
@@ -395,8 +430,8 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
             </div>
           )}
 
-          <div className="flex items-center justify-between gap-3 pt-1">
-            <div className="space-y-2">
+          <div className="flex items-end justify-between gap-3 pt-1.5">
+            <div className="min-w-0 space-y-2">
               <span
                 className="inline-block rounded px-2 py-0.5 font-mono text-[9px] font-bold tracking-[0.12em] text-[#FAF4E8]"
                 style={{ backgroundColor: statusInfo.bg }}
@@ -416,13 +451,22 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
                   />
                 ))}
               </div>
+              <div className="space-y-0.5">
+                <p className="font-mono text-[9.5px] font-bold tracking-[0.16em] text-[#5B4F3E]">
+                  {bookingCode}
+                </p>
+                <p className="font-mono text-[8.5px] font-semibold tracking-[0.1em] text-[#7B694C] uppercase">
+                  QUÉT QR · KỶ NIỆM {qrLabel}
+                </p>
+              </div>
             </div>
 
-            <div className="flex flex-col items-end">
-              <BarcodeGraphic code={bookingCode} />
-              <span className="mt-0.5 font-mono text-[9px] font-semibold tracking-[0.2em] text-[#5B4F3E]">
-                {bookingCode}
-              </span>
+            <div className="flex shrink-0 flex-col items-end">
+              <MemoryQrGraphic
+                url={memoryQrUrl}
+                accentHex={profile.accentHex}
+                label={qrLabel}
+              />
             </div>
           </div>
         </div>

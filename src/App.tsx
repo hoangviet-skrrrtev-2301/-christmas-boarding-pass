@@ -162,7 +162,12 @@ function getInitialRecipientName(): string {
 export function App() {
   const [showEnvelope, setShowEnvelope] = useState<boolean>(() => {
     const params = new URLSearchParams(window.location.search);
-    return params.get('confirmed') !== '1';
+    return params.get('confirmed') !== '1' && !params.get('memory');
+  });
+
+  const [initialMemoryMember] = useState<string>(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('memory') || '';
   });
 
   const [snowIntensity, setSnowIntensity] = useState<SnowIntensity>('light');
@@ -312,6 +317,20 @@ export function App() {
     if (qSecretMission) setSecretMission(qSecretMission);
     if (qGroupMission) setGroupMission(qGroupMission);
     if (qConfirmed === '1') setIsConfirmed(true);
+
+    // If opened via personalized Boarding Pass QR (?memory=<slug>), jump straight to that member's album
+    const qMemory = params.get('memory');
+    if (qMemory) {
+      const matchedMember = resolveGuestProfile(qMemory);
+      if (matchedMember && !qTo) {
+        setPassengerName(matchedMember.name);
+      }
+      window.setTimeout(() => {
+        document
+          .getElementById('memory-wall')
+          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 260);
+    }
   }, []);
 
   const fetchCrewList = useCallback(async (silent = false) => {
@@ -2587,7 +2606,11 @@ export function App() {
         />
 
         {/* SHARED POST-TRIP PHOTO & NOTE MEMORY WALL */}
-        <MemoryWallSection selectedGuestName={passengerName} onNotify={showToast} />
+        <MemoryWallSection
+          selectedGuestName={passengerName}
+          initialFilterMember={initialMemoryMember}
+          onNotify={showToast}
+        />
 
         <FooterWinterScene />
 

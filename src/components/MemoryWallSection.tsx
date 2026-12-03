@@ -27,6 +27,7 @@ export interface MemoryPost {
 
 interface MemoryWallSectionProps {
   selectedGuestName: string;
+  initialFilterMember?: string;
   onNotify: (message: string) => void;
 }
 
@@ -78,10 +79,18 @@ function formatMemoryDate(iso: string): string {
   }
 }
 
-export function MemoryWallSection({ selectedGuestName, onNotify }: MemoryWallSectionProps) {
+export function MemoryWallSection({
+  selectedGuestName,
+  initialFilterMember,
+  onNotify,
+}: MemoryWallSectionProps) {
   const [memories, setMemories] = useState<MemoryPost[]>(() => loadLocalMemories());
   const [isLoading, setIsLoading] = useState(false);
-  const [filterAuthorKey, setFilterAuthorKey] = useState<string>('all');
+  const [filterAuthorKey, setFilterAuthorKey] = useState<string>(() => {
+    if (!initialFilterMember || initialFilterMember === 'all') return 'all';
+    const profile = resolveGuestProfile(initialFilterMember);
+    return normalizeKey(profile ? profile.name : initialFilterMember);
+  });
   const [visibleCount, setVisibleCount] = useState<number>(INITIAL_VISIBLE_COUNT);
 
   const [showComposer, setShowComposer] = useState(false);
@@ -613,6 +622,36 @@ export function MemoryWallSection({ selectedGuestName, onNotify }: MemoryWallSec
           );
         })}
       </div>
+
+      {/* Active personal album banner when filtered to a specific member (e.g. via QR scan) */}
+      {filterAuthorKey !== 'all' && (() => {
+        const activeProfile = GUEST_PROFILES.find(
+          (p) => normalizeKey(p.name) === filterAuthorKey
+        );
+        return (
+          <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D8B162]/35 bg-[#D8B162]/[0.07] px-3.5 py-2.5 text-xs">
+            <div className="flex min-w-0 items-center gap-2">
+              <span
+                className="h-2.5 w-2.5 shrink-0 rounded-full"
+                style={{ backgroundColor: activeProfile?.accentHex ?? '#D8B162' }}
+              />
+              <span className="truncate text-[#FAF4E8]">
+                Đang xem Góc Kỷ Niệm của{' '}
+                <strong className="text-[#F5D692]">
+                  {activeProfile?.name ?? initialFilterMember ?? 'Thành viên'}
+                </strong>
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setFilterAuthorKey('all')}
+              className="shrink-0 font-semibold text-[#D8B162] underline-offset-4 hover:underline"
+            >
+              Xem tất cả cả nhóm
+            </button>
+          </div>
+        );
+      })()}
 
       {/* Compact 2-Column Mobile / 3-4 Column Desktop Gallery Grid */}
       {filteredMemories.length === 0 ? (
