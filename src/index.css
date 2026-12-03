@@ -92,9 +92,53 @@
   will-change: transform, opacity;
 }
 
+@keyframes gold-foil-sweep {
+  0% {
+    transform: translate3d(-120%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.9;
+  }
+  55% {
+    transform: translate3d(240%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(240%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+.animate-gold-foil-sweep {
+  animation: gold-foil-sweep 3.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes header-foil-glint {
+  0% {
+    transform: translate3d(-140%, 0, 0) skewX(-24deg);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.35;
+  }
+  100% {
+    transform: translate3d(260%, 0, 0) skewX(-24deg);
+    opacity: 0;
+  }
+}
+
+.animate-header-foil-glint {
+  animation: header-foil-glint 1.35s cubic-bezier(0.22, 1, 0.36, 1) 1 forwards;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-fairy-bulb,
-  .animate-santa-glide {
+  .animate-santa-glide,
+  .animate-gold-foil-sweep,
+  .animate-header-foil-glint {
     animation: none;
   }
 }

@@ -37,6 +37,7 @@ import {
   FooterWinterScene,
   SantaSleighFlyby,
   SectionDivider,
+  TimeOfDaySkyBackdrop,
 } from './components/ChristmasDecor';
 import { TicketTiltFrame } from './components/TicketTiltFrame';
 import {
@@ -70,6 +71,7 @@ import {
 } from './data/eventData';
 import { musicBox } from './utils/musicBox';
 import { renderBoardingPassPng } from './utils/exportTicketPng';
+import { getTimeOfDayAtmosphere } from './utils/timeOfDay';
 import {
   computeGroupVoteSummary,
   computeUltimateVoteSummary,
@@ -222,6 +224,9 @@ export function App() {
   const [showSecretSantaModal, setShowSecretSantaModal] = useState(false);
   const [showSpinWheelModal, setShowSpinWheelModal] = useState(false);
   const [isLockedFormExpanded, setIsLockedFormExpanded] = useState(false);
+  const [isBatchDownloading, setIsBatchDownloading] = useState(false);
+  const [batchProgress, setBatchProgress] = useState('');
+  const timeAtmosphere = useMemo(() => getTimeOfDayAtmosphere(), []);
 
   const [crewList, setCrewList] = useState<CrewCheckIn[]>(() => loadLocalCrew());
   const [isUltimateRevealed, setIsUltimateRevealed] = useState<boolean>(
@@ -1034,6 +1039,85 @@ export function App() {
     }
   };
 
+  // Admin-only batch export: downloads unified 1240x2000px print-ready PNGs for all checked-in members
+  const handleBatchDownloadPrintTickets = async () => {
+    if (!isAdmin || crewList.length === 0 || isBatchDownloading) return;
+    setIsBatchDownloading(true);
+    try {
+      const sortedCrew = [...crewList].sort(
+        (a, b) => (a.submissionOrder ?? 99) - (b.submissionOrder ?? 99)
+      );
+      for (let i = 0; i < sortedCrew.length; i++) {
+        const member = sortedCrew[i];
+        setBatchProgress(`${i + 1}/${sortedCrew.length}`);
+        const memberProfile = resolveGuestProfile(member.name);
+        const memberTime =
+          TIME_OPTIONS.find((t) => t.id === member.timeId) ?? TIME_OPTIONS[0];
+        const memberLocations = allLocations.filter((l) =>
+          member.locationIds.includes(l.id)
+        );
+        let primaryMission = member.mission || '';
+        let secondMission = '';
+        if (primaryMission.includes(' + ')) {
+          const [first, ...rest] = primaryMission.split(' + ');
+          primaryMission = first;
+          secondMission = rest.join(' + ');
+        }
+        const memberCode = `KEKE-${memberTime.gate}-${member.name
+          .trim()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-zA-Z0-9]/g, '')
+          .slice(0, 4)
+          .toUpperCase() || 'VIP'}26`;
+
+        const dataUrl = await renderBoardingPassPng({
+          passengerName: member.name,
+          guestProfile: memberProfile,
+          selectedTime: memberTime,
+          customTime: member.customTime || memberTime.defaultTime,
+          selectedLocations: memberLocations,
+          selectedActivityIds: member.activityIds.includes(LOCKED_ACTIVITY_ID)
+            ? member.activityIds
+            : [LOCKED_ACTIVITY_ID, ...member.activityIds],
+          allActivities,
+          status: member.status,
+          wishlist: member.wishlist || '',
+          note: member.note || '',
+          mission: primaryMission,
+          bonusMission: secondMission || undefined,
+          secretMission: member.secretMission || undefined,
+          groupMission: member.groupMission || GROUP_MISSIONS[0],
+          isConfirmed: true,
+          bookingCode: memberCode,
+        });
+
+        const slug = (memberProfile?.tabLabel ?? member.name)
+          .trim()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-zA-Z0-9]+/g, '-')
+          .toLowerCase();
+        const link = document.createElement('a');
+        link.download = `ve-in-${String(i + 1).padStart(2, '0')}-${slug}.png`;
+        link.href = dataUrl;
+        link.click();
+
+        if (i < sortedCrew.length - 1) {
+          await new Promise((resolve) => window.setTimeout(resolve, 280));
+        }
+      }
+      showToast(
+        `Đã tải trọn bộ ${sortedCrew.length} vé chuẩn in (1240×2000px)!`
+      );
+    } catch {
+      showToast('Có lỗi khi xuất bộ vé, bạn thử lại nhé');
+    } finally {
+      setIsBatchDownloading(false);
+      setBatchProgress('');
+    }
+  };
+
   const handlePreviewCrewMember = (member: CrewCheckIn) => {
     setPassengerName(member.name);
     setStatus(member.status);
@@ -1368,7 +1452,7 @@ export function App() {
             summary={groupSummary}
             ultimateSummary={ultimateSummary}
             suggestions={venueSuggestions}
-            onDeleteSuggestion={(s) => void handleDeleteSuggestion(s)}
+            onDeleteSuggestion={isAdmin ? (s) => void handleDeleteSuggestion(s) : undefined}
             initialTab={summaryInitialTab}
             onClose={() => setShowSummaryModal(false)}
           />
@@ -1431,6 +1515,13 @@ export function App() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Subtle time-of-day atmospheric sky tint (morning / afternoon / evening / late-night) */}
+      <TimeOfDaySkyBackdrop
+        skyGradient={timeAtmosphere.skyGradient}
+        showStars={timeAtmosphere.showStars}
+        showCrescent={timeAtmosphere.showCrescent}
+      />
 
       {/* Subtle ambient top glow tinted softly to selected guest's theme */}
       <div
@@ -1545,6 +1636,9 @@ export function App() {
           </h1>
           <p className="mt-3 text-xs leading-relaxed text-[#A8C0B4] sm:mt-3.5 sm:text-base">
             {guestProfile ? guestProfile.greeting : EVENT_CONFIG.heroSubheadline}
+          </p>
+          <p className="mt-2 font-mono text-[10.5px] tracking-wide text-[#D8B162]/85 sm:text-xs">
+            {timeAtmosphere.getGreeting(guestProfile?.tabLabel ?? (passengerName.trim() || undefined))}
           </p>
 
           <div className="mt-6 flex flex-col items-center gap-4">
@@ -2377,14 +2471,30 @@ export function App() {
                 <span>Vòng quay</span>
               </button>
               {isAdmin && crewList.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => void handleClearAllCrew()}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-xs font-medium text-[#C5A4A4] transition hover:border-rose-400/40 hover:text-rose-200"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  <span>Xóa tất cả</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void handleBatchDownloadPrintTickets()}
+                    disabled={isBatchDownloading}
+                    title="Tải trọn bộ vé PNG chuẩn in 1240×2000px của tất cả thành viên đã chốt"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#D8B162]/45 bg-[#D8B162]/15 px-3.5 py-1.5 text-xs font-semibold text-[#F5D692] transition hover:bg-[#D8B162]/25 disabled:opacity-60"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>
+                      {isBatchDownloading
+                        ? `Đang xuất ${batchProgress}...`
+                        : `Tải bộ vé in (${crewList.length})`}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleClearAllCrew()}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-xs font-medium text-[#C5A4A4] transition hover:border-rose-400/40 hover:text-rose-200"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>Xóa tất cả</span>
+                  </button>
+                </>
               )}
               <button
                 type="button"
@@ -2635,6 +2745,7 @@ export function App() {
         <WishlistNotesWall
           crewList={crewList}
           selectedGuestName={passengerName}
+          isAdmin={isAdmin}
           onOpenSecretSanta={() => setShowSecretSantaModal(true)}
           onNotify={showToast}
         />
@@ -2645,6 +2756,7 @@ export function App() {
         <MemoryWallSection
           selectedGuestName={passengerName}
           initialFilterMember={initialMemoryMember}
+          isAdmin={isAdmin}
           onNotify={showToast}
         />
 

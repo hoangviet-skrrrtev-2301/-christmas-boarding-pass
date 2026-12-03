@@ -35,6 +35,7 @@ interface UnifiedNoteCard {
 interface WishlistNotesWallProps {
   crewList: CrewCheckIn[];
   selectedGuestName: string;
+  isAdmin?: boolean;
   onOpenSecretSanta: () => void;
   onNotify: (message: string) => void;
 }
@@ -105,6 +106,7 @@ const TAPE_TILTS = [
 export function WishlistNotesWall({
   crewList,
   selectedGuestName,
+  isAdmin = false,
   onOpenSecretSanta,
   onNotify,
 }: WishlistNotesWallProps) {
@@ -526,16 +528,16 @@ export function WishlistNotesWall({
                           <span className="rounded bg-[#E9DAB9] px-1 py-0.5 font-mono text-[7.5px] font-bold text-[#7A643F] uppercase sm:px-1.5 sm:text-[8.5px]">
                             Trên vé
                           </span>
-                        ) : (
+                        ) : isAdmin ? (
                           <button
                             type="button"
                             onClick={() => void handleDeleteFreeNote(card)}
-                            title="Xóa tờ note này"
+                            title="Xóa tờ note này (Admin)"
                             className="rounded p-0.5 text-[#99825E] transition hover:bg-rose-500/15 hover:text-rose-700 sm:p-1"
                           >
                             <Trash2 className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                           </button>
-                        )}
+                        ) : null}
                       </div>
                     </div>
 

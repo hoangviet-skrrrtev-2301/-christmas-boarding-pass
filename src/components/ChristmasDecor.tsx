@@ -678,3 +678,62 @@ export function SectionDivider() {
     </div>
   );
 }
+
+interface TimeOfDaySkyBackdropProps {
+  skyGradient: string;
+  showStars: boolean;
+  showCrescent: boolean;
+}
+
+/** Delicate, zero-clutter atmospheric sky layer that adapts subtly to morning / afternoon / evening / late-night */
+export function TimeOfDaySkyBackdrop({
+  skyGradient,
+  showStars,
+  showCrescent,
+}: TimeOfDaySkyBackdropProps) {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-x-0 top-0 z-[1] h-[420px] overflow-hidden select-none sm:h-[520px]"
+    >
+      <div className="h-full w-full" style={{ background: skyGradient }} />
+
+      {showStars && (
+        <svg
+          viewBox="0 0 1200 320"
+          preserveAspectRatio="xMidYMin slice"
+          className="absolute inset-0 h-full w-full opacity-55"
+        >
+          {[
+            [110, 68, 1.3],
+            [240, 110, 1.0],
+            [380, 52, 1.5],
+            [520, 92, 1.1],
+            [690, 60, 1.4],
+            [840, 108, 1.0],
+            [970, 56, 1.5],
+            [1095, 96, 1.2],
+            [165, 165, 0.9],
+            [1035, 162, 1.0],
+          ].map(([cx, cy, r], i) => (
+            <circle key={i} cx={cx} cy={cy} r={r} fill="#F5E2B8" opacity={i % 2 === 0 ? 0.75 : 0.45} />
+          ))}
+        </svg>
+      )}
+
+      {showCrescent && (
+        <svg
+          width="36"
+          height="36"
+          viewBox="0 0 36 36"
+          className="absolute top-20 right-6 text-[#F5D692]/35 sm:top-24 sm:right-14"
+        >
+          <path
+            d="M24 23.2A11.5 11.5 0 0 1 12.8 12c0-2.8 1-5.3 2.7-7.3A12 12 0 1 0 31.3 20.5a11.4 11.4 0 0 1-7.3 2.7Z"
+            fill="currentColor"
+          />
+        </svg>
+      )}
+    </div>
+  );
+}

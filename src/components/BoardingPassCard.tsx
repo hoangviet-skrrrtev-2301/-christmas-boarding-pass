@@ -145,10 +145,16 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
       >
         {/* Personalized Accent Header */}
         <div
-          className="flex items-center justify-between gap-2 px-4 py-3.5 text-[#FAF4E8] transition-colors duration-300 sm:px-5"
+          className="relative flex items-center justify-between gap-2 overflow-hidden px-4 py-3.5 text-[#FAF4E8] transition-colors duration-300 sm:px-5"
           style={{ backgroundColor: profile.accentHex }}
         >
-          <div className="min-w-0">
+          {isConfirmed && (
+            <span
+              aria-hidden="true"
+              className="animate-header-foil-glint pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-[#FFF3C4]/55 to-transparent"
+            />
+          )}
+          <div className="relative z-10 min-w-0">
             <p className="truncate font-mono text-[9px] font-semibold tracking-[0.16em] text-[#F5D692] uppercase sm:tracking-[0.2em]">
               {profile.ticketClass}
             </p>
@@ -156,7 +162,7 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
               {EVENT_CONFIG.brandName} · {EVENT_CONFIG.hostName.toUpperCase()}
             </p>
           </div>
-          <div className="shrink-0 text-right font-mono">
+          <div className="relative z-10 shrink-0 text-right font-mono">
             <p className="text-[9px] tracking-[0.16em] text-white/75 uppercase">TRAIN</p>
             <p className="text-xs font-bold tracking-wider text-white">
               {EVENT_CONFIG.flightNumber}
@@ -164,7 +170,15 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
           </div>
         </div>
 
-        <div className="h-1 w-full bg-gradient-to-r from-[#B8893A] via-[#F2D58E] to-[#B8893A]" />
+        {/* Gold foil divider stripe with subtle shimmer sweep when confirmed */}
+        <div className="relative h-1 w-full overflow-hidden bg-gradient-to-r from-[#B8893A] via-[#F2D58E] to-[#B8893A]">
+          {isConfirmed && (
+            <span
+              aria-hidden="true"
+              className="animate-gold-foil-sweep pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-[#FFF9E2] to-transparent"
+            />
+          )}
+        </div>
 
         {/* Body */}
         <div className="relative px-4 pt-4 pb-5 sm:px-5 sm:pt-5">
@@ -344,17 +358,31 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
             </div>
           )}
 
-          {/* Confirmed Ink Stamp */}
+          {/* Confirmed Tactile Railway Ink Stamp */}
           <AnimatePresence>
             {isConfirmed && (
               <motion.div
-                initial={{ scale: 1.8, opacity: 0, rotate: -24 }}
+                initial={{ scale: 2.15, opacity: 0, rotate: -26 }}
                 animate={{ scale: 1, opacity: 1, rotate: -11 }}
                 exit={{ scale: 0.85, opacity: 0 }}
-                transition={{ type: 'spring', stiffness: 320, damping: 18 }}
+                transition={{ type: 'spring', stiffness: 360, damping: 16, mass: 0.8 }}
                 style={{ borderColor: profile.accentHex, color: profile.accentHex }}
-                className="pointer-events-none absolute right-4 bottom-3 flex h-20 w-20 flex-col items-center justify-center rounded-full border-2 border-dashed bg-[#FAF4E8]/92"
+                className="pointer-events-none absolute right-4 bottom-3 flex h-20 w-20 flex-col items-center justify-center rounded-full border-2 border-dashed bg-[#FAF4E8]/92 shadow-[0_2px_10px_rgba(0,0,0,0.08)]"
               >
+                {/* One-shot subtle ink shockwave on stamp punch */}
+                <motion.span
+                  aria-hidden="true"
+                  initial={{ scale: 0.72, opacity: 0.6 }}
+                  animate={{ scale: 1.42, opacity: 0 }}
+                  transition={{ duration: 0.55, ease: 'easeOut' }}
+                  style={{ borderColor: profile.accentHex }}
+                  className="pointer-events-none absolute inset-0 rounded-full border-2"
+                />
+                <span
+                  aria-hidden="true"
+                  style={{ borderColor: `${profile.accentHex}55` }}
+                  className="pointer-events-none absolute inset-1 rounded-full border"
+                />
                 <span className="font-mono text-[9px] font-extrabold tracking-[0.14em]">
                   CONFIRMED
                 </span>
