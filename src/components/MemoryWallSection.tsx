@@ -31,7 +31,7 @@ interface MemoryWallSectionProps {
 }
 
 const LOCAL_MEMORIES_KEY = 'xmas-express-keke-2026-v2-memories';
-const MAX_PHOTOS_PER_MEMBER = 10;
+const MAX_PHOTOS_PER_MEMBER = 15;
 const INITIAL_VISIBLE_COUNT = 8;
 const LOAD_MORE_STEP = 12;
 

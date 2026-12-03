@@ -2,13 +2,13 @@
 // Shared Christmas Memory Wall (Photos + Notes) persisted in Redis/KV:
 // - Stores tiny metadata in a Redis Hash and each compressed image in its own Redis key
 // - Streams images cleanly as cached binary via GET /api/memories?img=<id>
-// - Enforces a strict limit of MAX_PHOTOS_PER_MEMBER (10 photos/person)
+// - Enforces a strict limit of MAX_PHOTOS_PER_MEMBER (15 photos/person)
 
 import Redis from 'ioredis';
 
 const META_KEY = 'xmas-express-keke-2026:v2:memories:meta';
 const IMG_PREFIX = 'xmas-express-keke-2026:v2:memories:img:';
-const MAX_PHOTOS_PER_MEMBER = 10;
+const MAX_PHOTOS_PER_MEMBER = 15;
 const MAX_TEXT_NOTES_PER_MEMBER = 10;
 const MAX_IMAGE_BASE64_CHARS = 380000; // ~280KB binary ceiling (compressed client-side to ~60-110KB)
 

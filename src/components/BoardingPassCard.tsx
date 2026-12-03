@@ -22,6 +22,7 @@ interface BoardingPassCardProps {
   selectedActivityIds: string[];
   allActivities?: ActivityOption[];
   status: RsvpStatus;
+  wishlist?: string;
   note: string;
   mission: string;
   bonusMission?: string;
@@ -74,6 +75,7 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
       selectedActivityIds,
       allActivities = ACTIVITY_OPTIONS,
       status,
+      wishlist = '',
       note,
       mission,
       bonusMission,
@@ -270,11 +272,41 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
             </div>
           </div>
 
-          {/* Note */}
-          {note.trim() && (
-            <p className="mt-3 rounded-xl bg-[#F2E8D5] px-3 py-2 text-xs italic text-[#2B3932]">
-              “{note.trim()}”
-            </p>
+          {/* Dedicated Stationery Note Block for Wishlist & Personal Message */}
+          {(wishlist.trim() || note.trim()) && (
+            <div
+              className="relative mt-3.5 overflow-hidden rounded-xl border border-[#DFC9A1] bg-[#FDF7E8] px-3.5 py-2.5 shadow-[0_2px_8px_rgba(65,45,15,0.06)]"
+              style={{ borderLeftWidth: '3.5px', borderLeftColor: profile.accentHex }}
+            >
+              {wishlist.trim() && (
+                <div>
+                  <p
+                    className="font-mono text-[8.5px] font-bold tracking-[0.16em] uppercase"
+                    style={{ color: profile.accentHex }}
+                  >
+                    WISHLIST GIÁNG SINH
+                  </p>
+                  <p className="mt-0.5 text-[11.5px] leading-snug font-semibold text-[#232018]">
+                    {wishlist.trim()}
+                  </p>
+                </div>
+              )}
+
+              {note.trim() && (
+                <div
+                  className={
+                    wishlist.trim() ? 'mt-2 border-t border-dashed border-[#DEC9A2] pt-2' : ''
+                  }
+                >
+                  <p className="font-mono text-[8.5px] font-bold tracking-[0.16em] text-[#7D6947] uppercase">
+                    LỜI NHẮN GỬI NHÓM KEKE
+                  </p>
+                  <p className="mt-0.5 font-serif text-xs leading-snug italic text-[#2B3932]">
+                    “{note.trim()}”
+                  </p>
+                </div>
+              )}
+            </div>
           )}
 
           {/* Confirmed Ink Stamp */}

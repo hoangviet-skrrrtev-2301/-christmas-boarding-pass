@@ -957,6 +957,7 @@ export function App() {
         selectedActivityIds,
         allActivities,
         status,
+        wishlist,
         note,
         mission,
         bonusMission,
@@ -2258,6 +2259,7 @@ export function App() {
                 selectedActivityIds={selectedActivityIds}
                 allActivities={allActivities}
                 status={status}
+                wishlist={wishlist}
                 note={note}
                 mission={mission}
                 bonusMission={bonusMission}
@@ -2575,6 +2577,114 @@ export function App() {
             </div>
           )}
         </section>
+
+        {/* DEDICATED WISHLIST & PERSONAL NOTES BOARD (Stationery Note Cards) */}
+        {(() => {
+          const membersWithNotes = crewList.filter(
+            (m) => Boolean(m.wishlist?.trim()) || Boolean(m.note?.trim())
+          );
+          const tilts = ['-rotate-1', 'rotate-[0.8deg]', '-rotate-[0.6deg]', 'rotate-1', '-rotate-[0.8deg]', 'rotate-[0.5deg]'];
+
+          return (
+            <div className="mt-16 border-t border-white/10 pt-10 sm:mt-20 sm:pt-12">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <span className="font-mono text-[10.5px] font-semibold tracking-[0.18em] text-[#D8B162] uppercase">
+                    SECRET SANTA &amp; LỜI NHẮN NOEL
+                  </span>
+                  <h2 className="mt-1 font-serif text-xl font-bold text-[#FAF4E8] sm:text-2xl">
+                    Góc Wishlist &amp; Lời Nhắn Nhóm Keke
+                  </h2>
+                  <p className="mt-1 text-xs text-[#8AA698]">
+                    Nơi lưu lại điều ước Giáng sinh và đôi dòng nhắn nhủ của từng thành viên
+                  </p>
+                </div>
+                {membersWithNotes.length > 0 && (
+                  <span className="font-mono text-[11px] font-semibold text-[#D8B162]">
+                    {membersWithNotes.length} TỜ NOTE
+                  </span>
+                )}
+              </div>
+
+              {membersWithNotes.length === 0 ? (
+                <div className="mt-5 rounded-2xl border border-dashed border-[#D8B162]/25 bg-white/[0.02] px-6 py-9 text-center">
+                  <p className="text-xs leading-relaxed text-[#9BB4A7] sm:text-sm">
+                    Chưa có tờ note nào được ghim — điền{' '}
+                    <span className="font-semibold text-[#FAF4E8]">Wishlist</span> hoặc{' '}
+                    <span className="font-semibold text-[#FAF4E8]">Lời nhắn</span> ở Mục 5 khi chốt
+                    vé để xuất hiện tại đây nhé.
+                  </p>
+                </div>
+              ) : (
+                <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {membersWithNotes.map((member, idx) => {
+                    const profile = resolveGuestProfile(member.name);
+                    const accent = profile?.accentHex ?? '#A62626';
+                    const tiltClass = tilts[idx % tilts.length];
+                    return (
+                      <div
+                        key={member.id}
+                        className={`relative rounded-xl border border-[#DFC9A1]/85 bg-gradient-to-b from-[#FFFDF7] to-[#F6EBD4] p-4 pt-5 text-[#1E2420] shadow-[0_14px_30px_-14px_rgba(0,0,0,0.75)] transition-transform duration-300 hover:rotate-0 hover:-translate-y-0.5 ${tiltClass}`}
+                      >
+                        {/* Delicate translucent paper tape at top center */}
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute -top-2 left-1/2 h-4 w-14 -translate-x-1/2 rotate-[-1.5deg] rounded-[2px] border border-white/30 bg-[#E9D7B1]/85 shadow-sm"
+                        />
+
+                        {/* Author header */}
+                        <div className="flex items-center justify-between gap-2 border-b border-dashed border-[#D7C098] pb-2.5">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span
+                              className="h-2.5 w-2.5 shrink-0 rounded-full"
+                              style={{ backgroundColor: accent }}
+                            />
+                            <p className="truncate text-xs font-extrabold text-[#182620]">
+                              {member.name}
+                            </p>
+                          </div>
+                          <span className="shrink-0 font-mono text-[9.5px] font-semibold text-[#8A7553]">
+                            NOTE #{idx + 1}
+                          </span>
+                        </div>
+
+                        <div className="mt-3 space-y-2.5">
+                          {member.wishlist?.trim() && (
+                            <div
+                              className="rounded-lg bg-[#F1E4C9]/75 px-3 py-2"
+                              style={{ borderLeft: `3px solid ${accent}` }}
+                            >
+                              <p
+                                className="font-mono text-[8.5px] font-bold tracking-[0.16em] uppercase"
+                                style={{ color: accent }}
+                              >
+                                WISHLIST GIÁNG SINH
+                              </p>
+                              <p className="mt-0.5 text-xs leading-relaxed font-semibold text-[#231E15]">
+                                {member.wishlist.trim()}
+                              </p>
+                            </div>
+                          )}
+
+                          {member.note?.trim() && (
+                            <div className="px-0.5">
+                              <p className="font-mono text-[8.5px] font-bold tracking-[0.16em] text-[#836F4D] uppercase">
+                                LỜI NHẮN
+                              </p>
+                              <p className="mt-1 font-serif text-[13px] leading-relaxed italic text-[#2B3730]">
+                                “{member.note.trim()}”
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {/* SHARED POST-TRIP PHOTO & NOTE MEMORY WALL */}
         <MemoryWallSection selectedGuestName={passengerName} onNotify={showToast} />

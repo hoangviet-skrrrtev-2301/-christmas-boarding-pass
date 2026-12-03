@@ -19,6 +19,7 @@ export interface ExportTicketData {
   selectedActivityIds: string[];
   allActivities?: ActivityOption[];
   status: RsvpStatus;
+  wishlist?: string;
   note: string;
   mission: string;
   bonusMission?: string;
@@ -149,12 +150,25 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
   }
   const actRowsH = chosenActivities.length > 0 ? py + pillH : 22;
 
-  // Optional note
+  // Optional Wishlist & Note stationery card
+  mctx.font = '600 12.5px "Be Vietnam Pro", sans-serif';
+  const wishlistLines = data.wishlist?.trim()
+    ? wrapText(mctx, data.wishlist.trim(), CONTENT_W - 30)
+    : [];
   mctx.font = 'italic 13px "Be Vietnam Pro", sans-serif';
   const noteLines = data.note.trim()
-    ? wrapText(mctx, `“${data.note.trim()}”`, CONTENT_W - 26)
+    ? wrapText(mctx, `“${data.note.trim()}”`, CONTENT_W - 30)
     : [];
-  const noteBoxH = noteLines.length > 0 ? 18 + noteLines.length * 19 : 0;
+  const hasWishlist = wishlistLines.length > 0;
+  const hasNote = noteLines.length > 0;
+  const noteBoxH =
+    hasWishlist || hasNote
+      ? 14 +
+        (hasWishlist ? 16 + wishlistLines.length * 18 : 0) +
+        (hasWishlist && hasNote ? 14 : 0) +
+        (hasNote ? 16 + noteLines.length * 18 : 0) +
+        10
+      : 0;
 
   // Personal + bonus mission
   mctx.font = '500 12.5px "Be Vietnam Pro", sans-serif';
@@ -492,17 +506,62 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
 
   y = pillsStartY + actRowsH;
 
-  // Optional Note
-  if (noteLines.length > 0) {
+  // Optional Wishlist & Note Stationery Card
+  if (noteBoxH > 0) {
     y += 16;
     roundRectPath(ctx, CARD_X + INNER_PAD, y, CONTENT_W, noteBoxH, 12);
-    ctx.fillStyle = '#F2E8D5';
+    ctx.fillStyle = '#FDF7E8';
     ctx.fill();
-    ctx.fillStyle = '#2B3932';
-    ctx.font = 'italic 13px "Be Vietnam Pro", sans-serif';
-    noteLines.forEach((line, idx) => {
-      ctx.fillText(line, CARD_X + INNER_PAD + 13, y + 21 + idx * 19);
-    });
+    ctx.strokeStyle = '#DFC9A1';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Left accent ribbon matching guest color
+    ctx.save();
+    roundRectPath(ctx, CARD_X + INNER_PAD, y, 4.5, noteBoxH, 3);
+    ctx.fillStyle = profile.accentHex;
+    ctx.fill();
+    ctx.restore();
+
+    let ny = y + 18;
+    if (hasWishlist) {
+      ctx.fillStyle = profile.accentHex;
+      ctx.font = '700 9px "JetBrains Mono", monospace';
+      ctx.fillText('WISHLIST GIÁNG SINH', CARD_X + INNER_PAD + 15, ny);
+      ny += 16;
+      ctx.fillStyle = '#232018';
+      ctx.font = '600 12.5px "Be Vietnam Pro", sans-serif';
+      wishlistLines.forEach((line, idx) => {
+        ctx.fillText(line, CARD_X + INNER_PAD + 15, ny + idx * 18);
+      });
+      ny += wishlistLines.length * 18;
+    }
+
+    if (hasWishlist && hasNote) {
+      ny += 4;
+      ctx.save();
+      ctx.strokeStyle = '#DEC9A2';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(CARD_X + INNER_PAD + 15, ny);
+      ctx.lineTo(CARD_X + CARD_W - INNER_PAD - 14, ny);
+      ctx.stroke();
+      ctx.restore();
+      ny += 14;
+    }
+
+    if (hasNote) {
+      ctx.fillStyle = '#7D6947';
+      ctx.font = '700 9px "JetBrains Mono", monospace';
+      ctx.fillText('LỜI NHẮN GỬI NHÓM KEKE', CARD_X + INNER_PAD + 15, ny);
+      ny += 16;
+      ctx.fillStyle = '#2B3932';
+      ctx.font = 'italic 13px "Be Vietnam Pro", sans-serif';
+      noteLines.forEach((line, idx) => {
+        ctx.fillText(line, CARD_X + INNER_PAD + 15, ny + idx * 18);
+      });
+    }
   }
 
   // Confirmed Circular Stamp
