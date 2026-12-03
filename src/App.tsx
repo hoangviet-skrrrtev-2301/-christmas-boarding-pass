@@ -2067,6 +2067,11 @@ export function App() {
                     onClick={() => {
                       if (isVoteLocked) return;
                       setStatus(opt.id);
+                      if (opt.id === 'online' || opt.id === 'declined') {
+                        setSelectedActivityIds((prev) =>
+                          prev.filter((id) => id !== 'secret-santa')
+                        );
+                      }
                       setIsConfirmed(false);
                     }}
                     className={`min-h-[40px] rounded-full border px-3.5 py-2 text-center text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-55 sm:min-h-0 sm:px-4 ${

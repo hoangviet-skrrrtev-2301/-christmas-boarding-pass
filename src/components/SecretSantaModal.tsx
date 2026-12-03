@@ -362,9 +362,8 @@ export function SecretSantaModal({
               </div>
 
               <p className="text-xs leading-relaxed text-[#A7C0B3]">
-                Hệ thống tự động ghép vòng tròn ngẫu nhiên chỉ giữa những thành viên chọn hoạt động{' '}
-                <strong className="text-[#FAF4E8]">Đổi quà Secret Santa</strong> (dù 5 người hay đủ
-                6 người đều hoạt động chuẩn, đảm bảo không ai tự bốc trúng mình).
+                Hệ thống tự động ghép vòng tròn ngẫu nhiên giữa các thành viên chọn hoạt động{' '}
+                <strong className="text-[#FAF4E8]">Đổi quà Secret Santa</strong>.
               </p>
 
               {canDrawNow ? (
