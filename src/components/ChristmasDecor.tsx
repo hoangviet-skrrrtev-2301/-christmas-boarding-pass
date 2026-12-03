@@ -280,7 +280,17 @@ export function FairyLightsBar({ className = '' }: { className?: string }) {
   );
 }
 
-/** Shared hook for auto-talking + tap-to-hop Snowman Easter Egg */
+function pickRandomQuoteIdx(currentIdx: number): number {
+  const total = SNOWMAN_QUOTES.length;
+  if (total <= 1) return 0;
+  let next = Math.floor(Math.random() * total);
+  if (next === currentIdx) {
+    next = (currentIdx + 1 + Math.floor(Math.random() * (total - 1))) % total;
+  }
+  return next;
+}
+
+/** Shared hook for auto-talking + tap-to-hop Snowman Easter Egg (random non-repeating quotes) */
 function useTalkingSnowman() {
   const [quoteIdx, setQuoteIdx] = useState(() =>
     Math.floor(Math.random() * SNOWMAN_QUOTES.length)
@@ -292,7 +302,7 @@ function useTalkingSnowman() {
     const interval = window.setInterval(() => {
       setVisible(false);
       window.setTimeout(() => {
-        setQuoteIdx((prev) => (prev + 1) % SNOWMAN_QUOTES.length);
+        setQuoteIdx((prev) => pickRandomQuoteIdx(prev));
         setVisible(true);
       }, 450);
     }, 6800);
@@ -302,7 +312,7 @@ function useTalkingSnowman() {
   const handleTap = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
     setHopKey((k) => k + 1);
-    setQuoteIdx((prev) => (prev + 1) % SNOWMAN_QUOTES.length);
+    setQuoteIdx((prev) => pickRandomQuoteIdx(prev));
     setVisible(true);
     musicBox.playSnowmanPop();
 

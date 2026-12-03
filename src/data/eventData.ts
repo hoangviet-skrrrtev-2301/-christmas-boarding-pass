@@ -259,6 +259,17 @@ export const SNOWMAN_QUOTES: string[] = [
   'Chúc Bé Xoài một mùa Noel thật ấm áp!',
   'Ông già Noel đang bay qua kia kìa!',
   'Mèo Cam, 그 사람이 돌아왔어!',
+  'Chuyến tàu Nhóm Keke sắp lăn bánh rồi, ai chưa chốt vé nhớ lên toa nhanh nhé!',
+  'Bí mật nha: có người đã lén soi Wishlist từ hôm qua rồi đấy!',
+  'Hôm nay diện Đỏ, Xanh thông hay Kem để lên hình đỉnh nhất nào?',
+  'Trời Hà Nội lạnh thế này, đi ăn nóng rồi làm thêm chầu cà phê là chuẩn bài!',
+  'Ai tới muộn nhất có khi phải tạo dáng mở màn Photobooth cho cả nhóm đấy!',
+  'Bật mí: bấm vào từng quả châu trên cây thông có tiếng chuông Giáng sinh đó!',
+  'Ông già Noel bảo năm nay cả 6 thành viên Nhóm Keke đều vào danh sách ngoan hết!',
+  'Đừng quên quét mã QR trên vé để lưu lại album kỷ niệm Giáng sinh 2026 nhé!',
+  'Cẩn thận nha, chạm vào mình nhiều quá là mình tung tuyết lên đầu bạn đấy!',
+  'Hôm nay ai bốc trúng thử thách khó nhất? Yên tâm, cả nhóm cổ vũ nhiệt tình!',
+  'Chúc Nhóm Keke một mùa Giáng sinh 2026 thật ấm áp và thật nhiều tiếng cười!',
 ];
 
 export const GROUP_MISSIONS: string[] = [
