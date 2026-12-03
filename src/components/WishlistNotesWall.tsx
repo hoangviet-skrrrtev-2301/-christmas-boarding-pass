@@ -83,15 +83,6 @@ function saveLocalNotes(list: FreeNoteEntry[]) {
   }
 }
 
-const CARD_TILTS = [
-  'sm:-rotate-[0.8deg]',
-  'sm:rotate-[0.7deg]',
-  'sm:-rotate-[0.5deg]',
-  'sm:rotate-[0.8deg]',
-  'sm:-rotate-[0.6deg]',
-  'sm:rotate-[0.5deg]',
-];
-
 export function WishlistNotesWall({
   crewList,
   selectedGuestName,
@@ -352,13 +343,13 @@ export function WishlistNotesWall({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full items-center gap-2 sm:w-auto">
           <button
             type="button"
             onClick={() => void fetchFreeNotes(false)}
             disabled={isRefreshing}
             aria-label="Làm mới bảng note"
-            className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-[#C5D8CE] transition hover:border-white/25 hover:text-white disabled:opacity-60"
+            className="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-[#C5D8CE] transition hover:border-white/25 hover:text-white disabled:opacity-60"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
             <span className="hidden sm:inline">Làm mới</span>
@@ -367,19 +358,23 @@ export function WishlistNotesWall({
           <button
             type="button"
             onClick={onOpenSecretSanta}
-            className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border border-[#D8B162]/45 bg-[#D8B162]/12 px-3.5 py-1.5 text-xs font-semibold text-[#F5D692] transition hover:bg-[#D8B162]/22 active:scale-95"
+            className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-full border border-[#D8B162]/45 bg-[#D8B162]/12 px-3 py-1.5 text-xs font-semibold text-[#F5D692] transition hover:bg-[#D8B162]/22 active:scale-95 sm:flex-initial sm:px-3.5"
           >
-            <Gift className="h-3.5 w-3.5" />
-            <span>Secret Santa</span>
+            <Gift className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Secret Santa</span>
           </button>
 
           <button
             type="button"
             onClick={() => setShowComposer((prev) => !prev)}
-            className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-full bg-[#D8B162] px-4 py-1.5 text-xs font-bold text-[#0A1612] shadow-md transition hover:bg-[#E7C378] active:scale-95 sm:flex-initial"
+            className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-full bg-[#D8B162] px-3 py-1.5 text-xs font-bold text-[#0A1612] shadow-md transition hover:bg-[#E7C378] active:scale-95 sm:flex-initial sm:px-4"
           >
-            {showComposer ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
-            <span>{showComposer ? 'Đóng khung note' : 'Dán tờ note mới'}</span>
+            {showComposer ? (
+              <X className="h-3.5 w-3.5 shrink-0" />
+            ) : (
+              <Plus className="h-3.5 w-3.5 shrink-0" />
+            )}
+            <span className="truncate">{showComposer ? 'Đóng' : 'Dán note mới'}</span>
           </button>
         </div>
       </div>
@@ -473,23 +468,22 @@ export function WishlistNotesWall({
         </div>
       ) : (
         <>
-          <div className="mt-6 grid grid-cols-1 gap-4 p-0.5 sm:grid-cols-2 lg:grid-cols-3">
-            {visibleNotes.map((card, idx) => {
+          <div className="mt-6 grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {visibleNotes.map((card) => {
               const profile = resolveGuestProfile(card.author);
               const accent = profile?.accentHex ?? '#A62626';
-              const tiltClass = CARD_TILTS[idx % CARD_TILTS.length];
               const isExpanded = Boolean(expandedCardIds[card.id]);
               const isLongText = card.note.length > 120 || card.wishlist.length > 90;
 
               return (
                 <div
                   key={card.id}
-                  className={`relative flex h-full min-w-0 flex-col justify-between rounded-xl border border-[#DFC9A1]/85 bg-gradient-to-b from-[#FFFDF7] to-[#F6EBD4] p-4 pt-5 text-[#1E2420] shadow-[0_14px_30px_-14px_rgba(0,0,0,0.75)] transition-transform duration-300 hover:-translate-y-0.5 hover:rotate-0 ${tiltClass}`}
+                  className="relative flex h-full min-w-0 flex-col justify-between rounded-xl border border-[#DFC9A1]/85 bg-gradient-to-b from-[#FFFDF7] to-[#F6EBD4] p-4 pt-5 text-[#1E2420] shadow-[0_12px_26px_-14px_rgba(0,0,0,0.75)] transition-transform duration-200 hover:-translate-y-0.5"
                 >
-                  {/* Delicate translucent paper tape at top center */}
+                  {/* Straight centered translucent paper tape */}
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute -top-2 left-1/2 h-4 w-14 -translate-x-1/2 rotate-[-1.5deg] rounded-[2px] border border-white/30 bg-[#E9D7B1]/85 shadow-sm"
+                    className="pointer-events-none absolute -top-2 left-1/2 h-3.5 w-14 -translate-x-1/2 rounded-[2px] border border-white/30 bg-[#E9D7B1]/85 shadow-sm"
                   />
 
                   <div className="min-w-0">

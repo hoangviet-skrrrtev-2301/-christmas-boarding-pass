@@ -78,10 +78,10 @@ export function LocationCarousel({
     viewportWidth > 0 ? Math.min(viewportWidth, window.innerWidth - 24) : 0;
   const colWidth =
     safeViewportW > 0
-      ? safeViewportW >= 500
+      ? safeViewportW >= 520
         ? Math.min(340, Math.floor(safeViewportW * 0.68))
-        : Math.min(286, Math.floor(safeViewportW * 0.78))
-      : 270;
+        : Math.min(308, Math.floor(safeViewportW * 0.85))
+      : 280;
 
   const stepPx = colWidth + COL_GAP;
   const targetX = -(trackIdx * stepPx) + dragPx;
@@ -194,26 +194,16 @@ export function LocationCarousel({
             onToggleLocation(loc.id);
           }
         }}
-        className={`flex h-full cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border text-left transition-colors duration-200 ${
+        className={`flex h-[126px] cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border text-left transition-colors duration-200 ${
           active
             ? 'border-[#D8B162] bg-[#142D22] ring-1 ring-[#D8B162]/30'
             : 'border-white/[0.08] bg-white/[0.025] hover:border-white/20 hover:bg-white/[0.045]'
         }`}
       >
-        {loc.imageUrl && (
-          <img
-            src={loc.imageUrl}
-            alt={loc.name}
-            loading="lazy"
-            decoding="async"
-            className="h-24 w-full object-cover"
-          />
-        )}
-
         <div className="flex flex-1 flex-col justify-between p-3.5">
-          <div>
-            <div className="flex items-start justify-between gap-2">
-              <h3 className="text-[13.5px] leading-snug font-bold text-[#FAF4E8]">
+          <div className="min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="truncate text-[13.5px] leading-snug font-bold text-[#FAF4E8]">
                 {loc.name}
               </h3>
               {active ? (
@@ -227,7 +217,7 @@ export function LocationCarousel({
               )}
             </div>
 
-            <p className="mt-1 line-clamp-1 text-[11.5px] text-[#95B0A2]">{loc.subtitle}</p>
+            <p className="mt-1 truncate text-[11.5px] text-[#95B0A2]">{loc.subtitle}</p>
           </div>
 
           <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-white/[0.07] pt-2">
@@ -303,9 +293,8 @@ export function LocationCarousel({
                 key={col.key}
                 animate={{
                   opacity: isFocused ? 1 : 0.62,
-                  scale: isFocused ? 1 : 0.975,
                 }}
-                transition={{ duration: 0.35, ease: 'easeOut' }}
+                transition={{ duration: 0.3, ease: 'easeOut' }}
                 style={{ width: `${colWidth}px`, flex: `0 0 ${colWidth}px` }}
                 className="grid grid-rows-3 gap-2.5"
               >

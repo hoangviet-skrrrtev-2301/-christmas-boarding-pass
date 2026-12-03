@@ -91,13 +91,16 @@ export function TrainProgressTrack({ crewList }: TrainProgressTrackProps) {
                     />
                   </div>
 
-                  {/* Tiny Member Label */}
+                  {/* Tiny Member Label — clean #1..#6 on narrow phones, full tabLabel on sm+ */}
                   <p
-                    className={`mt-1 truncate text-center font-mono text-[8.5px] sm:text-[9.5px] ${
+                    className={`mt-1 truncate text-center font-mono text-[9px] sm:text-[9.5px] ${
                       lit ? 'font-bold text-[#F5D692]' : 'text-[#5A7567]'
                     }`}
                   >
-                    {profile ? profile.tabLabel : member ? member.name : `Toa ${idx + 1}`}
+                    <span className="sm:hidden">{lit ? `#${idx + 1}` : `${idx + 1}`}</span>
+                    <span className="hidden sm:inline">
+                      {profile ? profile.tabLabel : member ? member.name : `Toa ${idx + 1}`}
+                    </span>
                   </p>
                 </div>
 

@@ -67,12 +67,12 @@ export function InteractivePineTree({ crewList }: InteractivePineTreeProps) {
         </span>
       </div>
 
-      <div className="mt-6 grid grid-cols-1 items-center gap-6 rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#0E221A] to-[#091611] p-5 sm:p-7 lg:grid-cols-12">
+      <div className="mt-5 grid grid-cols-1 items-center gap-5 rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#0E221A] to-[#091611] p-4 sm:mt-6 sm:gap-6 sm:p-7 lg:grid-cols-12">
         {/* LEFT: Interactive Snow-Dusted Pine Tree with 6 Glass Ornaments */}
         <div className="flex flex-col items-center lg:col-span-5">
           <svg
             viewBox="0 0 320 336"
-            className="h-auto w-full max-w-[270px] select-none sm:max-w-[295px]"
+            className="h-auto w-full max-w-[225px] select-none sm:max-w-[290px]"
             aria-label="Cây thông Giáng sinh Nhóm Keke với 6 quả châu"
           >
             {/* Subtle Snow Ground Mound */}

@@ -1473,10 +1473,9 @@ export function App() {
             <button
               type="button"
               onClick={handleRandomize}
-              className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-medium text-[#D8E5DE] transition hover:border-[#D8B162]/50 hover:text-white sm:px-3 sm:text-xs"
+              className="hidden rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-[#D8E5DE] transition hover:border-[#D8B162]/50 hover:text-white sm:inline-flex"
             >
-              <span className="sm:hidden">Gợi ý</span>
-              <span className="hidden sm:inline">Gợi ý ngẫu nhiên</span>
+              Gợi ý ngẫu nhiên
             </button>
 
             <button
@@ -1783,19 +1782,19 @@ export function App() {
                               toggleLocation(loc.id);
                             }
                           }}
-                          className={`flex cursor-pointer flex-col justify-between rounded-2xl border p-3.5 text-left transition ${
+                          className={`flex h-full min-h-[126px] cursor-pointer flex-col justify-between rounded-2xl border p-3.5 text-left transition ${
                             active
                               ? 'border-[#D8B162] bg-[#142D22] ring-1 ring-[#D8B162]/30'
                               : 'border-white/[0.08] bg-white/[0.025] hover:border-white/20 hover:bg-white/[0.045]'
                           }`}
                         >
-                          <div>
+                          <div className="min-w-0">
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
                                 <span className="inline-block rounded bg-white/[0.07] px-1.5 py-0.5 font-mono text-[9px] font-semibold text-[#D8B162] uppercase">
                                   {catLabel}
                                 </span>
-                                <h3 className="mt-1 text-[13.5px] leading-snug font-bold text-[#FAF4E8]">
+                                <h3 className="mt-1 truncate text-[13.5px] leading-snug font-bold text-[#FAF4E8]">
                                   {loc.name}
                                 </h3>
                               </div>
