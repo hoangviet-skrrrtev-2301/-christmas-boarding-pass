@@ -209,17 +209,20 @@ export default async function handler(req, res) {
           return res.status(200).json({ storage: 'cloud', ...toPublicStatus(existing) });
         }
 
+        // Default: ONLY in-person members ('going' / 'maybe') who opted in to 'secret-santa'.
+        // Remote 'online' members are excluded unless Admin explicitly passes includeOnline: true.
+        const includeOnline = Boolean(body.includeOnline);
         const checkins = parseCheckins(await store.hvals(RSVP_KEY));
-        const eligible = checkins.filter(
-          (c) =>
-            c.status !== 'declined' &&
-            Array.isArray(c.activityIds) &&
-            c.activityIds.includes('secret-santa')
-        );
+        const eligible = checkins.filter((c) => {
+          if (c.status === 'declined') return false;
+          if (c.status === 'online' && !includeOnline) return false;
+          return Array.isArray(c.activityIds) && c.activityIds.includes('secret-santa');
+        });
 
         if (eligible.length < 2) {
           return res.status(400).json({
-            error: 'Cần ít nhất 2 thành viên chọn hoạt động “Đổi quà Secret Santa” để bốc thăm!',
+            error:
+              'Cần ít nhất 2 thành viên đi trực tiếp chọn hoạt động “Đổi quà Secret Santa” để bốc thăm!',
           });
         }
 

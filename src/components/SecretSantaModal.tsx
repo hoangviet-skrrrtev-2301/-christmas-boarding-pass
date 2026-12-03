@@ -60,6 +60,7 @@ export function SecretSantaModal({
   const [isRevealing, setIsRevealing] = useState(false);
   const [revealedMatch, setRevealedMatch] = useState<SantaMatch | null>(null);
   const [confirmingName, setConfirmingName] = useState<string | null>(null);
+  const [includeOnlineByAdmin, setIncludeOnlineByAdmin] = useState(false);
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
@@ -69,25 +70,32 @@ export function SecretSantaModal({
     return () => window.removeEventListener('keydown', handleKey);
   }, [onClose]);
 
-  // Dynamically determine who opted in to Secret Santa from crewList
-  // Handles both 5 offline members AND 6 members if the online friend also picks Secret Santa!
-  const eligibleFromCrew = useMemo(() => {
+  const effectiveIncludeOnline = isAdmin && includeOnlineByAdmin;
+
+  // Online members who still ticked 'secret-santa' (skipped by default; Admin can optionally include)
+  const onlineTickedFromCrew = useMemo(() => {
     return crewList.filter(
       (c) =>
-        c.status !== 'declined' &&
+        c.status === 'online' &&
         Array.isArray(c.activityIds) &&
         c.activityIds.includes('secret-santa')
     );
   }, [crewList]);
 
+  // Default: ONLY in-person members ('going' / 'maybe') who opted in to 'secret-santa'.
+  // Remote 'online' members are skipped unless Admin explicitly enables includeOnlineByAdmin.
+  const eligibleFromCrew = useMemo(() => {
+    return crewList.filter((c) => {
+      if (c.status === 'declined') return false;
+      if (c.status === 'online' && !effectiveIncludeOnline) return false;
+      return Array.isArray(c.activityIds) && c.activityIds.includes('secret-santa');
+    });
+  }, [crewList, effectiveIncludeOnline]);
+
   const optedOutFromCrew = useMemo(() => {
-    return crewList.filter(
-      (c) =>
-        c.status === 'declined' ||
-        !Array.isArray(c.activityIds) ||
-        !c.activityIds.includes('secret-santa')
-    );
-  }, [crewList]);
+    const eligibleIds = new Set(eligibleFromCrew.map((m) => m.id));
+    return crewList.filter((c) => !eligibleIds.has(c.id));
+  }, [crewList, eligibleFromCrew]);
 
   const fetchStatus = useCallback(async () => {
     setIsLoading(true);
@@ -137,7 +145,10 @@ export function SecretSantaModal({
       const res = await fetch('/api/secret-santa', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'draw' }),
+        body: JSON.stringify({
+          action: 'draw',
+          includeOnline: effectiveIncludeOnline,
+        }),
       });
       const data = (await res.json()) as {
         storage?: 'cloud' | 'none';
@@ -353,16 +364,48 @@ export function SecretSantaModal({
 
                 {optedOutFromCrew.length > 0 && (
                   <p className="mt-3 border-t border-white/[0.07] pt-2.5 text-[11px] text-[#8AA698]">
-                    Không tham gia đổi quà:{' '}
+                    Không nằm trong vòng bốc thăm:{' '}
                     {optedOutFromCrew
-                      .map((m) => resolveGuestProfile(m.name)?.tabLabel ?? m.name)
+                      .map((m) => {
+                        const label = resolveGuestProfile(m.name)?.tabLabel ?? m.name;
+                        return m.status === 'online' ? `${label} (Online)` : label;
+                      })
                       .join(', ')}
                   </p>
                 )}
               </div>
 
+              {onlineTickedFromCrew.length > 0 &&
+                (isAdmin ? (
+                  <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-sky-400/25 bg-sky-500/[0.06] px-3.5 py-2.5 text-xs text-[#D5E9F2]">
+                    <input
+                      type="checkbox"
+                      checked={includeOnlineByAdmin}
+                      onChange={(e) => setIncludeOnlineByAdmin(e.target.checked)}
+                      className="mt-0.5 h-3.5 w-3.5 rounded border-sky-300/40 accent-[#D8B162]"
+                    />
+                    <span className="leading-relaxed">
+                      <strong className="text-sky-200">Tùy chọn Admin:</strong> Gộp cả thành viên
+                      Online (
+                      {onlineTickedFromCrew
+                        .map((m) => resolveGuestProfile(m.name)?.tabLabel ?? m.name)
+                        .join(', ')}
+                      ) vào vòng đổi quà. Mặc định tạm bỏ qua vì ở xa.
+                    </span>
+                  </label>
+                ) : (
+                  <p className="rounded-xl border border-white/[0.08] bg-white/[0.02] px-3.5 py-2 text-[11px] leading-relaxed text-[#9BB4A7]">
+                    Thành viên Online (
+                    {onlineTickedFromCrew
+                      .map((m) => resolveGuestProfile(m.name)?.tabLabel ?? m.name)
+                      .join(', ')}
+                    ) tạm bỏ qua mặc định vì ở xa — Admin có thể tự chốt gộp nếu nhóm gửi quà xa.
+                  </p>
+                ))}
+
               <p className="text-xs leading-relaxed text-[#A7C0B3]">
-                Hệ thống tự động ghép vòng tròn ngẫu nhiên giữa các thành viên chọn hoạt động{' '}
+                Hệ thống tự động ghép vòng tròn ngẫu nhiên giữa các thành viên{' '}
+                <strong className="text-[#FAF4E8]">đi trực tiếp</strong> có chọn hoạt động{' '}
                 <strong className="text-[#FAF4E8]">Đổi quà Secret Santa</strong>.
               </p>
 
