@@ -187,10 +187,7 @@ export function App() {
   const [passengerName, setPassengerName] = useState<string>(() => getInitialRecipientName());
   const [selectedTimeId, setSelectedTimeId] = useState<string>(TIME_OPTIONS[1].id);
   const [customTime, setCustomTime] = useState<string>(TIME_OPTIONS[1].defaultTime);
-  const [selectedLocationIds, setSelectedLocationIds] = useState<string[]>([
-    'mothaiba-vivid',
-    'playik-music-box',
-  ]);
+  const [selectedLocationIds, setSelectedLocationIds] = useState<string[]>([]);
   const [selectedActivityIds, setSelectedActivityIds] = useState<string[]>([
     LOCKED_ACTIVITY_ID,
     'secret-santa',
@@ -403,6 +400,23 @@ export function App() {
       musicBox.stop();
     };
   }, []);
+
+  // Prevent background page scroll bleed on mobile whenever a modal is open
+  const anyModalOpen =
+    Boolean(activeMapLocation) ||
+    showLockedActivityAlert ||
+    showSummaryModal ||
+    showSecretSantaModal ||
+    showSpinWheelModal;
+
+  useEffect(() => {
+    if (!anyModalOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [anyModalOpen]);
 
   // Trigger special holiday fireworks celebration once all 6/6 Nhóm Keke members check in!
   useEffect(() => {

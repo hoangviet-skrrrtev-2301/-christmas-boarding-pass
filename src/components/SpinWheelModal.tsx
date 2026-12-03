@@ -121,6 +121,7 @@ export function SpinWheelModal({ onClose }: SpinWheelModalProps) {
         particleCount: 45,
         spread: 60,
         origin: { y: 0.58 },
+        zIndex: 120,
         colors: ['#F5D692', '#D8B162', '#FAF4E8'],
       });
     }, 7050);
@@ -207,8 +208,15 @@ export function SpinWheelModal({ onClose }: SpinWheelModalProps) {
                     const endDeg = startDeg + sliceDeg;
                     const midDeg = startDeg + sliceDeg / 2;
                     const labelPos = polarToCartesian(cx, cy, 90, midDeg);
-                    // Clean, understated alternating deep emerald & pine tones
-                    const fill = idx % 2 === 0 ? '#18392B' : '#10261D';
+                    // Subtle pine tones — uses 3 shades when odd count so first & last slices never match
+                    const palette =
+                      activeMembers.length % 2 === 1
+                        ? ['#1A3D2E', '#122B20', '#0C1F17']
+                        : ['#18392B', '#10261D'];
+                    const fill =
+                      activeMembers.length === 5 && idx === 4
+                        ? palette[1]
+                        : palette[idx % palette.length];
                     return (
                       <g key={member.slug}>
                         <path

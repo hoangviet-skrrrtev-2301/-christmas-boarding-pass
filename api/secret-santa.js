@@ -8,6 +8,7 @@
 import Redis from 'ioredis';
 
 const RSVP_KEY = 'xmas-express-keke-2026:v2:checkins';
+const NOTES_KEY = 'xmas-express-keke-2026:v2:free-notes';
 const SANTA_KEY = 'xmas-express-keke-2026:v2:secret-santa';
 
 function discoverRestConfig() {
@@ -276,10 +277,21 @@ export default async function handler(req, res) {
           await store.set(SANTA_KEY, JSON.stringify(state));
         }
 
-        // Fetch freshest wishlist for receiver from check-in record
+        // Fetch freshest wishlist for receiver from BOTH check-in ticket AND freeform notes wall
         const checkins = parseCheckins(await store.hvals(RSVP_KEY));
-        const liveReceiver = checkins.find(
-          (c) => normalizeNameKey(c.name) === normalizeNameKey(match.receiverName)
+        const receiverKey = normalizeNameKey(match.receiverName);
+        const liveReceiver = checkins.find((c) => normalizeNameKey(c.name) === receiverKey);
+        const freeNotes = parseCheckins(await store.hvals(NOTES_KEY));
+        const freeWishlists = freeNotes
+          .filter((n) => normalizeNameKey(n.author) === receiverKey && String(n.wishlist || '').trim())
+          .map((n) => String(n.wishlist).trim());
+
+        const allWishes = Array.from(
+          new Set(
+            [String(liveReceiver?.wishlist || match.receiverWishlist || '').trim(), ...freeWishlists].filter(
+              Boolean
+            )
+          )
         );
 
         return res.status(200).json({
@@ -289,7 +301,7 @@ export default async function handler(req, res) {
             giverName: memberName,
             receiverName: match.receiverName,
             receiverStatus: liveReceiver?.status ?? match.receiverStatus,
-            receiverWishlist: liveReceiver?.wishlist ?? match.receiverWishlist ?? '',
+            receiverWishlist: allWishes.join(' · '),
           },
         });
       }

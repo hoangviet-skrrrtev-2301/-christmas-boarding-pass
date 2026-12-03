@@ -233,6 +233,8 @@ export function MemoryWallSection({
       setIsSlideshowPlaying(false);
       return;
     }
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setLightboxId(null);
       if (e.key === 'ArrowRight') goLightboxNext();
@@ -243,7 +245,10 @@ export function MemoryWallSection({
       }
     };
     window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKey);
+    };
   }, [lightboxId, goLightboxNext, goLightboxPrev]);
 
   // Auto-advance Slideshow every 4.2 seconds when playing
