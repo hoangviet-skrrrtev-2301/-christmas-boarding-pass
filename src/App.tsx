@@ -2650,20 +2650,20 @@ export function App() {
 
         <FooterWinterScene />
 
-        <footer className="mt-4 border-t border-white/[0.07] pt-6 text-center text-xs text-[#6E8A7C]">
+        <footer className="mt-4 border-t border-white/[0.07] pt-6 pb-20 text-center text-xs text-[#6E8A7C] lg:pb-0">
           XMAS EXPRESS 2026 · {EVENT_CONFIG.hostName}
         </footer>
       </main>
 
-      {/* Auto-hiding quick section dock (mobile bottom bar & desktop compact pill) */}
+      {/* Fixed mobile-only bottom navigation bar (hidden on desktop) */}
       <QuickNavDock
-        hidden={showEnvelope || anyModalOpen || Boolean(toast)}
+        hidden={showEnvelope || anyModalOpen}
         onOpenSpinWheel={() => setShowSpinWheelModal(true)}
       />
 
-      {/* Minimal Toast (safe-area aware on mobile) */}
+      {/* Minimal Toast (positioned cleanly above fixed mobile bottom nav) */}
       {toast && (
-        <div className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 text-center">
+        <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 text-center lg:bottom-5">
           <div className="inline-block rounded-2xl border border-[#D8B162]/40 bg-[#12291F]/95 px-4 py-2.5 text-xs leading-snug font-medium text-[#FAF4E8] shadow-xl backdrop-blur-md">
             {toast}
           </div>

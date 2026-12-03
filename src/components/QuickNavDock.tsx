@@ -1,104 +1,93 @@
-import { useEffect, useRef, useState } from 'react';
-import { Disc3 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Camera, Disc3, Heart, Ticket, TreePine, Users } from 'lucide-react';
 
 interface QuickNavDockProps {
   hidden?: boolean;
   onOpenSpinWheel: () => void;
 }
 
-const NAV_TARGETS: Array<{ id: string; label: string }> = [
-  { id: 'ticket-panel', label: 'Vé' },
-  { id: 'checkin-board', label: 'Check-in' },
-  { id: 'pine-tree', label: 'Cây thông' },
-  { id: 'wishlist-wall', label: 'Wishlist' },
-  { id: 'memory-wall', label: 'Kỷ niệm' },
-];
+const NAV_TARGETS = [
+  { id: 'ticket-panel', label: 'Vé', icon: Ticket },
+  { id: 'checkin-board', label: 'Check-in', icon: Users },
+  { id: 'pine-tree', label: 'Cây thông', icon: TreePine },
+  { id: 'wishlist-wall', label: 'Wishlist', icon: Heart },
+  { id: 'memory-wall', label: 'Kỷ niệm', icon: Camera },
+] as const;
 
 /**
- * Minimal auto-hiding quick jump dock:
- * - Bottom floating bar on mobile; compact bottom-center or floating bar on desktop
- * - Appears smoothly when user scrolls, then fades out cleanly after 3.2s idle
- *   so it never blocks reading or crowds the screen.
+ * Fixed mobile-only bottom navigation bar (completely hidden on desktop >= lg).
+ * Highlights the active section on scroll and respects iOS safe-area insets.
  */
 export function QuickNavDock({ hidden = false, onOpenSpinWheel }: QuickNavDockProps) {
-  const [visible, setVisible] = useState(false);
-  const [hovered, setHovered] = useState(false);
-  const hideTimerRef = useRef<number | null>(null);
+  const [activeId, setActiveId] = useState<string>('ticket-panel');
 
   useEffect(() => {
-    if (hidden) {
-      setVisible(false);
-      return;
-    }
+    if (hidden) return;
 
-    const scheduleHide = () => {
-      if (hideTimerRef.current !== null) {
-        window.clearTimeout(hideTimerRef.current);
-      }
-      hideTimerRef.current = window.setTimeout(() => {
-        setVisible(false);
-      }, 3200);
-    };
+    const elements = NAV_TARGETS.map((item) => document.getElementById(item.id)).filter(
+      (el): el is HTMLElement => Boolean(el)
+    );
+    if (elements.length === 0) return;
 
-    const handleScroll = () => {
-      // Only show once scrolled slightly past the very top Hero
-      if (window.scrollY > 180) {
-        setVisible(true);
-        scheduleHide();
-      } else {
-        setVisible(false);
-      }
-    };
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+        if (visible[0]?.target.id) {
+          setActiveId(visible[0].target.id);
+        }
+      },
+      { rootMargin: '-20% 0px -55% 0px', threshold: [0.1, 0.35] }
+    );
 
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', handleScroll);
-      if (hideTimerRef.current !== null) {
-        window.clearTimeout(hideTimerRef.current);
-      }
-    };
+    elements.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
   }, [hidden]);
 
-  const isShown = !hidden && (visible || hovered);
+  if (hidden) return null;
 
   const jumpTo = (id: string) => {
+    setActiveId(id);
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   return (
     <nav
-      aria-label="Chuyển nhanh khu vực"
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => {
-        setHovered(false);
-        if (hideTimerRef.current !== null) window.clearTimeout(hideTimerRef.current);
-        hideTimerRef.current = window.setTimeout(() => setVisible(false), 1800);
-      }}
-      className={`fixed bottom-[max(0.85rem,env(safe-area-inset-bottom))] left-1/2 z-40 max-w-[calc(100%-1.5rem)] -translate-x-1/2 transition-all duration-300 lg:bottom-5 ${
-        isShown
-          ? 'translate-y-0 opacity-100'
-          : 'pointer-events-none translate-y-4 opacity-0'
-      }`}
+      aria-label="Điều hướng nhanh trên điện thoại"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-[#D8B162]/20 bg-[#081510]/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-10px_28px_rgba(0,0,0,0.5)] backdrop-blur-md lg:hidden"
     >
-      <div className="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full border border-[#D8B162]/30 bg-[#0B1C15]/92 px-1.5 py-1 shadow-[0_14px_34px_rgba(0,0,0,0.65)] backdrop-blur-md [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-1 sm:px-2">
-        {NAV_TARGETS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => jumpTo(item.id)}
-            className="shrink-0 rounded-full px-2.5 py-1.5 text-[11px] font-semibold text-[#D6E5DD] transition hover:bg-white/[0.08] hover:text-[#F5D692] active:scale-95 sm:px-3 sm:text-xs"
-          >
-            {item.label}
-          </button>
-        ))}
-        <span aria-hidden="true" className="mx-0.5 h-3.5 w-px bg-white/12" />
+      <div className="mx-auto grid max-w-lg grid-cols-6">
+        {NAV_TARGETS.map(({ id, label, icon: Icon }) => {
+          const isActive = activeId === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => jumpTo(id)}
+              className={`relative flex flex-col items-center justify-center gap-0.5 py-2.5 text-[10px] font-medium transition active:scale-95 ${
+                isActive ? 'text-[#F5D692]' : 'text-[#8EA89A] hover:text-[#D6E5DD]'
+              }`}
+            >
+              {isActive && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-0 left-1/2 h-[2px] w-7 -translate-x-1/2 rounded-full bg-[#D8B162]"
+                />
+              )}
+              <Icon className="h-4 w-4" strokeWidth={isActive ? 2.1 : 1.75} />
+              <span className="leading-none">{label}</span>
+            </button>
+          );
+        })}
+
         <button
           type="button"
           onClick={onOpenSpinWheel}
-          className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#D8B162]/15 px-2.5 py-1.5 text-[11px] font-semibold text-[#F5D692] transition hover:bg-[#D8B162]/25 active:scale-95 sm:px-3 sm:text-xs"
+          className="flex flex-col items-center justify-center gap-0.5 py-2.5 text-[10px] font-semibold text-[#D8B162] transition hover:text-[#F5D692] active:scale-95"
         >
-          <Disc3 className="h-3 w-3" />
-          <span className="hidden sm:inline">Vòng quay</span>
+          <Disc3 className="h-4 w-4" strokeWidth={1.9} />
+          <span className="leading-none">Quay</span>
         </button>
       </div>
     </nav>
