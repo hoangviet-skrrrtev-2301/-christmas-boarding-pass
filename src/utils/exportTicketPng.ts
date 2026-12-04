@@ -37,13 +37,20 @@ const STATUS_META: Record<RsvpStatus, { label: string; bg: string }> = {
   declined: { label: 'HẸN DỊP SAU', bg: '#6E2B2B' },
 };
 
-// Unified print-ready ticket geometry (2x Retina => exact 1240 × 2000 px for all 6 members)
+// Unified fixed geometry for social postcard ('card') & edge-to-edge handheld print ('print')
+export type TicketExportMode = 'card' | 'print';
+
 export const TICKET_PRINT_SPEC = {
   scale: 2,
   logicalWidth: 620,
   logicalHeight: 1000,
   pixelWidth: 1240,
   pixelHeight: 2000,
+  printScale: 3,
+  printLogicalWidth: 540,
+  printLogicalHeight: 910,
+  printPixelWidth: 1620,
+  printPixelHeight: 2730,
 } as const;
 
 function roundRectPath(
@@ -215,10 +222,16 @@ const MISSION_PRESETS: MissionPreset[] = [
  * at UNIFIED FIXED PRINT DIMENSIONS (1240 × 2000 px) across all 6 members.
  * Every card shares identical borders, perforated tear line, and QR position when printed & stacked.
  */
-export async function renderBoardingPassPng(data: ExportTicketData): Promise<string> {
+export async function renderBoardingPassPng(
+  data: ExportTicketData,
+  options?: { mode?: TicketExportMode }
+): Promise<string> {
   if (document.fonts?.ready) {
     await document.fonts.ready;
   }
+
+  const mode: TicketExportMode = options?.mode ?? 'card';
+  const isPrintMode = mode === 'print';
 
   const profile = data.guestProfile ?? DEFAULT_GUEST_PROFILE;
   const displayName = (data.passengerName.trim() || 'THÀNH VIÊN KEKE').toUpperCase();
@@ -242,20 +255,28 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
       ? data.selectedLocations.map((l) => l.name).join('  →  ')
       : 'Đi đâu cũng được, theo số đông';
 
-  // Fixed print-ready geometry (2x DPI => 1240 × 2000 px PNG for every single member)
-  const { scale: SCALE, logicalWidth: CANVAS_W, logicalHeight: CANVAS_H } = TICKET_PRINT_SPEC;
+  // Fixed geometry:
+  // - 'card'  (2x): 1240 × 2000 px dark-pine framed postcard for sharing on phone
+  // - 'print' (3x): 1620 × 2730 px (~450 DPI at 9×15.2 cm) edge-to-edge cream handheld ticket
+  const SCALE = isPrintMode ? TICKET_PRINT_SPEC.printScale : TICKET_PRINT_SPEC.scale;
+  const CANVAS_W = isPrintMode
+    ? TICKET_PRINT_SPEC.printLogicalWidth
+    : TICKET_PRINT_SPEC.logicalWidth;
+  const CANVAS_H = isPrintMode
+    ? TICKET_PRINT_SPEC.printLogicalHeight
+    : TICKET_PRINT_SPEC.logicalHeight;
   const CARD_W = 540;
-  const CARD_X = (CANVAS_W - CARD_W) / 2; // 40
-  const CARD_Y = 34;
+  const CARD_X = isPrintMode ? 0 : (CANVAS_W - CARD_W) / 2;
+  const CARD_Y = isPrintMode ? 0 : 34;
   const HEADER_H = 68;
   const GOLD_STRIPE_H = 4;
   const BODY_H = 516;
   const STUB_H = 322;
   const CARD_H = HEADER_H + GOLD_STRIPE_H + BODY_H + STUB_H; // 910
-  const CARD_BOTTOM = CARD_Y + CARD_H; // 944
+  const CARD_BOTTOM = CARD_Y + CARD_H;
   const INNER_PAD = 28;
   const CONTENT_W = CARD_W - INNER_PAD * 2; // 484
-  const tearY = CARD_Y + HEADER_H + GOLD_STRIPE_H + BODY_H; // 622 (always identical!)
+  const tearY = CARD_Y + HEADER_H + GOLD_STRIPE_H + BODY_H;
 
   const canvas = document.createElement('canvas');
   canvas.width = CANVAS_W * SCALE;
@@ -436,66 +457,70 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
   }
 
   // =========================================================================
-  // 1. RICH FESTIVE PINE-NIGHT BACKDROP
+  // 1. BACKDROP (Dark pine postcard in 'card' mode; pure cream in 'print' mode)
   // =========================================================================
-  const bgGrad = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
-  bgGrad.addColorStop(0, '#0F251C');
-  bgGrad.addColorStop(0.5, '#0B1A14');
-  bgGrad.addColorStop(1, '#08130F');
-  ctx.fillStyle = bgGrad;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  if (!isPrintMode) {
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
+    bgGrad.addColorStop(0, '#0F251C');
+    bgGrad.addColorStop(0.5, '#0B1A14');
+    bgGrad.addColorStop(1, '#08130F');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-  // Warm ambient glow behind ticket
-  const glow = ctx.createRadialGradient(
-    CANVAS_W / 2,
-    CARD_Y + 120,
-    20,
-    CANVAS_W / 2,
-    CARD_Y + 120,
-    360
-  );
-  glow.addColorStop(0, `${profile.accentHex}44`);
-  glow.addColorStop(0.55, 'rgba(216, 177, 98, 0.08)');
-  glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    // Warm ambient glow behind ticket
+    const glow = ctx.createRadialGradient(
+      CANVAS_W / 2,
+      CARD_Y + 120,
+      20,
+      CANVAS_W / 2,
+      CARD_Y + 120,
+      360
+    );
+    glow.addColorStop(0, `${profile.accentHex}44`);
+    glow.addColorStop(0.55, 'rgba(216, 177, 98, 0.08)');
+    glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-  // Subtle decorative snowflakes in the outer dark margin
-  const snowSpots = [
-    [22, 34, 2.2],
-    [598, 28, 2.5],
-    [18, 220, 1.8],
-    [604, 300, 2.2],
-    [22, 540, 2.4],
-    [600, 610, 1.9],
-    [95, 16, 1.6],
-    [495, 18, 2.0],
-    [24, 860, 1.7],
-    [598, 910, 1.8],
-  ];
-  for (const [sx, sy, sr] of snowSpots) {
-    ctx.fillStyle = 'rgba(250, 244, 232, 0.34)';
-    ctx.beginPath();
-    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    // Subtle decorative snowflakes in the outer dark margin
+    const snowSpots = [
+      [22, 34, 2.2],
+      [598, 28, 2.5],
+      [18, 220, 1.8],
+      [604, 300, 2.2],
+      [22, 540, 2.4],
+      [600, 610, 1.9],
+      [95, 16, 1.6],
+      [495, 18, 2.0],
+      [24, 860, 1.7],
+      [598, 910, 1.8],
+    ];
+    for (const [sx, sy, sr] of snowSpots) {
+      ctx.fillStyle = 'rgba(250, 244, 232, 0.34)';
+      ctx.beginPath();
+      ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Card drop shadow
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+    ctx.shadowBlur = 32;
+    ctx.shadowOffsetY = 14;
+    roundRectPath(ctx, CARD_X, CARD_Y, CARD_W, CARD_H, 24);
+    ctx.fillStyle = '#FAF4E8';
     ctx.fill();
+    ctx.restore();
   }
 
   // =========================================================================
   // 2. TICKET CARD CONTAINER (FIXED 540 × 910 LOGICAL)
   // =========================================================================
   ctx.save();
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
-  ctx.shadowBlur = 32;
-  ctx.shadowOffsetY = 14;
-  roundRectPath(ctx, CARD_X, CARD_Y, CARD_W, CARD_H, 24);
-  ctx.fillStyle = '#FAF4E8';
-  ctx.fill();
-  ctx.restore();
-
-  // Clip everything inside the rounded ticket card
-  ctx.save();
-  roundRectPath(ctx, CARD_X, CARD_Y, CARD_W, CARD_H, 24);
-  ctx.clip();
+  if (!isPrintMode) {
+    roundRectPath(ctx, CARD_X, CARD_Y, CARD_W, CARD_H, 24);
+    ctx.clip();
+  }
 
   // Warm cream upper paper fill
   ctx.fillStyle = '#FAF4E8';
@@ -504,6 +529,41 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
   // Lower stub tint
   ctx.fillStyle = '#F3E9D6';
   ctx.fillRect(CARD_X, tearY, CARD_W, STUB_H);
+
+  // Subtle luxury paper texture + faint security watermark + brass hairline frame for Print Mode
+  if (isPrintMode) {
+    // Ultra-fine warm cotton paper grain (deterministic so all 6 prints match cleanly)
+    ctx.save();
+    for (let i = 0; i < 420; i++) {
+      const gx = ((i * 197 + 31) % CARD_W) + CARD_X;
+      const gy = ((i * 353 + 73) % (CARD_H - HEADER_H)) + CARD_Y + HEADER_H;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(138, 108, 56, 0.032)' : 'rgba(255, 255, 255, 0.08)';
+      ctx.fillRect(gx, gy, 1.2, 1.2);
+    }
+    ctx.restore();
+
+    // Faint vintage railway security watermark in center of cream body
+    ctx.save();
+    ctx.translate(CARD_X + CARD_W / 2, bodyTop + BODY_H * 0.48);
+    ctx.rotate((-18 * Math.PI) / 180);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(140, 100, 32, 0.032)';
+    ctx.font = '700 34px "Playfair Display", Georgia, serif';
+    ctx.fillText('XMAS EXPRESS · KEKE 2026', 0, 0);
+    ctx.restore();
+
+    // Delicate brass hairline inner border framing the handheld ticket
+    ctx.save();
+    ctx.strokeStyle = 'rgba(184, 137, 58, 0.34)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(
+      CARD_X + 9,
+      CARD_Y + HEADER_H + GOLD_STRIPE_H + 8,
+      CARD_W - 18,
+      CARD_H - HEADER_H - GOLD_STRIPE_H - 17
+    );
+    ctx.restore();
+  }
 
   // Personalized header band
   ctx.fillStyle = profile.accentHex;
@@ -605,7 +665,7 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
     ctx.textAlign = 'center';
     ctx.fillStyle = '#164234';
     ctx.font = '700 9.5px "JetBrains Mono", monospace';
-    ctx.fillText(`${data.selectedLocations.length} CHẶNG`, lineMidX, lineY + 17);
+    ctx.fillText(`${data.selectedLocations.length} CHẶNG`, lineMidX, lineY + 20);
     ctx.textAlign = 'left';
   }
 
@@ -987,18 +1047,34 @@ export async function renderBoardingPassPng(data: ExportTicketData): Promise<str
 
   ctx.restore(); // end card clip
 
-  // Punched semicircular ticket notches matching the dark pine backdrop
-  ctx.fillStyle = '#0B1A14';
-  ctx.beginPath();
-  ctx.arc(CARD_X, tearY, 12, 0, Math.PI * 2);
-  ctx.arc(CARD_X + CARD_W, tearY, 12, 0, Math.PI * 2);
-  ctx.fill();
+  if (isPrintMode) {
+    // Crisp dashed semicircular punch-guide motifs at tear line edges (ready for real hole punch or clean print look)
+    ctx.save();
+    ctx.strokeStyle = 'rgba(184, 137, 58, 0.52)';
+    ctx.fillStyle = '#FAF4E8';
+    ctx.lineWidth = 1.1;
+    ctx.setLineDash([2.5, 2.5]);
+    ctx.beginPath();
+    ctx.arc(CARD_X, tearY, 10, -Math.PI / 2, Math.PI / 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(CARD_X + CARD_W, tearY, 10, Math.PI / 2, (Math.PI * 3) / 2);
+    ctx.stroke();
+    ctx.restore();
+  } else {
+    // Punched semicircular ticket notches matching the dark pine backdrop
+    ctx.fillStyle = '#0B1A14';
+    ctx.beginPath();
+    ctx.arc(CARD_X, tearY, 12, 0, Math.PI * 2);
+    ctx.arc(CARD_X + CARD_W, tearY, 12, 0, Math.PI * 2);
+    ctx.fill();
 
-  // Subtle festive caption below ticket
-  ctx.textAlign = 'center';
-  ctx.fillStyle = 'rgba(216, 177, 98, 0.72)';
-  ctx.font = '600 10.5px "JetBrains Mono", monospace';
-  ctx.fillText('XMAS EXPRESS 2026 · NHÓM KEKE', CANVAS_W / 2, CANVAS_H - 22);
+    // Subtle festive caption below ticket
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(216, 177, 98, 0.72)';
+    ctx.font = '600 10.5px "JetBrains Mono", monospace';
+    ctx.fillText('XMAS EXPRESS 2026 · NHÓM KEKE', CANVAS_W / 2, CANVAS_H - 22);
+  }
 
   return canvas.toDataURL('image/png', 1.0);
 }

@@ -1080,26 +1080,29 @@ export function App() {
           .slice(0, 4)
           .toUpperCase() || 'VIP'}26`;
 
-        const dataUrl = await renderBoardingPassPng({
-          passengerName: member.name,
-          guestProfile: memberProfile,
-          selectedTime: memberTime,
-          customTime: member.customTime || memberTime.defaultTime,
-          selectedLocations: memberLocations,
-          selectedActivityIds: member.activityIds.includes(LOCKED_ACTIVITY_ID)
-            ? member.activityIds
-            : [LOCKED_ACTIVITY_ID, ...member.activityIds],
-          allActivities,
-          status: member.status,
-          wishlist: member.wishlist || '',
-          note: member.note || '',
-          mission: primaryMission,
-          bonusMission: secondMission || undefined,
-          secretMission: member.secretMission || undefined,
-          groupMission: member.groupMission || GROUP_MISSIONS[0],
-          isConfirmed: true,
-          bookingCode: memberCode,
-        });
+        const dataUrl = await renderBoardingPassPng(
+          {
+            passengerName: member.name,
+            guestProfile: memberProfile,
+            selectedTime: memberTime,
+            customTime: member.customTime || memberTime.defaultTime,
+            selectedLocations: memberLocations,
+            selectedActivityIds: member.activityIds.includes(LOCKED_ACTIVITY_ID)
+              ? member.activityIds
+              : [LOCKED_ACTIVITY_ID, ...member.activityIds],
+            allActivities,
+            status: member.status,
+            wishlist: member.wishlist || '',
+            note: member.note || '',
+            mission: primaryMission,
+            bonusMission: secondMission || undefined,
+            secretMission: member.secretMission || undefined,
+            groupMission: member.groupMission || GROUP_MISSIONS[0],
+            isConfirmed: true,
+            bookingCode: memberCode,
+          },
+          { mode: 'print' }
+        );
 
         const slug = (memberProfile?.tabLabel ?? member.name)
           .trim()
@@ -1117,7 +1120,7 @@ export function App() {
         }
       }
       showToast(
-        `Đã tải trọn bộ ${sortedCrew.length} vé chuẩn in (1240×2000px)!`
+        `Đã tải trọn bộ ${sortedCrew.length} vé kem cầm tay chuẩn in (1620×2730px)!`
       );
     } catch {
       showToast('Có lỗi khi xuất bộ vé, bạn thử lại nhé');
@@ -2536,7 +2539,7 @@ export function App() {
                     type="button"
                     onClick={() => void handleBatchDownloadPrintTickets()}
                     disabled={isBatchDownloading}
-                    title="Tải trọn bộ vé PNG chuẩn in 1240×2000px của tất cả thành viên đã chốt"
+                    title="Tải trọn bộ vé kem cầm tay chuẩn in 1620×2730px (không nền tối)"
                     className="inline-flex items-center gap-1.5 rounded-full border border-[#D8B162]/45 bg-[#D8B162]/15 px-3.5 py-1.5 text-xs font-semibold text-[#F5D692] transition hover:bg-[#D8B162]/25 disabled:opacity-60"
                   >
                     <Download className="h-3.5 w-3.5" />
