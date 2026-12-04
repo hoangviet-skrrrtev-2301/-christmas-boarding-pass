@@ -220,6 +220,7 @@ export function App() {
 
   const [activeMapLocation, setActiveMapLocation] = useState<LocationOption | null>(null);
   const [showLockedActivityAlert, setShowLockedActivityAlert] = useState(false);
+  const [showSundayBlockedAlert, setShowSundayBlockedAlert] = useState(false);
   const [showSummaryModal, setShowSummaryModal] = useState(false);
   const [summaryInitialTab, setSummaryInitialTab] = useState<'standard' | 'ultimate'>('standard');
   const [showSecretSantaModal, setShowSecretSantaModal] = useState(false);
@@ -416,6 +417,7 @@ export function App() {
     Boolean(activeMapLocation) ||
     Boolean(activeCrewDetail) ||
     showLockedActivityAlert ||
+    showSundayBlockedAlert ||
     showSummaryModal ||
     showSecretSantaModal ||
     showSpinWheelModal;
@@ -613,6 +615,10 @@ export function App() {
   const handleSelectDate = (timeOptionId: string) => {
     if (isVoteLocked) {
       showToast('Phiếu này đã chốt và khóa cố định — không thể sửa lại');
+      return;
+    }
+    if (timeOptionId === 'dec-27') {
+      setShowSundayBlockedAlert(true);
       return;
     }
     const found = TIME_OPTIONS.find((t) => t.id === timeOptionId);
@@ -1525,6 +1531,45 @@ export function App() {
                 className="mt-5 inline-flex min-h-[42px] items-center justify-center rounded-xl bg-[#D8B162] px-6 py-2 text-xs font-bold text-[#0A1612] shadow-md transition hover:bg-[#E7C378] active:scale-95"
               >
                 Chấp nhận số phận
+              </button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Playful popup when trying to pick Sunday Dec 27 */}
+      <AnimatePresence>
+        {showSundayBlockedAlert && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setShowSundayBlockedAlert(false)}
+            className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 px-5 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.92, y: 8 }}
+              transition={{ type: 'spring', stiffness: 360, damping: 24 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm rounded-2xl border border-[#D8B162]/50 bg-gradient-to-b from-[#162D22] to-[#0D1E17] p-6 text-center shadow-[0_24px_60px_rgba(0,0,0,0.75)]"
+            >
+              <p className="font-mono text-[10px] font-bold tracking-[0.22em] text-[#D8B162] uppercase">
+                NHÓM KEKE · LƯU Ý NHỎ
+              </p>
+              <h3 className="mt-2.5 font-serif text-xl leading-snug font-bold text-[#FAF4E8]">
+                Không thể chọn chủ nhật, Phương Linh không đi được 🦊
+              </h3>
+              <p className="mt-2.5 text-xs leading-relaxed text-[#B2C9BC]">
+                Chọn một ngày khác để cả Nhóm Keke tụ họp đầy đủ nhé!
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowSundayBlockedAlert(false)}
+                className="mt-5 inline-flex min-h-[42px] items-center justify-center rounded-xl bg-[#D8B162] px-6 py-2 text-xs font-bold text-[#0A1612] shadow-md transition hover:bg-[#E7C378] active:scale-95"
+              >
+                Chọn ngày khác
               </button>
             </motion.div>
           </motion.div>
