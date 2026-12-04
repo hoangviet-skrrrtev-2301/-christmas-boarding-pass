@@ -20,6 +20,7 @@ import {
 import { SnowfallCanvas, SnowIntensity } from './components/SnowfallCanvas';
 import { CountdownBoard } from './components/CountdownBoard';
 import { BoardingPassCard } from './components/BoardingPassCard';
+import { CheckInDetailModal } from './components/CheckInDetailModal';
 import { EnvelopeIntro } from './components/EnvelopeIntro';
 import { LocationDetailModal } from './components/LocationDetailModal';
 import { GroupSummaryModal } from './components/GroupSummaryModal';
@@ -223,6 +224,7 @@ export function App() {
   const [summaryInitialTab, setSummaryInitialTab] = useState<'standard' | 'ultimate'>('standard');
   const [showSecretSantaModal, setShowSecretSantaModal] = useState(false);
   const [showSpinWheelModal, setShowSpinWheelModal] = useState(false);
+  const [activeCrewDetail, setActiveCrewDetail] = useState<CrewCheckIn | null>(null);
   const [isLockedFormExpanded, setIsLockedFormExpanded] = useState(false);
   const [isBatchDownloading, setIsBatchDownloading] = useState(false);
   const [batchProgress, setBatchProgress] = useState('');
@@ -412,6 +414,7 @@ export function App() {
   // Prevent background page scroll bleed on mobile whenever a modal is open
   const anyModalOpen =
     Boolean(activeMapLocation) ||
+    Boolean(activeCrewDetail) ||
     showLockedActivityAlert ||
     showSummaryModal ||
     showSecretSantaModal ||
@@ -1474,6 +1477,18 @@ export function App() {
       <AnimatePresence>
         {showSpinWheelModal && (
           <SpinWheelModal onClose={() => setShowSpinWheelModal(false)} />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {activeCrewDetail && (
+          <CheckInDetailModal
+            member={activeCrewDetail}
+            allLocations={allLocations}
+            allActivities={allActivities}
+            onPreviewOnTicket={handlePreviewCrewMember}
+            onClose={() => setActiveCrewDetail(null)}
+          />
         )}
       </AnimatePresence>
 
@@ -2632,33 +2647,33 @@ export function App() {
           ) : (
             <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {crewList.map((member) => {
+                const profile = resolveGuestProfile(member.name);
                 const time = TIME_OPTIONS.find((t) => t.id === member.timeId);
-                const locs = (member.locationIds || [])
-                  .map((id) => allLocations.find((l) => l.id === id))
-                  .filter((l): l is LocationOption => Boolean(l));
+                const locsCount = (member.locationIds || []).length;
+                const actsCount = (member.activityIds || []).length;
 
                 return (
                   <div
                     key={member.id}
                     role="button"
                     tabIndex={0}
-                    onClick={() => handlePreviewCrewMember(member)}
+                    onClick={() => setActiveCrewDetail(member)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
-                        handlePreviewCrewMember(member);
+                        setActiveCrewDetail(member);
                       }
                     }}
-                    className="min-w-0 cursor-pointer rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4 text-left transition hover:border-[#D8B162]/45 hover:bg-white/[0.05]"
+                    className="group min-w-0 cursor-pointer rounded-2xl border border-white/[0.09] bg-white/[0.025] p-4 text-left transition hover:border-[#D8B162]/50 hover:bg-white/[0.05]"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <div className="min-w-0">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: profile?.accentHex ?? '#D8B162' }}
+                        />
                         <p className="truncate text-sm font-bold text-[#FAF4E8]">
-                          {member.name}
-                        </p>
-                        <p className="font-mono text-[10px] text-[#8AA698]">
-                          {member.submissionOrder ? `Lượt #${member.submissionOrder} · ` : ''}
-                          {time?.shortDate} · {member.customTime || time?.defaultTime}
+                          {profile?.tabLabel ?? member.name}
                         </p>
                       </div>
 
@@ -2698,35 +2713,20 @@ export function App() {
                       </div>
                     </div>
 
-                    {locs.length > 0 && (
-                      <p className="mt-3 text-xs font-medium text-[#D6E4DD]">
-                        {locs.map((l) => l.name).join(' → ')}
-                      </p>
-                    )}
+                    <p className="mt-2 font-mono text-[11px] text-[#9EB6A9]">
+                      {member.submissionOrder ? `Lượt #${member.submissionOrder} · ` : ''}
+                      {time?.shortDate} · {member.customTime || time?.defaultTime}
+                    </p>
 
-                    {member.wishlist && (
-                      <p className="mt-2 line-clamp-2 text-[11px] text-[#E9D7AC]">
-                        Wishlist: {member.wishlist}
-                      </p>
-                    )}
-
-                    {member.mission && (
-                      <p className="mt-2 line-clamp-1 text-[11px] text-[#D8B162]/90">
-                        Thử thách: {member.mission}
-                      </p>
-                    )}
-
-                    {member.secretMission && (
-                      <p className="mt-1 line-clamp-1 text-[11px] text-[#F2A7A3]">
-                        Bí mật #3: {member.secretMission}
-                      </p>
-                    )}
-
-                    {member.note && (
-                      <p className="mt-2 border-t border-white/[0.07] pt-2 text-xs italic text-[#9EB6A9]">
-                        “{member.note}”
-                      </p>
-                    )}
+                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/[0.07] pt-2.5 text-[11px]">
+                      <span className="truncate text-[#8AA698]">
+                        {locsCount > 0 ? `${locsCount} điểm đến` : 'Điểm đến linh hoạt'}
+                        {actsCount > 0 ? ` · ${actsCount} hoạt động` : ''}
+                      </span>
+                      <span className="shrink-0 font-mono text-[10.5px] font-semibold text-[#D8B162] transition group-hover:translate-x-0.5">
+                        Xem chi tiết →
+                      </span>
+                    </div>
                   </div>
                 );
               })}
