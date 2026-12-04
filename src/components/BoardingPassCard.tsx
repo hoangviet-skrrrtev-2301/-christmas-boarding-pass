@@ -335,7 +335,7 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
                   >
                     WISHLIST GIÁNG SINH
                   </p>
-                  <p className="mt-0.5 text-[11.5px] leading-snug font-semibold text-[#232018]">
+                  <p className="mt-1 text-[11.5px] leading-relaxed font-medium text-[#232018]">
                     {wishlist.trim()}
                   </p>
                 </div>
@@ -344,13 +344,13 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
               {note.trim() && (
                 <div
                   className={
-                    wishlist.trim() ? 'mt-2 border-t border-dashed border-[#DEC9A2] pt-2' : ''
+                    wishlist.trim() ? 'mt-2.5 border-t border-dashed border-[#DEC9A2] pt-2.5' : ''
                   }
                 >
                   <p className="font-mono text-[8.5px] font-bold tracking-[0.16em] text-[#7D6947] uppercase">
                     LỜI NHẮN GỬI NHÓM KEKE
                   </p>
-                  <p className="mt-0.5 font-serif text-xs leading-snug italic text-[#2B3932]">
+                  <p className="mt-1 text-[11.5px] leading-relaxed italic text-[#2B3932]">
                     “{note.trim()}”
                   </p>
                 </div>
@@ -358,16 +358,16 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
             </div>
           )}
 
-          {/* Confirmed Tactile Railway Ink Stamp */}
+          {/* Confirmed Translucent Railway Ink Stamp */}
           <AnimatePresence>
             {isConfirmed && (
               <motion.div
                 initial={{ scale: 2.15, opacity: 0, rotate: -26 }}
-                animate={{ scale: 1, opacity: 1, rotate: -11 }}
+                animate={{ scale: 1, opacity: 0.55, rotate: -11 }}
                 exit={{ scale: 0.85, opacity: 0 }}
                 transition={{ type: 'spring', stiffness: 360, damping: 16, mass: 0.8 }}
                 style={{ borderColor: profile.accentHex, color: profile.accentHex }}
-                className="pointer-events-none absolute right-4 bottom-3 flex h-20 w-20 flex-col items-center justify-center rounded-full border-2 border-dashed bg-[#FAF4E8]/92 shadow-[0_2px_10px_rgba(0,0,0,0.08)]"
+                className="pointer-events-none absolute right-4 bottom-3 flex h-20 w-20 flex-col items-center justify-center rounded-full border-2 border-dashed"
               >
                 {/* One-shot subtle ink shockwave on stamp punch */}
                 <motion.span
