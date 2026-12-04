@@ -1120,7 +1120,7 @@ export function App() {
         }
       }
       showToast(
-        `Đã tải trọn bộ ${sortedCrew.length} vé kem cầm tay chuẩn in (1620×2730px)!`
+        `Đã tải trọn bộ ${sortedCrew.length} vé chuẩn in 3x (1860×3000px)!`
       );
     } catch {
       showToast('Có lỗi khi xuất bộ vé, bạn thử lại nhé');
@@ -2539,7 +2539,7 @@ export function App() {
                     type="button"
                     onClick={() => void handleBatchDownloadPrintTickets()}
                     disabled={isBatchDownloading}
-                    title="Tải trọn bộ vé kem cầm tay chuẩn in 1620×2730px (không nền tối)"
+                    title="Tải trọn bộ vé chuẩn in 3x (1860×3000px) theo tông màu riêng từng người"
                     className="inline-flex items-center gap-1.5 rounded-full border border-[#D8B162]/45 bg-[#D8B162]/15 px-3.5 py-1.5 text-xs font-semibold text-[#F5D692] transition hover:bg-[#D8B162]/25 disabled:opacity-60"
                   >
                     <Download className="h-3.5 w-3.5" />
