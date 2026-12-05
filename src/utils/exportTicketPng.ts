@@ -1372,6 +1372,117 @@ function drawHollyLeaf(
   ctx.restore();
 }
 
+/** Minimalist gold line-art festive mini-motifs (14–16px) for the back colophon */
+function drawMiniPineTree(ctx: CanvasRenderingContext2D, cx: number, cy: number, color: string) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.15;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, -8);
+  ctx.lineTo(5, -2);
+  ctx.lineTo(2.4, -2);
+  ctx.lineTo(6.5, 4);
+  ctx.lineTo(-6.5, 4);
+  ctx.lineTo(-2.4, -2);
+  ctx.lineTo(-5, -2);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(0, 4);
+  ctx.lineTo(0, 7.5);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawMiniCandyCane(ctx: CanvasRenderingContext2D, cx: number, cy: number, color: string) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate((14 * Math.PI) / 180);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.3;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-2, 7.5);
+  ctx.lineTo(-2, -3.5);
+  ctx.arc(1.5, -3.5, 3.5, Math.PI, 0, false);
+  ctx.stroke();
+  // Two tiny diagonal stripes along the stem
+  ctx.lineWidth = 0.85;
+  ctx.beginPath();
+  ctx.moveTo(-3.4, 0.5);
+  ctx.lineTo(-0.6, -1.2);
+  ctx.moveTo(-3.4, 4.2);
+  ctx.lineTo(-0.6, 2.5);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawMiniSnowman(ctx: CanvasRenderingContext2D, cx: number, cy: number, color: string) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = 1.15;
+  ctx.lineCap = 'round';
+  // Bottom & top snowballs
+  ctx.beginPath();
+  ctx.arc(0, 3.2, 4.4, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, -3.4, 2.8, 0, Math.PI * 2);
+  ctx.stroke();
+  // Tiny top hat brim & crown
+  ctx.beginPath();
+  ctx.moveTo(-3.4, -6.2);
+  ctx.lineTo(3.4, -6.2);
+  ctx.moveTo(-2, -6.2);
+  ctx.lineTo(-2, -8.4);
+  ctx.lineTo(2, -8.4);
+  ctx.lineTo(2, -6.2);
+  ctx.stroke();
+  // Tiny dot buttons
+  ctx.beginPath();
+  ctx.arc(0, 2.2, 0.7, 0, Math.PI * 2);
+  ctx.arc(0, 4.6, 0.7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawMiniGingerbread(ctx: CanvasRenderingContext2D, cx: number, cy: number, color: string) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = 1.15;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  // Head
+  ctx.beginPath();
+  ctx.arc(0, -4.6, 2.7, 0, Math.PI * 2);
+  ctx.stroke();
+  // Arms & body silhouette
+  ctx.beginPath();
+  ctx.moveTo(-5.8, -0.8);
+  ctx.lineTo(5.8, -0.8);
+  ctx.moveTo(-2.4, -0.8);
+  ctx.lineTo(-3.4, 7.2);
+  ctx.moveTo(2.4, -0.8);
+  ctx.lineTo(3.4, 7.2);
+  ctx.moveTo(-3.4, 7.2);
+  ctx.lineTo(0, 3.8);
+  ctx.lineTo(3.4, 7.2);
+  ctx.stroke();
+  // Two tiny icing dots
+  ctx.beginPath();
+  ctx.arc(0, 0.6, 0.7, 0, Math.PI * 2);
+  ctx.arc(0, 2.4, 0.7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 /**
  * Renders the universal shared BACK side for duplex 2-sided printing.
  * Exact 1:1 pixel dimensions with print front (1860 × 3000 px at 3x) so all 6 tickets
@@ -1529,34 +1640,38 @@ export async function renderBoardingPassBackPng(): Promise<string> {
   ctx.fillText('“Chuyến tàu lưu giữ một mùa đông thật ấm áp bên nhau.”', CX, 790);
   ctx.restore();
 
-  // 6. Refined Editorial Bottom Colophon Seal
+  // 6. Refined Editorial Bottom Colophon Seal + 5 Minimalist Gold Line-Art Holiday Motifs
   ctx.save();
   ctx.textAlign = 'center';
 
-  // Fading brass rail divider with delicate miniature pine-diamond ornament
-  const divGradBot = ctx.createLinearGradient(CX - 140, 0, CX + 140, 0);
-  divGradBot.addColorStop(0, 'rgba(216, 177, 98, 0)');
-  divGradBot.addColorStop(0.35, 'rgba(216, 177, 98, 0.42)');
-  divGradBot.addColorStop(0.5, 'rgba(245, 214, 146, 0.65)');
-  divGradBot.addColorStop(0.65, 'rgba(216, 177, 98, 0.42)');
-  divGradBot.addColorStop(1, 'rgba(216, 177, 98, 0)');
-  ctx.strokeStyle = divGradBot;
-  ctx.lineWidth = 0.95;
+  // Fading brass rails framing the 5 miniature gold line-art holiday icons
+  const motifY = 982;
+  const divGradLeft = ctx.createLinearGradient(CX - 185, 0, CX - 110, 0);
+  divGradLeft.addColorStop(0, 'rgba(216, 177, 98, 0)');
+  divGradLeft.addColorStop(1, 'rgba(216, 177, 98, 0.45)');
+  ctx.strokeStyle = divGradLeft;
+  ctx.lineWidth = 0.9;
   ctx.beginPath();
-  ctx.moveTo(CX - 140, 988);
-  ctx.lineTo(CX - 16, 988);
-  ctx.moveTo(CX + 16, 988);
-  ctx.lineTo(CX + 140, 988);
+  ctx.moveTo(CX - 185, motifY);
+  ctx.lineTo(CX - 108, motifY);
   ctx.stroke();
 
-  // Tiny center diamond + twin flanking dots
-  ctx.fillStyle = '#F5D692';
-  drawFourPointStar(ctx, CX, 988, 5.5, 2);
-  ctx.fillStyle = 'rgba(216, 177, 98, 0.6)';
+  const divGradRight = ctx.createLinearGradient(CX + 110, 0, CX + 185, 0);
+  divGradRight.addColorStop(0, 'rgba(216, 177, 98, 0.45)');
+  divGradRight.addColorStop(1, 'rgba(216, 177, 98, 0)');
+  ctx.strokeStyle = divGradRight;
   ctx.beginPath();
-  ctx.arc(CX - 11, 988, 1.3, 0, Math.PI * 2);
-  ctx.arc(CX + 11, 988, 1.3, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.moveTo(CX + 108, motifY);
+  ctx.lineTo(CX + 185, motifY);
+  ctx.stroke();
+
+  // 5 symmetrical minimalist gold line-art icons: Pine Tree · Candy Cane · Snowman · Gingerbread · Snowflake
+  const motifColor = 'rgba(236, 205, 134, 0.78)';
+  drawMiniPineTree(ctx, CX - 84, motifY, motifColor);
+  drawMiniCandyCane(ctx, CX - 42, motifY, motifColor);
+  drawMiniSnowman(ctx, CX, motifY, 'rgba(245, 214, 146, 0.9)');
+  drawMiniGingerbread(ctx, CX + 42, motifY, motifColor);
+  drawCrystalSnowflake(ctx, CX + 84, motifY, 7.2, motifColor);
 
   // Stately italic serif holiday sign-off
   ctx.fillStyle = '#F5D692';
