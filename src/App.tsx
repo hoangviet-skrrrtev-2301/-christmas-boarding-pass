@@ -1072,13 +1072,11 @@ export function App() {
           primaryMission = first;
           secondMission = rest.join(' + ');
         }
-        const memberCode = `KEKE-${memberTime.gate}-${member.name
-          .trim()
-          .normalize('NFD')
-          .replace(/[\u0300-\u036f]/g, '')
-          .replace(/[^a-zA-Z0-9]/g, '')
-          .slice(0, 4)
-          .toUpperCase() || 'VIP'}26`;
+        const memberCode = generateBookingCode(
+          member.name,
+          memberLocations[0]?.code ?? 'FLX',
+          member.timeId
+        );
 
         const dataUrl = await renderBoardingPassPng(
           {
