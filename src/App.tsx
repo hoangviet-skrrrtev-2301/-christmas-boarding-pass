@@ -71,7 +71,7 @@ import {
   swapMandatoryMission,
 } from './data/eventData';
 import { musicBox } from './utils/musicBox';
-import { renderBoardingPassPng } from './utils/exportTicketPng';
+import { renderBoardingPassBackPng, renderBoardingPassPng } from './utils/exportTicketPng';
 import { getTimeOfDayAtmosphere } from './utils/timeOfDay';
 import {
   computeGroupVoteSummary,
@@ -1119,11 +1119,39 @@ export function App() {
           await new Promise((resolve) => window.setTimeout(resolve, 280));
         }
       }
+      // Also export the universal shared back side (exact 1:1 1860x3000px for duplex printing)
+      setBatchProgress('mặt sau');
+      await new Promise((resolve) => window.setTimeout(resolve, 280));
+      const backDataUrl = await renderBoardingPassBackPng();
+      const backLink = document.createElement('a');
+      backLink.download = 've-in-mat-sau-chung.png';
+      backLink.href = backDataUrl;
+      backLink.click();
+
       showToast(
-        `Đã tải trọn bộ ${sortedCrew.length} vé chuẩn in 3x (1860×3000px)!`
+        `Đã tải trọn bộ ${sortedCrew.length} mặt trước + 1 mặt sau chung (1860×3000px)!`
       );
     } catch {
       showToast('Có lỗi khi xuất bộ vé, bạn thử lại nhé');
+    } finally {
+      setIsBatchDownloading(false);
+      setBatchProgress('');
+    }
+  };
+
+  const handleDownloadBackTicket = async () => {
+    if (!isAdmin || isBatchDownloading) return;
+    setIsBatchDownloading(true);
+    setBatchProgress('mặt sau');
+    try {
+      const backDataUrl = await renderBoardingPassBackPng();
+      const link = document.createElement('a');
+      link.download = 've-in-mat-sau-chung.png';
+      link.href = backDataUrl;
+      link.click();
+      showToast('Đã tải file mặt sau chung chuẩn in 3x (1860×3000px)!');
+    } catch {
+      showToast('Chưa thể xuất mặt sau lúc này, bạn thử lại nhé');
     } finally {
       setIsBatchDownloading(false);
       setBatchProgress('');
@@ -2533,6 +2561,18 @@ export function App() {
                 <Disc3 className="h-3.5 w-3.5" />
                 <span>Vòng quay</span>
               </button>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => void handleDownloadBackTicket()}
+                  disabled={isBatchDownloading}
+                  title="Tải file mặt sau chung (1860×3000px) khớp 1:1 với mặt trước để in 2 mặt"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#D8B162]/35 bg-white/[0.04] px-3.5 py-1.5 text-xs font-semibold text-[#E8D5A7] transition hover:border-[#D8B162]/60 hover:text-[#F5D692] disabled:opacity-60"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Tải mặt sau</span>
+                </button>
+              )}
               {isAdmin && crewList.length > 0 && (
                 <>
                   <button

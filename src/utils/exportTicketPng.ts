@@ -1056,3 +1056,309 @@ export async function renderBoardingPassPng(
 
   return canvas.toDataURL('image/png', 1.0);
 }
+
+function drawFourPointStar(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  outerR: number,
+  innerR: number
+) {
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const r = i % 2 === 0 ? outerR : innerR;
+    const angle = (i * Math.PI) / 4 - Math.PI / 2;
+    const x = cx + Math.cos(angle) * r;
+    const y = cy + Math.sin(angle) * r;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawChristmasBell(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale: number,
+  tiltRad: number,
+  goldGrad: CanvasGradient
+) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(tiltRad);
+  ctx.scale(scale, scale);
+
+  // Bell clapper peeking at bottom
+  ctx.fillStyle = '#B8893A';
+  ctx.beginPath();
+  ctx.arc(0, 44, 6.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Bell silhouette (classic curved Christmas brass bell)
+  ctx.beginPath();
+  ctx.moveTo(0, -34);
+  ctx.bezierCurveTo(18, -34, 24, -14, 27, 8);
+  ctx.bezierCurveTo(29, 24, 37, 32, 40, 36);
+  ctx.quadraticCurveTo(0, 44, -40, 36);
+  ctx.bezierCurveTo(-37, 32, -29, 24, -27, 8);
+  ctx.bezierCurveTo(-24, -14, -18, -34, 0, -34);
+  ctx.closePath();
+  ctx.fillStyle = goldGrad;
+  ctx.fill();
+  ctx.strokeStyle = '#FCE6A6';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+
+  // Subtle embossed highlight band near rim
+  ctx.beginPath();
+  ctx.moveTo(-27, 22);
+  ctx.quadraticCurveTo(0, 29, 27, 22);
+  ctx.strokeStyle = 'rgba(255, 246, 214, 0.55)';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+
+  // Soft vertical specular sheen on left bell curve
+  ctx.beginPath();
+  ctx.moveTo(-12, -22);
+  ctx.quadraticCurveTo(-18, 0, -21, 18);
+  ctx.strokeStyle = 'rgba(255, 250, 232, 0.42)';
+  ctx.lineWidth = 2.2;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+
+  // Top crown loop
+  ctx.beginPath();
+  ctx.arc(0, -38, 5, 0, Math.PI * 2);
+  ctx.strokeStyle = '#F5D692';
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawHollyLeaf(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  angleRad: number,
+  scale: number
+) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angleRad);
+  ctx.scale(scale, scale);
+
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(12, -12, 26, -6);
+  ctx.quadraticCurveTo(32, -12, 44, 0);
+  ctx.quadraticCurveTo(32, 12, 26, 6);
+  ctx.quadraticCurveTo(12, 12, 0, 0);
+  ctx.closePath();
+  ctx.fillStyle = '#1E523D';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(245, 214, 146, 0.65)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  // Center leaf vein
+  ctx.beginPath();
+  ctx.moveTo(3, 0);
+  ctx.lineTo(38, 0);
+  ctx.strokeStyle = 'rgba(245, 214, 146, 0.48)';
+  ctx.lineWidth = 0.9;
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/**
+ * Renders the universal shared BACK side for duplex 2-sided printing.
+ * Exact 1:1 pixel dimensions with print front (1860 × 3000 px at 3x) so all 6 tickets
+ * pair effortlessly without front/back mismatch at the print shop.
+ */
+export async function renderBoardingPassBackPng(): Promise<string> {
+  if (document.fonts?.ready) {
+    await document.fonts.ready;
+  }
+
+  const SCALE = TICKET_PRINT_SPEC.printScale; // 3x => 1860 × 3000 px
+  const CANVAS_W = TICKET_PRINT_SPEC.logicalWidth; // 620
+  const CANVAS_H = TICKET_PRINT_SPEC.logicalHeight; // 1000
+  const CX = CANVAS_W / 2; // 310
+
+  const canvas = document.createElement('canvas');
+  canvas.width = CANVAS_W * SCALE;
+  canvas.height = CANVAS_H * SCALE;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D unsupported');
+  ctx.scale(SCALE, SCALE);
+
+  // 1. Deep Christmas Pine Velvet Backdrop
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
+  bgGrad.addColorStop(0, '#12291F');
+  bgGrad.addColorStop(0.5, '#0B1B14');
+  bgGrad.addColorStop(1, '#07120D');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+  // Warm ambient champagne halo centered behind the bell medallion
+  const halo = ctx.createRadialGradient(CX, 445, 16, CX, 445, 340);
+  halo.addColorStop(0, 'rgba(216, 177, 98, 0.16)');
+  halo.addColorStop(0.55, 'rgba(216, 177, 98, 0.04)');
+  halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+  // Ultra-subtle dark velvet grain
+  ctx.save();
+  for (let i = 0; i < 380; i++) {
+    const gx = (i * 211 + 19) % CANVAS_W;
+    const gy = (i * 389 + 47) % CANVAS_H;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(245, 214, 146, 0.025)' : 'rgba(0, 0, 0, 0.06)';
+    ctx.fillRect(gx, gy, 1.2, 1.2);
+  }
+  ctx.restore();
+
+  // 2. Double Brass-Gold Hairline Border Frame (aligns with front's 14px outer frame)
+  ctx.save();
+  roundRectPath(ctx, 14, 14, CANVAS_W - 28, CANVAS_H - 28, 16);
+  ctx.strokeStyle = 'rgba(216, 177, 98, 0.34)';
+  ctx.lineWidth = 1.1;
+  ctx.stroke();
+
+  roundRectPath(ctx, 28, 28, CANVAS_W - 56, CANVAS_H - 56, 12);
+  ctx.strokeStyle = 'rgba(216, 177, 98, 0.18)';
+  ctx.lineWidth = 0.9;
+  ctx.stroke();
+
+  // Four delicate brass corner stars inside inner frame
+  ctx.fillStyle = 'rgba(245, 214, 146, 0.58)';
+  const cornerInset = 44;
+  drawFourPointStar(ctx, cornerInset, cornerInset, 6.5, 2);
+  drawFourPointStar(ctx, CANVAS_W - cornerInset, cornerInset, 6.5, 2);
+  drawFourPointStar(ctx, cornerInset, CANVAS_H - cornerInset, 6.5, 2);
+  drawFourPointStar(ctx, CANVAS_W - cornerInset, CANVAS_H - cornerInset, 6.5, 2);
+  ctx.restore();
+
+  // 3. Top Header Crest Line
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(245, 214, 146, 0.78)';
+  ctx.font = '600 10.5px "JetBrains Mono", monospace';
+  ctx.fillText('X M A S   E X P R E S S   ·   E S T .   2 0 2 6', CX, 150);
+
+  // Thin editorial divider with tiny diamond
+  const divGradTop = ctx.createLinearGradient(CX - 130, 0, CX + 130, 0);
+  divGradTop.addColorStop(0, 'rgba(216, 177, 98, 0)');
+  divGradTop.addColorStop(0.5, 'rgba(216, 177, 98, 0.5)');
+  divGradTop.addColorStop(1, 'rgba(216, 177, 98, 0)');
+  ctx.strokeStyle = divGradTop;
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(CX - 130, 174);
+  ctx.lineTo(CX + 130, 174);
+  ctx.stroke();
+  ctx.fillStyle = '#D8B162';
+  drawFourPointStar(ctx, CX, 174, 4.5, 1.8);
+  ctx.restore();
+
+  // 4. Centerpiece Golden Medallion + Twin Christmas Bells & Holly Crest
+  const MED_Y = 425;
+  ctx.save();
+  // Outer thin gold ring
+  ctx.beginPath();
+  ctx.arc(CX, MED_Y, 114, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(216, 177, 98, 0.42)';
+  ctx.lineWidth = 1.25;
+  ctx.stroke();
+
+  // Inner dashed filigree ring
+  ctx.beginPath();
+  ctx.arc(CX, MED_Y, 102, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(245, 214, 146, 0.28)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 4]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Soft warm gold gradient for bells
+  const bellGrad = ctx.createLinearGradient(-40, -35, 42, 42);
+  bellGrad.addColorStop(0, '#FCE7A8');
+  bellGrad.addColorStop(0.45, '#DFB460');
+  bellGrad.addColorStop(1, '#9E7128');
+
+  // Holly leaves behind top of bells
+  drawHollyLeaf(ctx, CX - 6, MED_Y - 40, (-152 * Math.PI) / 180, 1.05);
+  drawHollyLeaf(ctx, CX + 6, MED_Y - 40, (-28 * Math.PI) / 180, 1.05);
+
+  // Twin tilted Christmas brass bells
+  drawChristmasBell(ctx, CX - 26, MED_Y + 8, 0.96, (21 * Math.PI) / 180, bellGrad);
+  drawChristmasBell(ctx, CX + 26, MED_Y + 8, 0.96, (-21 * Math.PI) / 180, bellGrad);
+
+  // Ribbon bow knot & ruby holly berries at the crown
+  ctx.fillStyle = '#9E2A2B';
+  ctx.beginPath();
+  ctx.arc(CX - 7, MED_Y - 38, 4.2, 0, Math.PI * 2);
+  ctx.arc(CX + 7, MED_Y - 38, 4.2, 0, Math.PI * 2);
+  ctx.arc(CX, MED_Y - 45, 4.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255, 232, 224, 0.65)';
+  ctx.beginPath();
+  ctx.arc(CX - 8.2, MED_Y - 39.2, 1.1, 0, Math.PI * 2);
+  ctx.arc(CX + 5.8, MED_Y - 39.2, 1.1, 0, Math.PI * 2);
+  ctx.arc(CX - 1.2, MED_Y - 46.2, 1.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Four tiny accent stars floating delicately around the medallion
+  ctx.fillStyle = 'rgba(245, 214, 146, 0.65)';
+  drawFourPointStar(ctx, CX - 134, MED_Y - 42, 5.5, 1.7);
+  drawFourPointStar(ctx, CX + 134, MED_Y - 42, 5.5, 1.7);
+  drawFourPointStar(ctx, CX - 118, MED_Y + 68, 4.2, 1.4);
+  drawFourPointStar(ctx, CX + 118, MED_Y + 68, 4.2, 1.4);
+  ctx.restore();
+
+  // 5. Stately Title & Keepsake Note Below Medallion
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#F5D692';
+  ctx.font = '700 36px "Playfair Display", Georgia, serif';
+  ctx.fillText(EVENT_CONFIG.hostName.toUpperCase(), CX, 616);
+
+  ctx.fillStyle = 'rgba(216, 177, 98, 0.85)';
+  ctx.font = '600 12px "JetBrains Mono", monospace';
+  ctx.fillText('G I Á N G   S I N H   2 0 2 6', CX, 648);
+
+  ctx.fillStyle = 'rgba(250, 244, 232, 0.72)';
+  ctx.font = 'italic 13.5px "Playfair Display", Georgia, serif';
+  ctx.fillText('“Chuyến tàu lưu giữ một mùa đông thật ấm áp bên nhau.”', CX, 692);
+  ctx.restore();
+
+  // 6. Bottom Footer Seal
+  ctx.save();
+  ctx.textAlign = 'center';
+  const divGradBot = ctx.createLinearGradient(CX - 110, 0, CX + 110, 0);
+  divGradBot.addColorStop(0, 'rgba(216, 177, 98, 0)');
+  divGradBot.addColorStop(0.5, 'rgba(216, 177, 98, 0.45)');
+  divGradBot.addColorStop(1, 'rgba(216, 177, 98, 0)');
+  ctx.strokeStyle = divGradBot;
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(CX - 110, 822);
+  ctx.lineTo(CX + 110, 822);
+  ctx.stroke();
+  ctx.fillStyle = '#D8B162';
+  drawFourPointStar(ctx, CX, 822, 4, 1.5);
+
+  ctx.fillStyle = 'rgba(216, 177, 98, 0.78)';
+  ctx.font = '600 10.5px "JetBrains Mono", monospace';
+  ctx.fillText('HÀ NỘI · FIRST CLASS SOUVENIR', CX, 856);
+  ctx.fillStyle = 'rgba(216, 177, 98, 0.48)';
+  ctx.font = '600 9.5px "JetBrains Mono", monospace';
+  ctx.fillText('TRAIN KEKE-26 · MERRY CHRISTMAS', CX, 878);
+  ctx.restore();
+
+  return canvas.toDataURL('image/png', 1.0);
+}
