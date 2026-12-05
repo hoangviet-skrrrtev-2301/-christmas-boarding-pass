@@ -303,11 +303,6 @@ export async function renderBoardingPassPng(
           ? `${data.selectedLocations[0].code} · ${data.selectedLocations[1].code}`
           : `${data.selectedLocations[0].code} +${data.selectedLocations.length - 1}`;
 
-  const routeText =
-    data.selectedLocations.length > 0
-      ? data.selectedLocations.map((l) => l.name).join('  →  ')
-      : 'Đi đâu cũng được, theo số đông';
-
   // Exact 9:20 geometry with slim velvet border (93.3% card width):
   // - 'card'  (2x): 1080 × 2400 px
   // - 'print' (3x): 1620 × 3600 px
@@ -344,15 +339,18 @@ export async function renderBoardingPassPng(
   const vipLines = clampLines(ctx, profile.vipPerk, CONTENT_W - 28, 2);
   const vipBoxH = 26 + vipLines.length * 17;
 
-  // Allow generous route lines & pill rows on the taller 9:20 ticket
-  const maxRouteLines = hasWishlist && hasNote ? 3 : 4;
+  // Compute structured Railway Station Timeline Card height (1–4 vertical stops, 5+ compact 2-col grid)
+  const stopCount = data.selectedLocations.length;
+  const isTwoColStops = stopCount >= 5;
+  const stopRowH = 26;
+  const routeCardH =
+    stopCount === 0
+      ? 62
+      : !isTwoColStops
+        ? 30 + stopCount * stopRowH + 8
+        : 30 + Math.min(3, Math.ceil(Math.min(stopCount, 6) / 2)) * 28 + (Math.min(3, Math.ceil(Math.min(stopCount, 6) / 2)) - 1) * 6 + 10;
+
   const maxPillRows = hasStationery ? 3 : 4;
-
-  ctx.font = '700 14px "Be Vietnam Pro", sans-serif';
-  const routeLines = clampLines(ctx, routeText, CONTENT_W, maxRouteLines);
-  const routeLineH = 19.5;
-  const routeBlockH = 18 + routeLines.length * routeLineH;
-
   const pillH = 25;
   const pillGapX = 7;
   const pillGapY = 7;
@@ -369,9 +367,9 @@ export async function renderBoardingPassPng(
 
   // Fixed top section heights in BODY
   const bodyTop = CARD_Y + HEADER_H + GOLD_STRIPE_H;
-  const fixedTopH = 22 + 56 + 16 + 44 + 44 + 12 + vipBoxH + 16;
-  const availLowerBodyH = BODY_H - fixedTopH - 18;
-  const routeAndActsBaseH = routeBlockH + 26 + 20 + actRowsH;
+  const fixedTopH = 20 + 52 + 14 + 40 + 40 + 10 + vipBoxH + 14;
+  const availLowerBodyH = BODY_H - fixedTopH - 16;
+  const routeAndActsBaseH = routeCardH + 14 + 18 + actRowsH;
 
   // Compute adaptive Wishlist & Note stationery card inside remaining space
   let noteFontSize = 12.6;
@@ -782,31 +780,163 @@ export async function renderBoardingPassPng(
 
   y += vipBoxH + 14 + extraGap * 0.7;
 
-  // Itinerary Stops
-  ctx.fillStyle = '#857761';
-  ctx.font = '600 9.5px "JetBrains Mono", monospace';
-  ctx.fillText(
-    data.selectedLocations.length > 1 ? 'ITINERARY STOPS' : 'DESTINATION',
-    CARD_X + INNER_PAD,
-    y + 8
-  );
-  ctx.fillStyle = '#1A2F26';
-  ctx.font = '700 14px "Be Vietnam Pro", sans-serif';
-  routeLines.forEach((line, idx) => {
-    ctx.fillText(line, CARD_X + INNER_PAD, y + 27 + idx * routeLineH);
-  });
-
-  y += routeBlockH + 14 + extraGap * 0.6;
-
-  // Subtle divider before Activities
-  ctx.strokeStyle = '#E5D8BF';
+  // Structured Railway Station Timeline Card (ITINERARY STOPS)
+  roundRectPath(ctx, CARD_X + INNER_PAD, y, CONTENT_W, routeCardH, 12);
+  ctx.fillStyle = '#F6EEDD';
+  ctx.fill();
+  ctx.strokeStyle = '#E0CBA3';
   ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(CARD_X + INNER_PAD, y);
-  ctx.lineTo(CARD_X + CARD_W - INNER_PAD, y);
   ctx.stroke();
 
-  y += 14 + extraGap * 0.5;
+  // Card header row
+  ctx.fillStyle = '#8C6420';
+  ctx.font = '700 8.5px "JetBrains Mono", monospace';
+  ctx.fillText(
+    stopCount > 1 ? `ITINERARY STOPS · ${stopCount} CHẶNG` : 'DESTINATION',
+    CARD_X + INNER_PAD + 14,
+    y + 18
+  );
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#9C8A6D';
+  ctx.font = '600 8.5px "JetBrains Mono", monospace';
+  ctx.fillText('HÀ NỘI ROUTE', CARD_X + CARD_W - INNER_PAD - 14, y + 18);
+  ctx.textAlign = 'left';
+
+  if (stopCount === 0) {
+    const ry = y + 42;
+    ctx.beginPath();
+    ctx.arc(CARD_X + INNER_PAD + 21, ry - 3, 7, 0, Math.PI * 2);
+    ctx.fillStyle = profile.accentHex;
+    ctx.fill();
+    ctx.fillStyle = '#FAF4E8';
+    ctx.textAlign = 'center';
+    ctx.font = '700 8px "JetBrains Mono", monospace';
+    ctx.fillText('1', CARD_X + INNER_PAD + 21, ry);
+    ctx.textAlign = 'left';
+
+    ctx.fillStyle = '#2B3932';
+    ctx.font = 'italic 500 12.5px "Be Vietnam Pro", sans-serif';
+    ctx.fillText('Đi đâu cũng được, theo số đông', CARD_X + INNER_PAD + 36, ry + 1);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#857761';
+    ctx.font = '700 9.5px "JetBrains Mono", monospace';
+    ctx.fillText('FLEX', CARD_X + CARD_W - INNER_PAD - 14, ry + 1);
+    ctx.textAlign = 'left';
+  } else if (!isTwoColStops) {
+    // Vertical numbered railway timeline (1–4 stops)
+    const railX = CARD_X + INNER_PAD + 21;
+    const firstDotY = y + 39;
+    const lastDotY = y + 39 + (stopCount - 1) * stopRowH;
+
+    if (stopCount > 1) {
+      ctx.save();
+      ctx.strokeStyle = '#C9B184';
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([2.5, 2.5]);
+      ctx.beginPath();
+      ctx.moveTo(railX, firstDotY + 8);
+      ctx.lineTo(railX, lastDotY - 8);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    data.selectedLocations.forEach((loc, idx) => {
+      const dotY = firstDotY + idx * stopRowH;
+
+      // Station number circle
+      ctx.beginPath();
+      ctx.arc(railX, dotY, 8, 0, Math.PI * 2);
+      ctx.fillStyle = idx === 0 || idx === stopCount - 1 ? profile.accentHex : '#FAF4E8';
+      ctx.fill();
+      ctx.strokeStyle = profile.accentHex;
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+
+      ctx.fillStyle = idx === 0 || idx === stopCount - 1 ? '#FAF4E8' : profile.accentHex;
+      ctx.textAlign = 'center';
+      ctx.font = '700 8.5px "JetBrains Mono", monospace';
+      ctx.fillText(String(idx + 1), railX, dotY + 3);
+      ctx.textAlign = 'left';
+
+      // Station code pill (right-aligned)
+      ctx.font = '700 9px "JetBrains Mono", monospace';
+      const codeW = Math.max(34, Math.ceil(ctx.measureText(loc.code).width + 12));
+      const codeX = CARD_X + CARD_W - INNER_PAD - 14 - codeW;
+      roundRectPath(ctx, codeX, dotY - 8.5, codeW, 17, 5);
+      ctx.fillStyle = '#EBE0C8';
+      ctx.fill();
+      ctx.fillStyle = '#6A5638';
+      ctx.textAlign = 'center';
+      ctx.fillText(loc.code, codeX + codeW / 2, dotY + 3);
+      ctx.textAlign = 'left';
+
+      // Station full name (never splits awkwardly across lines)
+      const nameMaxW = codeX - (railX + 16) - 10;
+      ctx.fillStyle = '#182C23';
+      ctx.font = '600 12.5px "Be Vietnam Pro", sans-serif';
+      const cleanName = clampLines(ctx, loc.name, nameMaxW, 1)[0];
+      ctx.fillText(cleanName, railX + 16, dotY + 4);
+    });
+  } else {
+    // Compact 2-column station grid for 5+ stops (max 6 slots, overflow summarizes "+N điểm")
+    const gridGapX = 8;
+    const gridGapY = 6;
+    const cellW = (CONTENT_W - 28 - gridGapX) / 2;
+    const cellH = 28;
+    const maxSlots = 6;
+    const hasOverflow = stopCount > maxSlots;
+    const visibleStops = hasOverflow
+      ? data.selectedLocations.slice(0, maxSlots - 1)
+      : data.selectedLocations;
+
+    visibleStops.forEach((loc, idx) => {
+      const col = idx % 2;
+      const row = Math.floor(idx / 2);
+      const cx = CARD_X + INNER_PAD + 14 + col * (cellW + gridGapX);
+      const cy = y + 30 + row * (cellH + gridGapY);
+
+      roundRectPath(ctx, cx, cy, cellW, cellH, 7);
+      ctx.fillStyle = '#FAF4E8';
+      ctx.fill();
+      ctx.strokeStyle = '#E2D0AC';
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(cx + 13, cy + cellH / 2, 7, 0, Math.PI * 2);
+      ctx.fillStyle = profile.accentHex;
+      ctx.fill();
+      ctx.fillStyle = '#FAF4E8';
+      ctx.textAlign = 'center';
+      ctx.font = '700 8px "JetBrains Mono", monospace';
+      ctx.fillText(String(idx + 1), cx + 13, cy + cellH / 2 + 2.8);
+      ctx.textAlign = 'left';
+
+      ctx.fillStyle = '#182C23';
+      ctx.font = '600 11.2px "Be Vietnam Pro", sans-serif';
+      const cleanName = clampLines(ctx, loc.name, cellW - 32, 1)[0];
+      ctx.fillText(cleanName, cx + 25, cy + cellH / 2 + 3.8);
+    });
+
+    if (hasOverflow) {
+      const overflowCount = stopCount - (maxSlots - 1);
+      const cx = CARD_X + INNER_PAD + 14 + cellW + gridGapX;
+      const cy = y + 30 + 2 * (cellH + gridGapY);
+      roundRectPath(ctx, cx, cy, cellW, cellH, 7);
+      ctx.fillStyle = '#E8D5B0';
+      ctx.fill();
+      ctx.fillStyle = '#7A5417';
+      ctx.textAlign = 'center';
+      ctx.font = '700 11px "Be Vietnam Pro", sans-serif';
+      ctx.fillText(`+${overflowCount} điểm khác`, cx + cellW / 2, cy + cellH / 2 + 3.8);
+      ctx.textAlign = 'left';
+    }
+  }
+
+  y += routeCardH + 16 + extraGap * 0.6;
+
+  // Activities Section (embossed bordered pills)
   ctx.fillStyle = '#857761';
   ctx.font = '600 9.5px "JetBrains Mono", monospace';
   ctx.fillText(`ACTIVITIES (${chosenActivities.length})`, CARD_X + INNER_PAD, y + 8);
@@ -816,8 +946,11 @@ export async function renderBoardingPassPng(
     ctx.font = '600 12px "Be Vietnam Pro", sans-serif';
     for (const pill of actPills) {
       roundRectPath(ctx, CARD_X + INNER_PAD + pill.x, pillsStartY + pill.y, pill.w, pillH, 12.5);
-      ctx.fillStyle = pill.isOverflow ? '#E7D4AE' : '#EFE4CE';
+      ctx.fillStyle = pill.isOverflow ? '#E7D4AE' : '#F3E9D6';
       ctx.fill();
+      ctx.strokeStyle = pill.isOverflow ? '#D2B378' : '#DEC9A1';
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
       ctx.fillStyle = pill.isOverflow ? '#7A5417' : '#1E342A';
       ctx.fillText(pill.text, CARD_X + INNER_PAD + pill.x + 10, pillsStartY + pill.y + 16.5);
     }
