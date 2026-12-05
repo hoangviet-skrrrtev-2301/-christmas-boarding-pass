@@ -1529,28 +1529,49 @@ export async function renderBoardingPassBackPng(): Promise<string> {
   ctx.fillText('“Chuyến tàu lưu giữ một mùa đông thật ấm áp bên nhau.”', CX, 790);
   ctx.restore();
 
-  // 6. Bottom Footer Seal
+  // 6. Refined Editorial Bottom Colophon Seal
   ctx.save();
   ctx.textAlign = 'center';
-  const divGradBot = ctx.createLinearGradient(CX - 110, 0, CX + 110, 0);
+
+  // Fading brass rail divider with delicate miniature pine-diamond ornament
+  const divGradBot = ctx.createLinearGradient(CX - 140, 0, CX + 140, 0);
   divGradBot.addColorStop(0, 'rgba(216, 177, 98, 0)');
-  divGradBot.addColorStop(0.5, 'rgba(216, 177, 98, 0.45)');
+  divGradBot.addColorStop(0.35, 'rgba(216, 177, 98, 0.42)');
+  divGradBot.addColorStop(0.5, 'rgba(245, 214, 146, 0.65)');
+  divGradBot.addColorStop(0.65, 'rgba(216, 177, 98, 0.42)');
   divGradBot.addColorStop(1, 'rgba(216, 177, 98, 0)');
   ctx.strokeStyle = divGradBot;
-  ctx.lineWidth = 0.9;
+  ctx.lineWidth = 0.95;
   ctx.beginPath();
-  ctx.moveTo(CX - 110, 1005);
-  ctx.lineTo(CX + 110, 1005);
+  ctx.moveTo(CX - 140, 988);
+  ctx.lineTo(CX - 16, 988);
+  ctx.moveTo(CX + 16, 988);
+  ctx.lineTo(CX + 140, 988);
   ctx.stroke();
-  ctx.fillStyle = '#D8B162';
-  drawFourPointStar(ctx, CX, 1005, 4, 1.5);
 
-  ctx.fillStyle = 'rgba(216, 177, 98, 0.78)';
-  ctx.font = '600 10.5px "JetBrains Mono", monospace';
-  ctx.fillText('HÀ NỘI · FIRST CLASS SOUVENIR', CX, 1042);
-  ctx.fillStyle = 'rgba(216, 177, 98, 0.48)';
-  ctx.font = '600 9.5px "JetBrains Mono", monospace';
-  ctx.fillText('TRAIN KEKE-26 · MERRY CHRISTMAS', CX, 1066);
+  // Tiny center diamond + twin flanking dots
+  ctx.fillStyle = '#F5D692';
+  drawFourPointStar(ctx, CX, 988, 5.5, 2);
+  ctx.fillStyle = 'rgba(216, 177, 98, 0.6)';
+  ctx.beginPath();
+  ctx.arc(CX - 11, 988, 1.3, 0, Math.PI * 2);
+  ctx.arc(CX + 11, 988, 1.3, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Stately italic serif holiday sign-off
+  ctx.fillStyle = '#F5D692';
+  ctx.font = 'italic 600 22px "Playfair Display", Georgia, serif';
+  ctx.fillText('Merry Christmas', CX, 1034);
+
+  // Clean spaced brass metadata line
+  ctx.fillStyle = 'rgba(216, 177, 98, 0.8)';
+  ctx.font = '600 10px "JetBrains Mono", monospace';
+  ctx.fillText('H A N O I   ·   F I R S T   C L A S S   ·   K E K E - 2 6', CX, 1066);
+
+  // Subtle collector edition stamp
+  ctx.fillStyle = 'rgba(216, 177, 98, 0.44)';
+  ctx.font = '600 8.8px "JetBrains Mono", monospace';
+  ctx.fillText('LIMITED EDITION · WINTER 2026', CX, 1090);
   ctx.restore();
 
   return canvas.toDataURL('image/png', 1.0);
