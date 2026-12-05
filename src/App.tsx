@@ -1062,9 +1062,9 @@ export function App() {
         const memberProfile = resolveGuestProfile(member.name);
         const memberTime =
           TIME_OPTIONS.find((t) => t.id === member.timeId) ?? TIME_OPTIONS[0];
-        const memberLocations = allLocations.filter((l) =>
-          member.locationIds.includes(l.id)
-        );
+        const memberLocations = (member.locationIds || [])
+          .map((id) => allLocations.find((l) => l.id === id))
+          .filter((l): l is LocationOption => Boolean(l));
         let primaryMission = member.mission || '';
         let secondMission = '';
         if (primaryMission.includes(' + ')) {

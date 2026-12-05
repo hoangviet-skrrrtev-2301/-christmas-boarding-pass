@@ -271,37 +271,95 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
               </p>
             </div>
 
-            {/* Multi-stop Route Stops */}
-            <div className="col-span-3">
-              <p className="font-mono text-[9px] font-semibold tracking-[0.15em] text-[#857761] uppercase">
-                {selectedLocations.length > 1 ? 'ITINERARY STOPS' : 'DESTINATION'}
-              </p>
-              {selectedLocations.length > 0 ? (
-                <div className="mt-1 flex flex-wrap items-center gap-y-1 text-xs font-bold text-[#1A2F26]">
-                  {selectedLocations.map((loc, idx) => (
-                    <span key={loc.id} className="inline-flex items-center">
-                      <span>{loc.name}</span>
-                      {idx < selectedLocations.length - 1 && (
-                        <span
-                          className="mx-1.5 font-mono"
-                          style={{ color: profile.accentHex }}
-                        >
-                          →
-                        </span>
-                      )}
+            {/* Structured Railway Station Timeline Card (synced with exported PNG) */}
+            <div className="col-span-3 rounded-xl border border-[#E0CBA3] bg-[#F6EEDD] px-3 py-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-mono text-[8.5px] font-bold tracking-[0.15em] text-[#8C6420] uppercase">
+                  {selectedLocations.length > 1
+                    ? `ITINERARY STOPS · ${selectedLocations.length} CHẶNG`
+                    : 'DESTINATION'}
+                </p>
+                <span className="font-mono text-[8px] font-semibold tracking-[0.12em] text-[#9C8A6D] uppercase">
+                  HÀ NỘI ROUTE
+                </span>
+              </div>
+
+              {selectedLocations.length === 0 ? (
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full font-mono text-[8px] font-bold text-[#FAF4E8]"
+                      style={{ backgroundColor: profile.accentHex }}
+                    >
+                      1
                     </span>
-                  ))}
+                    <p className="text-xs italic text-[#5B5242]">
+                      Đi đâu cũng được, theo số đông
+                    </p>
+                  </div>
+                  <span className="rounded bg-[#EBE0C8] px-1.5 py-0.5 font-mono text-[8.5px] font-bold text-[#6A5638]">
+                    FLEX
+                  </span>
+                </div>
+              ) : selectedLocations.length <= 4 ? (
+                <div className="relative mt-2 space-y-1.5">
+                  {selectedLocations.length > 1 && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-2.5 bottom-2.5 left-[7.5px] border-l border-dashed border-[#C9B184]"
+                    />
+                  )}
+                  {selectedLocations.map((loc, idx) => {
+                    const isEnd = idx === 0 || idx === selectedLocations.length - 1;
+                    return (
+                      <div key={loc.id} className="relative flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span
+                            className="relative z-10 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border font-mono text-[8px] font-bold"
+                            style={{
+                              borderColor: profile.accentHex,
+                              backgroundColor: isEnd ? profile.accentHex : '#FAF4E8',
+                              color: isEnd ? '#FAF4E8' : profile.accentHex,
+                            }}
+                          >
+                            {idx + 1}
+                          </span>
+                          <span className="truncate text-[11.5px] font-semibold text-[#182C23]">
+                            {loc.name}
+                          </span>
+                        </div>
+                        <span className="shrink-0 rounded bg-[#EBE0C8] px-1.5 py-0.5 font-mono text-[8.5px] font-bold text-[#6A5638]">
+                          {loc.code}
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
               ) : (
-                <p className="mt-0.5 text-xs italic text-[#857761]">
-                  Đi đâu cũng được, theo số đông
-                </p>
+                <div className="mt-2 grid grid-cols-2 gap-1.5">
+                  {selectedLocations.map((loc, idx) => (
+                    <div
+                      key={loc.id}
+                      className="flex min-w-0 items-center gap-1.5 rounded-lg border border-[#E2D0AC] bg-[#FAF4E8] px-2 py-1"
+                    >
+                      <span
+                        className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full font-mono text-[7.5px] font-bold text-[#FAF4E8]"
+                        style={{ backgroundColor: profile.accentHex }}
+                      >
+                        {idx + 1}
+                      </span>
+                      <span className="truncate text-[10.5px] font-semibold text-[#182C23]">
+                        {loc.name}
+                      </span>
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
           </div>
 
           {/* Activities */}
-          <div className="mt-4 border-t border-[#E5D8BF] pt-3.5">
+          <div className="mt-3.5 pt-1">
             <p className="font-mono text-[9px] font-semibold tracking-[0.15em] text-[#857761] uppercase">
               ACTIVITIES ({chosenActivities.length})
             </p>
@@ -310,7 +368,7 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
                 chosenActivities.map((act) => (
                   <span
                     key={act.id}
-                    className="rounded-full bg-[#EFE4CE] px-2.5 py-0.5 text-[11px] font-semibold text-[#1E342A]"
+                    className="rounded-full border border-[#DEC9A1] bg-[#F3E9D6] px-2.5 py-0.5 text-[11px] font-semibold text-[#1E342A]"
                   >
                     {act.shortName}
                   </span>
