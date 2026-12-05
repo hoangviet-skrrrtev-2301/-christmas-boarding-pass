@@ -37,21 +37,45 @@ const STATUS_META: Record<RsvpStatus, { label: string; bg: string }> = {
   declined: { label: 'HẸN DỊP SAU', bg: '#6E2B2B' },
 };
 
-// Unified fixed geometry for social postcard ('card' 2x) & high-res print ('print' 3x)
+// Unified 9:20 smartphone-proportioned geometry for social ('card' 2x) & print ('print' 3x)
 export type TicketExportMode = 'card' | 'print';
 
 export const TICKET_PRINT_SPEC = {
   scale: 2,
-  logicalWidth: 620,
-  logicalHeight: 1000,
-  pixelWidth: 1240,
-  pixelHeight: 2000,
+  logicalWidth: 540,
+  logicalHeight: 1200,
+  pixelWidth: 1080,
+  pixelHeight: 2400,
   printScale: 3,
-  printLogicalWidth: 620,
-  printLogicalHeight: 1000,
-  printPixelWidth: 1860,
-  printPixelHeight: 3000,
+  printLogicalWidth: 540,
+  printLogicalHeight: 1200,
+  printPixelWidth: 1620,
+  printPixelHeight: 3600,
 } as const;
+
+const VI_FONT_SAMPLE = 'EM GÁI PHƯƠNG LINH XINH GÁI ĐÁNG YÊU ƯƠĂÂÊÔĐ';
+
+/**
+ * Forces the browser to load the Vietnamese unicode-range subsets of all Google Fonts
+ * BEFORE drawing on Canvas 2D — prevents `Ư`/`Ơ` from falling back to system serif.
+ */
+async function ensureVietnameseCanvasFonts(): Promise<void> {
+  if (!document.fonts) return;
+  const specs = [
+    '400 14px "Be Vietnam Pro"',
+    '500 14px "Be Vietnam Pro"',
+    '600 14px "Be Vietnam Pro"',
+    '700 18px "Be Vietnam Pro"',
+    '800 18px "Be Vietnam Pro"',
+    'italic 400 14px "Be Vietnam Pro"',
+    '700 20px "Playfair Display"',
+    'italic 600 14px "Playfair Display"',
+    '600 11px "JetBrains Mono"',
+    '700 15px "JetBrains Mono"',
+  ];
+  await Promise.allSettled(specs.map((spec) => document.fonts.load(spec, VI_FONT_SAMPLE)));
+  await document.fonts.ready;
+}
 
 /**
  * Derives a bespoke deep-velvet backdrop gradient & crisp dark notch color
@@ -241,24 +265,23 @@ interface MissionPreset {
 }
 
 const MISSION_PRESETS: MissionPreset[] = [
-  { fontSize: 12, lineH: 16.5, labelH: 18, padV: 8, boxGap: 10, bonusGap: 5, maxLinesEach: 3 },
-  { fontSize: 11.2, lineH: 15, labelH: 16, padV: 7, boxGap: 8, bonusGap: 4, maxLinesEach: 2 },
-  { fontSize: 10.4, lineH: 13.8, labelH: 15, padV: 6, boxGap: 6, bonusGap: 3, maxLinesEach: 2 },
-  { fontSize: 9.6, lineH: 12.6, labelH: 14, padV: 5, boxGap: 5, bonusGap: 2, maxLinesEach: 2 },
+  { fontSize: 12.6, lineH: 17.5, labelH: 19, padV: 9, boxGap: 11, bonusGap: 6, maxLinesEach: 3 },
+  { fontSize: 11.8, lineH: 16.2, labelH: 18, padV: 8, boxGap: 9, bonusGap: 5, maxLinesEach: 3 },
+  { fontSize: 11, lineH: 15, labelH: 16, padV: 7, boxGap: 7, bonusGap: 4, maxLinesEach: 2 },
+  { fontSize: 10.2, lineH: 13.8, labelH: 15, padV: 6, boxGap: 6, bonusGap: 3, maxLinesEach: 2 },
 ];
 
 /**
- * Renders a crisp, Retina-quality (2x) PNG postcard of the Christmas Boarding Pass
- * at UNIFIED FIXED PRINT DIMENSIONS (1240 × 2000 px) across all 6 members.
- * Every card shares identical borders, perforated tear line, and QR position when printed & stacked.
+ * Renders a crisp PNG of the Christmas Boarding Pass at exact 9:20 smartphone ratio:
+ * - 'card'  (2x): 1080 × 2400 px
+ * - 'print' (3x): 1620 × 3600 px (~450 DPI)
+ * Slim velvet frame maximizes ticket space; every card shares identical tear line & QR position.
  */
 export async function renderBoardingPassPng(
   data: ExportTicketData,
   options?: { mode?: TicketExportMode }
 ): Promise<string> {
-  if (document.fonts?.ready) {
-    await document.fonts.ready;
-  }
+  await ensureVietnameseCanvasFonts();
 
   const mode: TicketExportMode = options?.mode ?? 'card';
   const isPrintMode = mode === 'print';
@@ -285,24 +308,25 @@ export async function renderBoardingPassPng(
       ? data.selectedLocations.map((l) => l.name).join('  →  ')
       : 'Đi đâu cũng được, theo số đông';
 
-  // Fixed unified geometry (rounded ticket card + tonal deep-velvet frame):
-  // - 'card'  (2x): 1240 × 2000 px for sharing on phone
-  // - 'print' (3x): 1860 × 3000 px (~470 DPI at 10×16 cm) razor-sharp print quality
+  // Exact 9:20 geometry with slim velvet border (93.3% card width):
+  // - 'card'  (2x): 1080 × 2400 px
+  // - 'print' (3x): 1620 × 3600 px
   const SCALE = isPrintMode ? TICKET_PRINT_SPEC.printScale : TICKET_PRINT_SPEC.scale;
-  const CANVAS_W = TICKET_PRINT_SPEC.logicalWidth; // 620
-  const CANVAS_H = TICKET_PRINT_SPEC.logicalHeight; // 1000
-  const CARD_W = 540;
-  const CARD_X = (CANVAS_W - CARD_W) / 2; // 40
-  const CARD_Y = 34;
-  const HEADER_H = 68;
+  const CANVAS_W = TICKET_PRINT_SPEC.logicalWidth; // 540
+  const CANVAS_H = TICKET_PRINT_SPEC.logicalHeight; // 1200
+  const OUTER_X = 18;
+  const CARD_W = CANVAS_W - OUTER_X * 2; // 504
+  const CARD_X = OUTER_X; // 18
+  const CARD_Y = 20;
+  const HEADER_H = 74;
   const GOLD_STRIPE_H = 4;
-  const BODY_H = 516;
-  const STUB_H = 322;
-  const CARD_H = HEADER_H + GOLD_STRIPE_H + BODY_H + STUB_H; // 910
-  const CARD_BOTTOM = CARD_Y + CARD_H; // 944
-  const INNER_PAD = 28;
-  const CONTENT_W = CARD_W - INNER_PAD * 2; // 484
-  const tearY = CARD_Y + HEADER_H + GOLD_STRIPE_H + BODY_H; // 622 (always identical!)
+  const BODY_H = 668;
+  const STUB_H = 398;
+  const CARD_H = HEADER_H + GOLD_STRIPE_H + BODY_H + STUB_H; // 1144
+  const CARD_BOTTOM = CARD_Y + CARD_H; // 1164
+  const INNER_PAD = 24;
+  const CONTENT_W = CARD_W - INNER_PAD * 2; // 456
+  const tearY = CARD_Y + HEADER_H + GOLD_STRIPE_H + BODY_H; // 766 (always identical!)
 
   const canvas = document.createElement('canvas');
   canvas.width = CANVAS_W * SCALE;
@@ -320,19 +344,19 @@ export async function renderBoardingPassPng(
   const vipLines = clampLines(ctx, profile.vipPerk, CONTENT_W - 28, 2);
   const vipBoxH = 26 + vipLines.length * 17;
 
-  // Allow more route lines & pill rows when stationery card is absent
-  const maxRouteLines = hasWishlist && hasNote ? 2 : hasStationery ? 2 : 3;
-  const maxPillRows = hasStationery ? 2 : 3;
+  // Allow generous route lines & pill rows on the taller 9:20 ticket
+  const maxRouteLines = hasWishlist && hasNote ? 3 : 4;
+  const maxPillRows = hasStationery ? 3 : 4;
 
-  ctx.font = '700 13.5px "Be Vietnam Pro", sans-serif';
+  ctx.font = '700 14px "Be Vietnam Pro", sans-serif';
   const routeLines = clampLines(ctx, routeText, CONTENT_W, maxRouteLines);
-  const routeLineH = 18;
-  const routeBlockH = 17 + routeLines.length * routeLineH;
+  const routeLineH = 19.5;
+  const routeBlockH = 18 + routeLines.length * routeLineH;
 
-  const pillH = 23;
+  const pillH = 25;
   const pillGapX = 7;
-  const pillGapY = 6;
-  ctx.font = '600 11.5px "Be Vietnam Pro", sans-serif';
+  const pillGapY = 7;
+  ctx.font = '600 12px "Be Vietnam Pro", sans-serif';
   const { pills: actPills, totalH: actRowsH } = layoutPillsToMaxRows(
     ctx,
     chosenActivities.map((a) => a.shortName),
@@ -345,25 +369,25 @@ export async function renderBoardingPassPng(
 
   // Fixed top section heights in BODY
   const bodyTop = CARD_Y + HEADER_H + GOLD_STRIPE_H;
-  const fixedTopH = 18 + 52 + 14 + 40 + 40 + 10 + vipBoxH + 14;
-  const availLowerBodyH = BODY_H - fixedTopH - 16; // space for route + divider + activities + stationery
-  const routeAndActsBaseH = routeBlockH + 22 + 18 + actRowsH;
+  const fixedTopH = 22 + 56 + 16 + 44 + 44 + 12 + vipBoxH + 16;
+  const availLowerBodyH = BODY_H - fixedTopH - 18;
+  const routeAndActsBaseH = routeBlockH + 26 + 20 + actRowsH;
 
   // Compute adaptive Wishlist & Note stationery card inside remaining space
-  let noteFontSize = 12;
-  let noteLineH = 16;
-  let notePadTop = 10;
+  let noteFontSize = 12.6;
+  let noteLineH = 17.5;
+  let notePadTop = 12;
   let wishlistLines: string[] = [];
   let noteLines: string[] = [];
   let noteBoxH = 0;
 
   if (hasStationery) {
-    const maxNoteBudget = Math.max(58, availLowerBodyH - routeAndActsBaseH - 12);
+    const maxNoteBudget = Math.max(72, availLowerBodyH - routeAndActsBaseH - 14);
     const tryConfigs = [
-      { font: 11.6, lh: 16, maxW: hasNote ? 2 : 3, maxN: hasWishlist ? 2 : 3, padTop: 10, padBot: 8 },
-      { font: 11, lh: 15, maxW: hasNote ? 2 : 3, maxN: hasWishlist ? 2 : 3, padTop: 9, padBot: 7 },
-      { font: 10.4, lh: 14, maxW: hasNote ? 2 : 3, maxN: hasWishlist ? 2 : 3, padTop: 8, padBot: 6 },
-      { font: 9.8, lh: 13.2, maxW: 1, maxN: 2, padTop: 7, padBot: 6 },
+      { font: 12.6, lh: 17.5, maxW: hasNote ? 3 : 4, maxN: hasWishlist ? 3 : 4, padTop: 12, padBot: 10 },
+      { font: 12, lh: 16.5, maxW: hasNote ? 3 : 4, maxN: hasWishlist ? 3 : 4, padTop: 11, padBot: 9 },
+      { font: 11.4, lh: 15.4, maxW: hasNote ? 2 : 3, maxN: hasWishlist ? 2 : 3, padTop: 10, padBot: 8 },
+      { font: 10.6, lh: 14.2, maxW: 2, maxN: 2, padTop: 9, padBot: 7 },
     ];
 
     let chosen = tryConfigs[tryConfigs.length - 1];
@@ -402,12 +426,12 @@ export async function renderBoardingPassPng(
   const spareBodyH = Math.max(0, BODY_H - contentUsedInBody);
   const extraGap = Math.min(10, spareBodyH / 6);
 
-  // --- PRE-MEASURE ADAPTIVE STUB MISSIONS TO FIT FIXED STUB_H (322px) ---
-  const qrOuterSize = 92;
-  const qrBottomPad = 16;
-  const qrY = CARD_BOTTOM - qrBottomPad - qrOuterSize; // 836 (always identical!)
-  const stubMissionsTop = tearY + 14;
-  const availMissionH = qrY - 12 - stubMissionsTop; // 188px
+  // --- PRE-MEASURE ADAPTIVE STUB MISSIONS TO FIT FIXED STUB_H (398px) ---
+  const qrOuterSize = 104;
+  const qrBottomPad = 18;
+  const qrY = CARD_BOTTOM - qrBottomPad - qrOuterSize;
+  const stubMissionsTop = tearY + 18;
+  const availMissionH = qrY - 16 - stubMissionsTop;
 
   const hasMission = Boolean(data.mission);
   const hasBonus = Boolean(data.bonusMission);
@@ -508,9 +532,9 @@ export async function renderBoardingPassPng(
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-  // Understated hairline gold outer frame (clean, collectible print finish — no scattered snow dots)
+  // Slim hairline gold outer frame hugging the tight 18px velvet border
   ctx.save();
-  roundRectPath(ctx, 14, 14, CANVAS_W - 28, CANVAS_H - 28, 16);
+  roundRectPath(ctx, 7, 7, CANVAS_W - 14, CANVAS_H - 14, 16);
   ctx.strokeStyle = 'rgba(216, 177, 98, 0.24)';
   ctx.lineWidth = 1;
   ctx.stroke();
@@ -673,17 +697,17 @@ export async function renderBoardingPassPng(
 
   y += 14 + extraGap * 0.6;
 
-  // PASSENGER — auto-fit font size so the FULL name is NEVER truncated!
+  // PASSENGER — auto-fit font size so the FULL name is NEVER truncated (700 bold avoids VN fallback)
   const passengerRowY = y;
   ctx.fillStyle = '#857761';
   ctx.font = '600 9.5px "JetBrains Mono", monospace';
   ctx.fillText('PASSENGER', CARD_X + INNER_PAD, y + 8);
   ctx.fillStyle = '#14251E';
   let passengerFontSize = 18;
-  ctx.font = `800 ${passengerFontSize}px "Be Vietnam Pro", sans-serif`;
+  ctx.font = `700 ${passengerFontSize}px "Be Vietnam Pro", sans-serif`;
   while (passengerFontSize > 12 && ctx.measureText(displayName).width > CONTENT_W) {
     passengerFontSize -= 0.5;
-    ctx.font = `800 ${passengerFontSize}px "Be Vietnam Pro", sans-serif`;
+    ctx.font = `700 ${passengerFontSize}px "Be Vietnam Pro", sans-serif`;
   }
   ctx.fillText(displayName, CARD_X + INNER_PAD, y + 30);
 
@@ -767,12 +791,12 @@ export async function renderBoardingPassPng(
     y + 8
   );
   ctx.fillStyle = '#1A2F26';
-  ctx.font = '700 13.5px "Be Vietnam Pro", sans-serif';
+  ctx.font = '700 14px "Be Vietnam Pro", sans-serif';
   routeLines.forEach((line, idx) => {
-    ctx.fillText(line, CARD_X + INNER_PAD, y + 26 + idx * routeLineH);
+    ctx.fillText(line, CARD_X + INNER_PAD, y + 27 + idx * routeLineH);
   });
 
-  y += routeBlockH + 12 + extraGap * 0.6;
+  y += routeBlockH + 14 + extraGap * 0.6;
 
   // Subtle divider before Activities
   ctx.strokeStyle = '#E5D8BF';
@@ -782,20 +806,20 @@ export async function renderBoardingPassPng(
   ctx.lineTo(CARD_X + CARD_W - INNER_PAD, y);
   ctx.stroke();
 
-  y += 12 + extraGap * 0.5;
+  y += 14 + extraGap * 0.5;
   ctx.fillStyle = '#857761';
   ctx.font = '600 9.5px "JetBrains Mono", monospace';
   ctx.fillText(`ACTIVITIES (${chosenActivities.length})`, CARD_X + INNER_PAD, y + 8);
 
-  const pillsStartY = y + 16;
+  const pillsStartY = y + 18;
   if (actPills.length > 0) {
-    ctx.font = '600 11.5px "Be Vietnam Pro", sans-serif';
+    ctx.font = '600 12px "Be Vietnam Pro", sans-serif';
     for (const pill of actPills) {
-      roundRectPath(ctx, CARD_X + INNER_PAD + pill.x, pillsStartY + pill.y, pill.w, pillH, 11.5);
+      roundRectPath(ctx, CARD_X + INNER_PAD + pill.x, pillsStartY + pill.y, pill.w, pillH, 12.5);
       ctx.fillStyle = pill.isOverflow ? '#E7D4AE' : '#EFE4CE';
       ctx.fill();
       ctx.fillStyle = pill.isOverflow ? '#7A5417' : '#1E342A';
-      ctx.fillText(pill.text, CARD_X + INNER_PAD + pill.x + 10, pillsStartY + pill.y + 15.5);
+      ctx.fillText(pill.text, CARD_X + INNER_PAD + pill.x + 10, pillsStartY + pill.y + 16.5);
     }
   } else {
     ctx.fillStyle = '#7D6F5A';
@@ -1044,15 +1068,15 @@ export async function renderBoardingPassPng(
   // Crisp dark punched semicircular ticket notches harmonized with the tonal deep-velvet backdrop
   ctx.fillStyle = velvet.notch;
   ctx.beginPath();
-  ctx.arc(CARD_X, tearY, 13, 0, Math.PI * 2);
-  ctx.arc(CARD_X + CARD_W, tearY, 13, 0, Math.PI * 2);
+  ctx.arc(CARD_X, tearY, 11, 0, Math.PI * 2);
+  ctx.arc(CARD_X + CARD_W, tearY, 11, 0, Math.PI * 2);
   ctx.fill();
 
   // Subtle festive caption below ticket
   ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(216, 177, 98, 0.78)';
-  ctx.font = '600 10.5px "JetBrains Mono", monospace';
-  ctx.fillText('XMAS EXPRESS 2026 · NHÓM KEKE', CANVAS_W / 2, CANVAS_H - 22);
+  ctx.font = '600 10px "JetBrains Mono", monospace';
+  ctx.fillText('XMAS EXPRESS 2026 · NHÓM KEKE', CANVAS_W / 2, CANVAS_H - 16);
 
   return canvas.toDataURL('image/png', 1.0);
 }
@@ -1180,14 +1204,12 @@ function drawHollyLeaf(
  * pair effortlessly without front/back mismatch at the print shop.
  */
 export async function renderBoardingPassBackPng(): Promise<string> {
-  if (document.fonts?.ready) {
-    await document.fonts.ready;
-  }
+  await ensureVietnameseCanvasFonts();
 
-  const SCALE = TICKET_PRINT_SPEC.printScale; // 3x => 1860 × 3000 px
-  const CANVAS_W = TICKET_PRINT_SPEC.logicalWidth; // 620
-  const CANVAS_H = TICKET_PRINT_SPEC.logicalHeight; // 1000
-  const CX = CANVAS_W / 2; // 310
+  const SCALE = TICKET_PRINT_SPEC.printScale; // 3x => 1620 × 3600 px (exact 9:20)
+  const CANVAS_W = TICKET_PRINT_SPEC.logicalWidth; // 540
+  const CANVAS_H = TICKET_PRINT_SPEC.logicalHeight; // 1200
+  const CX = CANVAS_W / 2; // 270
 
   const canvas = document.createElement('canvas');
   canvas.width = CANVAS_W * SCALE;
@@ -1205,7 +1227,7 @@ export async function renderBoardingPassBackPng(): Promise<string> {
   ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
   // Warm ambient champagne halo centered behind the bell medallion
-  const halo = ctx.createRadialGradient(CX, 445, 16, CX, 445, 340);
+  const halo = ctx.createRadialGradient(CX, 515, 16, CX, 515, 340);
   halo.addColorStop(0, 'rgba(216, 177, 98, 0.16)');
   halo.addColorStop(0.55, 'rgba(216, 177, 98, 0.04)');
   halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
@@ -1214,7 +1236,7 @@ export async function renderBoardingPassBackPng(): Promise<string> {
 
   // Ultra-subtle dark velvet grain
   ctx.save();
-  for (let i = 0; i < 380; i++) {
+  for (let i = 0; i < 420; i++) {
     const gx = (i * 211 + 19) % CANVAS_W;
     const gy = (i * 389 + 47) % CANVAS_H;
     ctx.fillStyle = i % 2 === 0 ? 'rgba(245, 214, 146, 0.025)' : 'rgba(0, 0, 0, 0.06)';
@@ -1222,25 +1244,25 @@ export async function renderBoardingPassBackPng(): Promise<string> {
   }
   ctx.restore();
 
-  // 2. Double Brass-Gold Hairline Border Frame (aligns with front's 14px outer frame)
+  // 2. Slim Double Brass-Gold Hairline Border Frame (matches front's 7px outer frame 1:1!)
   ctx.save();
-  roundRectPath(ctx, 14, 14, CANVAS_W - 28, CANVAS_H - 28, 16);
+  roundRectPath(ctx, 7, 7, CANVAS_W - 14, CANVAS_H - 14, 16);
   ctx.strokeStyle = 'rgba(216, 177, 98, 0.34)';
   ctx.lineWidth = 1.1;
   ctx.stroke();
 
-  roundRectPath(ctx, 28, 28, CANVAS_W - 56, CANVAS_H - 56, 12);
+  roundRectPath(ctx, 18, 18, CANVAS_W - 36, CANVAS_H - 36, 12);
   ctx.strokeStyle = 'rgba(216, 177, 98, 0.18)';
   ctx.lineWidth = 0.9;
   ctx.stroke();
 
   // Four delicate brass corner stars inside inner frame
   ctx.fillStyle = 'rgba(245, 214, 146, 0.58)';
-  const cornerInset = 44;
-  drawFourPointStar(ctx, cornerInset, cornerInset, 6.5, 2);
-  drawFourPointStar(ctx, CANVAS_W - cornerInset, cornerInset, 6.5, 2);
-  drawFourPointStar(ctx, cornerInset, CANVAS_H - cornerInset, 6.5, 2);
-  drawFourPointStar(ctx, CANVAS_W - cornerInset, CANVAS_H - cornerInset, 6.5, 2);
+  const cornerInset = 32;
+  drawFourPointStar(ctx, cornerInset, cornerInset, 6, 1.9);
+  drawFourPointStar(ctx, CANVAS_W - cornerInset, cornerInset, 6, 1.9);
+  drawFourPointStar(ctx, cornerInset, CANVAS_H - cornerInset, 6, 1.9);
+  drawFourPointStar(ctx, CANVAS_W - cornerInset, CANVAS_H - cornerInset, 6, 1.9);
   ctx.restore();
 
   // 3. Top Header Crest Line
@@ -1248,57 +1270,50 @@ export async function renderBoardingPassBackPng(): Promise<string> {
   ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(245, 214, 146, 0.78)';
   ctx.font = '600 10.5px "JetBrains Mono", monospace';
-  ctx.fillText('X M A S   E X P R E S S   ·   E S T .   2 0 2 6', CX, 150);
+  ctx.fillText('X M A S   E X P R E S S   ·   E S T .   2 0 2 6', CX, 175);
 
-  // Thin editorial divider with tiny diamond
-  const divGradTop = ctx.createLinearGradient(CX - 130, 0, CX + 130, 0);
+  const divGradTop = ctx.createLinearGradient(CX - 125, 0, CX + 125, 0);
   divGradTop.addColorStop(0, 'rgba(216, 177, 98, 0)');
   divGradTop.addColorStop(0.5, 'rgba(216, 177, 98, 0.5)');
   divGradTop.addColorStop(1, 'rgba(216, 177, 98, 0)');
   ctx.strokeStyle = divGradTop;
   ctx.lineWidth = 0.9;
   ctx.beginPath();
-  ctx.moveTo(CX - 130, 174);
-  ctx.lineTo(CX + 130, 174);
+  ctx.moveTo(CX - 125, 200);
+  ctx.lineTo(CX + 125, 200);
   ctx.stroke();
   ctx.fillStyle = '#D8B162';
-  drawFourPointStar(ctx, CX, 174, 4.5, 1.8);
+  drawFourPointStar(ctx, CX, 200, 4.5, 1.8);
   ctx.restore();
 
   // 4. Centerpiece Golden Medallion + Twin Christmas Bells & Holly Crest
-  const MED_Y = 425;
+  const MED_Y = 505;
   ctx.save();
-  // Outer thin gold ring
   ctx.beginPath();
-  ctx.arc(CX, MED_Y, 114, 0, Math.PI * 2);
+  ctx.arc(CX, MED_Y, 118, 0, Math.PI * 2);
   ctx.strokeStyle = 'rgba(216, 177, 98, 0.42)';
   ctx.lineWidth = 1.25;
   ctx.stroke();
 
-  // Inner dashed filigree ring
   ctx.beginPath();
-  ctx.arc(CX, MED_Y, 102, 0, Math.PI * 2);
+  ctx.arc(CX, MED_Y, 105, 0, Math.PI * 2);
   ctx.strokeStyle = 'rgba(245, 214, 146, 0.28)';
   ctx.lineWidth = 1;
   ctx.setLineDash([4, 4]);
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Soft warm gold gradient for bells
   const bellGrad = ctx.createLinearGradient(-40, -35, 42, 42);
   bellGrad.addColorStop(0, '#FCE7A8');
   bellGrad.addColorStop(0.45, '#DFB460');
   bellGrad.addColorStop(1, '#9E7128');
 
-  // Holly leaves behind top of bells
-  drawHollyLeaf(ctx, CX - 6, MED_Y - 40, (-152 * Math.PI) / 180, 1.05);
-  drawHollyLeaf(ctx, CX + 6, MED_Y - 40, (-28 * Math.PI) / 180, 1.05);
+  drawHollyLeaf(ctx, CX - 6, MED_Y - 40, (-152 * Math.PI) / 180, 1.08);
+  drawHollyLeaf(ctx, CX + 6, MED_Y - 40, (-28 * Math.PI) / 180, 1.08);
 
-  // Twin tilted Christmas brass bells
-  drawChristmasBell(ctx, CX - 26, MED_Y + 8, 0.96, (21 * Math.PI) / 180, bellGrad);
-  drawChristmasBell(ctx, CX + 26, MED_Y + 8, 0.96, (-21 * Math.PI) / 180, bellGrad);
+  drawChristmasBell(ctx, CX - 26, MED_Y + 8, 1.0, (21 * Math.PI) / 180, bellGrad);
+  drawChristmasBell(ctx, CX + 26, MED_Y + 8, 1.0, (-21 * Math.PI) / 180, bellGrad);
 
-  // Ribbon bow knot & ruby holly berries at the crown
   ctx.fillStyle = '#9E2A2B';
   ctx.beginPath();
   ctx.arc(CX - 7, MED_Y - 38, 4.2, 0, Math.PI * 2);
@@ -1312,12 +1327,11 @@ export async function renderBoardingPassBackPng(): Promise<string> {
   ctx.arc(CX - 1.2, MED_Y - 46.2, 1.2, 0, Math.PI * 2);
   ctx.fill();
 
-  // Four tiny accent stars floating delicately around the medallion
   ctx.fillStyle = 'rgba(245, 214, 146, 0.65)';
-  drawFourPointStar(ctx, CX - 134, MED_Y - 42, 5.5, 1.7);
-  drawFourPointStar(ctx, CX + 134, MED_Y - 42, 5.5, 1.7);
-  drawFourPointStar(ctx, CX - 118, MED_Y + 68, 4.2, 1.4);
-  drawFourPointStar(ctx, CX + 118, MED_Y + 68, 4.2, 1.4);
+  drawFourPointStar(ctx, CX - 138, MED_Y - 44, 5.5, 1.7);
+  drawFourPointStar(ctx, CX + 138, MED_Y - 44, 5.5, 1.7);
+  drawFourPointStar(ctx, CX - 122, MED_Y + 72, 4.2, 1.4);
+  drawFourPointStar(ctx, CX + 122, MED_Y + 72, 4.2, 1.4);
   ctx.restore();
 
   // 5. Stately Title & Keepsake Note Below Medallion
@@ -1325,15 +1339,15 @@ export async function renderBoardingPassBackPng(): Promise<string> {
   ctx.textAlign = 'center';
   ctx.fillStyle = '#F5D692';
   ctx.font = '700 36px "Playfair Display", Georgia, serif';
-  ctx.fillText(EVENT_CONFIG.hostName.toUpperCase(), CX, 616);
+  ctx.fillText(EVENT_CONFIG.hostName.toUpperCase(), CX, 706);
 
   ctx.fillStyle = 'rgba(216, 177, 98, 0.85)';
   ctx.font = '600 12px "JetBrains Mono", monospace';
-  ctx.fillText('G I Á N G   S I N H   2 0 2 6', CX, 648);
+  ctx.fillText('G I Á N G   S I N H   2 0 2 6', CX, 740);
 
   ctx.fillStyle = 'rgba(250, 244, 232, 0.72)';
-  ctx.font = 'italic 13.5px "Playfair Display", Georgia, serif';
-  ctx.fillText('“Chuyến tàu lưu giữ một mùa đông thật ấm áp bên nhau.”', CX, 692);
+  ctx.font = 'italic 13px "Playfair Display", Georgia, serif';
+  ctx.fillText('“Chuyến tàu lưu giữ một mùa đông thật ấm áp bên nhau.”', CX, 790);
   ctx.restore();
 
   // 6. Bottom Footer Seal
@@ -1346,18 +1360,18 @@ export async function renderBoardingPassBackPng(): Promise<string> {
   ctx.strokeStyle = divGradBot;
   ctx.lineWidth = 0.9;
   ctx.beginPath();
-  ctx.moveTo(CX - 110, 822);
-  ctx.lineTo(CX + 110, 822);
+  ctx.moveTo(CX - 110, 1005);
+  ctx.lineTo(CX + 110, 1005);
   ctx.stroke();
   ctx.fillStyle = '#D8B162';
-  drawFourPointStar(ctx, CX, 822, 4, 1.5);
+  drawFourPointStar(ctx, CX, 1005, 4, 1.5);
 
   ctx.fillStyle = 'rgba(216, 177, 98, 0.78)';
   ctx.font = '600 10.5px "JetBrains Mono", monospace';
-  ctx.fillText('HÀ NỘI · FIRST CLASS SOUVENIR', CX, 856);
+  ctx.fillText('HÀ NỘI · FIRST CLASS SOUVENIR', CX, 1042);
   ctx.fillStyle = 'rgba(216, 177, 98, 0.48)';
   ctx.font = '600 9.5px "JetBrains Mono", monospace';
-  ctx.fillText('TRAIN KEKE-26 · MERRY CHRISTMAS', CX, 878);
+  ctx.fillText('TRAIN KEKE-26 · MERRY CHRISTMAS', CX, 1066);
   ctx.restore();
 
   return canvas.toDataURL('image/png', 1.0);
