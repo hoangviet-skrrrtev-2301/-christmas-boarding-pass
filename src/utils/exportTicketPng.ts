@@ -585,6 +585,18 @@ export async function renderBoardingPassPng(
   ctx.fillStyle = profile.accentHex;
   ctx.fillRect(CARD_X, CARD_Y, CARD_W, HEADER_H);
 
+  // Delicate champagne-gold crystal snowflakes & twinkle stars tucked in the open header zone
+  ctx.save();
+  drawCrystalSnowflake(ctx, CARD_X + CARD_W - INNER_PAD - 118, CARD_Y + 23, 8.5, 'rgba(245, 214, 146, 0.34)');
+  drawCrystalSnowflake(ctx, CARD_X + CARD_W - INNER_PAD - 90, CARD_Y + 51, 6.2, 'rgba(252, 231, 168, 0.28)');
+  ctx.fillStyle = 'rgba(252, 231, 168, 0.5)';
+  drawFourPointStar(ctx, CARD_X + CARD_W - INNER_PAD - 144, CARD_Y + 46, 4.2, 1.3);
+  ctx.fillStyle = 'rgba(245, 214, 146, 0.42)';
+  drawFourPointStar(ctx, CARD_X + CARD_W - INNER_PAD - 96, CARD_Y + 20, 3.2, 1.0);
+  ctx.fillStyle = 'rgba(252, 231, 168, 0.36)';
+  drawFourPointStar(ctx, CARD_X + CARD_W - INNER_PAD - 166, CARD_Y + 19, 2.8, 0.9);
+  ctx.restore();
+
   // Gold foil divider stripe
   const goldGrad = ctx.createLinearGradient(CARD_X, 0, CARD_X + CARD_W, 0);
   goldGrad.addColorStop(0, '#B8893A');
@@ -1234,6 +1246,35 @@ function drawFourPointStar(
   ctx.fill();
 }
 
+/** Delicate 6-arm geometric crystal snowflake for header & back medallion accents */
+function drawCrystalSnowflake(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  strokeColor: string
+) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = Math.max(0.85, radius * 0.11);
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 6; i++) {
+    ctx.rotate(Math.PI / 3);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, -radius);
+    const bY = -radius * 0.62;
+    const bLen = radius * 0.28;
+    ctx.moveTo(0, bY);
+    ctx.lineTo(-bLen * 0.72, bY - bLen * 0.72);
+    ctx.moveTo(0, bY);
+    ctx.lineTo(bLen * 0.72, bY - bLen * 0.72);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawChristmasBell(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -1465,6 +1506,11 @@ export async function renderBoardingPassBackPng(): Promise<string> {
   drawFourPointStar(ctx, CX + 138, MED_Y - 44, 5.5, 1.7);
   drawFourPointStar(ctx, CX - 122, MED_Y + 72, 4.2, 1.4);
   drawFourPointStar(ctx, CX + 122, MED_Y + 72, 4.2, 1.4);
+
+  // Subtle flanking 6-arm crystal snowflakes harmonizing with front header
+  drawCrystalSnowflake(ctx, CX - 142, MED_Y + 18, 9.5, 'rgba(245, 214, 146, 0.3)');
+  drawCrystalSnowflake(ctx, CX + 142, MED_Y + 18, 9.5, 'rgba(245, 214, 146, 0.3)');
+  drawCrystalSnowflake(ctx, CX, MED_Y - 146, 7.5, 'rgba(252, 231, 168, 0.28)');
   ctx.restore();
 
   // 5. Stately Title & Keepsake Note Below Medallion

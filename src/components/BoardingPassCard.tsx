@@ -148,6 +148,55 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
           className="relative flex items-center justify-between gap-2 overflow-hidden px-4 py-3.5 text-[#FAF4E8] transition-colors duration-300 sm:px-5"
           style={{ backgroundColor: profile.accentHex }}
         >
+          {/* Delicate twinkling champagne-gold crystal snowflakes tucked cleanly in header sky */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+            <svg
+              viewBox="0 0 24 24"
+              className="animate-ticket-sparkle absolute top-1.5 right-[30%] h-3.5 w-3.5 text-[#F5D692]"
+              style={{ animationDelay: '0s', animationDuration: '3.6s' }}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.4"
+              strokeLinecap="round"
+            >
+              <path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9 4.9 19.1" />
+            </svg>
+            <svg
+              viewBox="0 0 24 24"
+              className="animate-ticket-sparkle absolute bottom-1.5 right-[22%] h-3 w-3 text-[#FCE7A8]"
+              style={{ animationDelay: '1.1s', animationDuration: '3.1s' }}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            >
+              <path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4" />
+            </svg>
+            <svg
+              viewBox="0 0 16 16"
+              className="animate-ticket-sparkle absolute top-2.5 right-[42%] h-2.5 w-2.5 text-[#FCE7A8]"
+              style={{ animationDelay: '0.6s', animationDuration: '2.9s' }}
+              fill="currentColor"
+            >
+              <path d="M8 0l1.6 6.4L16 8l-6.4 1.6L8 16l-1.6-6.4L0 8l6.4-1.6Z" />
+            </svg>
+            <svg
+              viewBox="0 0 16 16"
+              className="animate-ticket-sparkle absolute bottom-2 right-[35%] h-2 w-2 text-[#F5D692]"
+              style={{ animationDelay: '1.8s', animationDuration: '3.8s' }}
+              fill="currentColor"
+            >
+              <path d="M8 0l1.6 6.4L16 8l-6.4 1.6L8 16l-1.6-6.4L0 8l6.4-1.6Z" />
+            </svg>
+            <svg
+              viewBox="0 0 16 16"
+              className="animate-ticket-sparkle absolute top-1.5 left-[44%] h-2 w-2 text-[#F5D692]/90"
+              style={{ animationDelay: '2.2s', animationDuration: '3.4s' }}
+              fill="currentColor"
+            >
+              <path d="M8 0l1.6 6.4L16 8l-6.4 1.6L8 16l-1.6-6.4L0 8l6.4-1.6Z" />
+            </svg>
+          </div>
           {isConfirmed && (
             <span
               aria-hidden="true"

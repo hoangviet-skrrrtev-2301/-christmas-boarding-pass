@@ -134,11 +134,29 @@
   will-change: transform, opacity;
 }
 
+@keyframes ticket-sparkle {
+  0%,
+  100% {
+    opacity: 0.22;
+    transform: scale(0.84) rotate(0deg);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.08) rotate(12deg);
+  }
+}
+
+.animate-ticket-sparkle {
+  animation: ticket-sparkle 3.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-fairy-bulb,
   .animate-santa-glide,
   .animate-gold-foil-sweep,
-  .animate-header-foil-glint {
+  .animate-header-foil-glint,
+  .animate-ticket-sparkle {
     animation: none;
   }
 }
