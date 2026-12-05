@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Check, Eye, EyeOff, Gift, RefreshCw, RotateCcw, Sparkles, X } from 'lucide-react';
-import { CrewCheckIn, resolveGuestProfile } from '../data/eventData';
+import { Check, Eye, EyeOff, Gift, Plus, RefreshCw, RotateCcw, Sparkles, X } from 'lucide-react';
+import { CrewCheckIn, GUEST_PROFILES, resolveGuestProfile } from '../data/eventData';
 
 interface SantaParticipant {
   key: string;
@@ -60,7 +60,10 @@ export function SecretSantaModal({
   const [isRevealing, setIsRevealing] = useState(false);
   const [revealedMatch, setRevealedMatch] = useState<SantaMatch | null>(null);
   const [confirmingName, setConfirmingName] = useState<string | null>(null);
-  const [includeOnlineByAdmin, setIncludeOnlineByAdmin] = useState(false);
+  const [adminToggledOnKeys, setAdminToggledOnKeys] = useState<string[]>([]);
+  const [adminToggledOffKeys, setAdminToggledOffKeys] = useState<string[]>([]);
+  const [adminCustomMembers, setAdminCustomMembers] = useState<string[]>([]);
+  const [customMemberInput, setCustomMemberInput] = useState('');
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
@@ -70,9 +73,7 @@ export function SecretSantaModal({
     return () => window.removeEventListener('keydown', handleKey);
   }, [onClose]);
 
-  const effectiveIncludeOnline = isAdmin && includeOnlineByAdmin;
-
-  // Online members who still ticked 'secret-santa' (skipped by default; Admin can optionally include)
+  // Online members who still ticked 'secret-santa' (skipped by default for regular users)
   const onlineTickedFromCrew = useMemo(() => {
     return crewList.filter(
       (c) =>
@@ -82,20 +83,131 @@ export function SecretSantaModal({
     );
   }, [crewList]);
 
-  // Default: ONLY in-person members ('going' / 'maybe') who opted in to 'secret-santa'.
-  // Remote 'online' members are skipped unless Admin explicitly enables includeOnlineByAdmin.
-  const eligibleFromCrew = useMemo(() => {
-    return crewList.filter((c) => {
-      if (c.status === 'declined') return false;
-      if (c.status === 'online' && !effectiveIncludeOnline) return false;
-      return Array.isArray(c.activityIds) && c.activityIds.includes('secret-santa');
-    });
-  }, [crewList, effectiveIncludeOnline]);
+  // Default eligible roster: ONLY in-person members ('going' / 'maybe') who opted in to 'secret-santa'.
+  const defaultEligibleKeys = useMemo(() => {
+    const set = new Set<string>();
+    for (const c of crewList) {
+      if (c.status === 'declined' || c.status === 'online') continue;
+      if (Array.isArray(c.activityIds) && c.activityIds.includes('secret-santa')) {
+        set.add(normalizeKey(c.name));
+      }
+    }
+    return set;
+  }, [crewList]);
+
+  // Full selectable candidate pool for Admin (all 6 GUEST_PROFILES + any custom check-ins + custom added names)
+  const adminCandidatePool = useMemo(() => {
+    const map = new Map<
+      string,
+      { key: string; name: string; label: string; status: string; checkedIn: boolean; wishlist: string }
+    >();
+
+    for (const g of GUEST_PROFILES) {
+      const key = normalizeKey(g.name);
+      const checkin = crewList.find((c) => normalizeKey(c.name) === key);
+      map.set(key, {
+        key,
+        name: checkin?.name || g.name,
+        label: g.tabLabel,
+        status: checkin?.status || 'going',
+        checkedIn: Boolean(checkin),
+        wishlist: checkin?.wishlist || '',
+      });
+    }
+
+    for (const c of crewList) {
+      const key = normalizeKey(c.name);
+      if (!map.has(key)) {
+        map.set(key, {
+          key,
+          name: c.name,
+          label: resolveGuestProfile(c.name)?.tabLabel ?? c.name,
+          status: c.status,
+          checkedIn: true,
+          wishlist: c.wishlist || '',
+        });
+      }
+    }
+
+    for (const customName of adminCustomMembers) {
+      const key = normalizeKey(customName);
+      if (!map.has(key)) {
+        map.set(key, {
+          key,
+          name: customName,
+          label: customName,
+          status: 'going',
+          checkedIn: false,
+          wishlist: '',
+        });
+      }
+    }
+
+    return Array.from(map.values());
+  }, [crewList, adminCustomMembers]);
+
+  // Active draw roster (Admin can toggle anyone ON/OFF freely; regular users see default in-person eligible)
+  const activeDrawRoster = useMemo(() => {
+    if (!isAdmin) {
+      return crewList
+        .filter((c) => defaultEligibleKeys.has(normalizeKey(c.name)))
+        .map((c) => ({
+          key: normalizeKey(c.name),
+          name: c.name,
+          status: c.status,
+          wishlist: c.wishlist || '',
+        }));
+    }
+
+    return adminCandidatePool
+      .filter((item) => {
+        if (adminToggledOffKeys.includes(item.key)) return false;
+        if (adminToggledOnKeys.includes(item.key)) return true;
+        return defaultEligibleKeys.has(item.key);
+      })
+      .map((item) => ({
+        key: item.key,
+        name: item.name,
+        status: item.status,
+        wishlist: item.wishlist,
+      }));
+  }, [
+    isAdmin,
+    crewList,
+    defaultEligibleKeys,
+    adminCandidatePool,
+    adminToggledOnKeys,
+    adminToggledOffKeys,
+  ]);
 
   const optedOutFromCrew = useMemo(() => {
-    const eligibleIds = new Set(eligibleFromCrew.map((m) => m.id));
-    return crewList.filter((c) => !eligibleIds.has(c.id));
-  }, [crewList, eligibleFromCrew]);
+    const activeKeySet = new Set(activeDrawRoster.map((m) => m.key));
+    return crewList.filter((c) => !activeKeySet.has(normalizeKey(c.name)));
+  }, [crewList, activeDrawRoster]);
+
+  const toggleAdminMember = (key: string) => {
+    const currentlyActive = activeDrawRoster.some((m) => m.key === key);
+    if (currentlyActive) {
+      setAdminToggledOnKeys((prev) => prev.filter((k) => k !== key));
+      setAdminToggledOffKeys((prev) => (prev.includes(key) ? prev : [...prev, key]));
+    } else {
+      setAdminToggledOffKeys((prev) => prev.filter((k) => k !== key));
+      setAdminToggledOnKeys((prev) => (prev.includes(key) ? prev : [...prev, key]));
+    }
+  };
+
+  const handleAddCustomAdminMember = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = customMemberInput.trim();
+    if (!clean) return;
+    const key = normalizeKey(clean);
+    setAdminCustomMembers((prev) =>
+      prev.some((n) => normalizeKey(n) === key) ? prev : [...prev, clean]
+    );
+    setAdminToggledOffKeys((prev) => prev.filter((k) => k !== key));
+    setAdminToggledOnKeys((prev) => (prev.includes(key) ? prev : [...prev, key]));
+    setCustomMemberInput('');
+  };
 
   const fetchStatus = useCallback(async () => {
     setIsLoading(true);
@@ -136,19 +248,29 @@ export function SecretSantaModal({
   }, [fetchStatus]);
 
   const canDrawNow =
-    eligibleFromCrew.length >= 2 && (crewList.length >= 6 || isAdmin);
+    activeDrawRoster.length >= 2 && (crewList.length >= 6 || isAdmin);
 
   const handleDraw = async () => {
     if (!canDrawNow || isDrawing) return;
     setIsDrawing(true);
     try {
+      const payload = isAdmin
+        ? {
+            action: 'draw',
+            customParticipants: activeDrawRoster.map((m) => ({
+              name: m.name,
+              status: m.status,
+            })),
+          }
+        : {
+            action: 'draw',
+            includeOnline: false,
+          };
+
       const res = await fetch('/api/secret-santa', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'draw',
-          includeOnline: effectiveIncludeOnline,
-        }),
+        body: JSON.stringify(payload),
       });
       const data = (await res.json()) as {
         storage?: 'cloud' | 'none';
@@ -168,11 +290,11 @@ export function SecretSantaModal({
           drawnAt: data.drawnAt ?? null,
         });
         onNotify(
-          `Đã bốc thăm Secret Santa cho ${data.participants?.length ?? eligibleFromCrew.length} thành viên!`
+          `Đã bốc thăm Secret Santa cho ${data.participants?.length ?? activeDrawRoster.length} thành viên!`
         );
       } else {
         // Local fallback single-cycle derangement
-        const shuffled = [...eligibleFromCrew].sort(() => Math.random() - 0.5);
+        const shuffled = [...activeDrawRoster].sort(() => Math.random() - 0.5);
         const pairings: Record<string, { receiverName: string; receiverWishlist: string }> = {};
         shuffled.forEach((giver, i) => {
           const receiver = shuffled[(i + 1) % shuffled.length];
@@ -328,24 +450,24 @@ export function SecretSantaModal({
               <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-[10px] font-bold tracking-[0.16em] text-[#D8B162] uppercase">
-                    THÀNH VIÊN THAM GIA ĐỔI QUÀ ({eligibleFromCrew.length})
+                    THÀNH VIÊN THAM GIA ĐỔI QUÀ ({activeDrawRoster.length})
                   </span>
                   <span className="font-mono text-[10px] text-[#8AA698]">
                     Đã check-in {crewList.length}/6
                   </span>
                 </div>
 
-                {eligibleFromCrew.length === 0 ? (
+                {activeDrawRoster.length === 0 ? (
                   <p className="mt-2.5 text-xs text-[#8AA698]">
-                    Chưa có ai chốt hoạt động “Đổi quà Secret Santa”.
+                    Chưa có ai trong danh sách đổi quà Secret Santa.
                   </p>
                 ) : (
                   <div className="mt-2.5 flex flex-wrap gap-1.5">
-                    {eligibleFromCrew.map((m) => {
+                    {activeDrawRoster.map((m) => {
                       const profile = resolveGuestProfile(m.name);
                       return (
                         <span
-                          key={m.id}
+                          key={m.key}
                           className="inline-flex items-center gap-1.5 rounded-full border border-[#D8B162]/35 bg-[#153124] px-2.5 py-1 text-xs font-semibold text-[#FAF4E8]"
                         >
                           <span
@@ -362,7 +484,7 @@ export function SecretSantaModal({
                   </div>
                 )}
 
-                {optedOutFromCrew.length > 0 && (
+                {!isAdmin && optedOutFromCrew.length > 0 && (
                   <p className="mt-3 border-t border-white/[0.07] pt-2.5 text-[11px] text-[#8AA698]">
                     Không nằm trong vòng bốc thăm:{' '}
                     {optedOutFromCrew
@@ -375,25 +497,78 @@ export function SecretSantaModal({
                 )}
               </div>
 
-              {onlineTickedFromCrew.length > 0 &&
-                (isAdmin ? (
-                  <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-sky-400/25 bg-sky-500/[0.06] px-3.5 py-2.5 text-xs text-[#D5E9F2]">
-                    <input
-                      type="checkbox"
-                      checked={includeOnlineByAdmin}
-                      onChange={(e) => setIncludeOnlineByAdmin(e.target.checked)}
-                      className="mt-0.5 h-3.5 w-3.5 rounded border-sky-300/40 accent-[#D8B162]"
-                    />
-                    <span className="leading-relaxed">
-                      <strong className="text-sky-200">Tùy chọn Admin:</strong> Gộp cả thành viên
-                      Online (
-                      {onlineTickedFromCrew
-                        .map((m) => resolveGuestProfile(m.name)?.tabLabel ?? m.name)
-                        .join(', ')}
-                      ) vào vòng đổi quà. Mặc định tạm bỏ qua vì ở xa.
+              {/* Admin-only flexible participant picker: toggle any of the 6 members OR add custom names */}
+              {isAdmin ? (
+                <div className="space-y-3 rounded-xl border border-[#D8B162]/30 bg-[#D8B162]/[0.05] p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] font-bold tracking-[0.14em] text-[#F5D692] uppercase">
+                      TÙY CHỈNH DANH SÁCH (ADMIN)
                     </span>
-                  </label>
-                ) : (
+                    <span className="text-[10.5px] text-[#B8CBBF]">Bấm để thêm / bỏ</span>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {adminCandidatePool.map((cand) => {
+                      const active = activeDrawRoster.some((m) => m.key === cand.key);
+                      const profile = resolveGuestProfile(cand.name);
+                      return (
+                        <button
+                          key={cand.key}
+                          type="button"
+                          onClick={() => toggleAdminMember(cand.key)}
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition active:scale-95 ${
+                            active
+                              ? 'border-[#D8B162]/70 bg-[#1B3C2D] text-[#FAF4E8]'
+                              : 'border-white/12 bg-white/[0.03] text-[#8AA698] hover:border-white/25 hover:text-[#D6E5DD]'
+                          }`}
+                        >
+                          <span
+                            className="h-2 w-2 rounded-full"
+                            style={{
+                              backgroundColor: active
+                                ? (profile?.accentHex ?? '#D8B162')
+                                : 'rgba(138, 166, 152, 0.45)',
+                            }}
+                          />
+                          <span>{cand.label}</span>
+                          {cand.status === 'online' && cand.checkedIn && (
+                            <span className="font-mono text-[9px] text-sky-300">(Online)</span>
+                          )}
+                          {!cand.checkedIn && (
+                            <span className="font-mono text-[9px] text-[#9EB6A9]/75">
+                              (Chưa chốt)
+                            </span>
+                          )}
+                          {active && <Check className="h-3 w-3 text-[#F5D692]" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <form
+                    onSubmit={handleAddCustomAdminMember}
+                    className="flex items-center gap-2 pt-1"
+                  >
+                    <input
+                      type="text"
+                      value={customMemberInput}
+                      onChange={(e) => setCustomMemberInput(e.target.value)}
+                      placeholder="Thêm tên thành viên khác..."
+                      maxLength={50}
+                      className="min-w-0 flex-1 rounded-lg border border-white/12 bg-[#0A1812] px-3 py-1.5 text-xs text-[#FAF4E8] placeholder-[#6E8B7C] outline-none focus:border-[#D8B162]/60"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!customMemberInput.trim()}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#D8B162]/50 bg-[#D8B162]/18 px-3 py-1.5 text-xs font-semibold text-[#F5D692] transition hover:bg-[#D8B162]/28 disabled:opacity-45"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>Thêm</span>
+                    </button>
+                  </form>
+                </div>
+              ) : (
+                onlineTickedFromCrew.length > 0 && (
                   <p className="rounded-xl border border-white/[0.08] bg-white/[0.02] px-3.5 py-2 text-[11px] leading-relaxed text-[#9BB4A7]">
                     Thành viên Online (
                     {onlineTickedFromCrew
@@ -401,7 +576,8 @@ export function SecretSantaModal({
                       .join(', ')}
                     ) tạm bỏ qua mặc định vì ở xa — Admin có thể tự chốt gộp nếu nhóm gửi quà xa.
                   </p>
-                ))}
+                )
+              )}
 
               <p className="text-xs leading-relaxed text-[#A7C0B3]">
                 Hệ thống tự động ghép vòng tròn ngẫu nhiên giữa các thành viên{' '}
@@ -420,13 +596,14 @@ export function SecretSantaModal({
                   <span>
                     {isDrawing
                       ? 'Đang xáo trộn vòng Secret Santa...'
-                      : `Bốc Thăm Bí Mật (${eligibleFromCrew.length} Thành Viên)`}
+                      : `Bốc Thăm Bí Mật (${activeDrawRoster.length} Thành Viên)`}
                   </span>
                 </button>
-              ) : eligibleFromCrew.length < 2 ? (
+              ) : activeDrawRoster.length < 2 ? (
                 <div className="rounded-xl border border-dashed border-[#D8B162]/35 bg-[#D8B162]/[0.05] px-4 py-3 text-center text-xs text-[#E6D4AC]">
-                  Cần ít nhất <strong>2 thành viên đi trực tiếp</strong> chọn hoạt động{' '}
-                  <strong>Đổi quà Secret Santa</strong> để bắt đầu bốc thăm.
+                  {isAdmin
+                    ? 'Hãy bấm chọn ít nhất 2 thành viên phía trên để bắt đầu bốc thăm Secret Santa.'
+                    : 'Cần ít nhất 2 thành viên đi trực tiếp chọn hoạt động Đổi quà Secret Santa để bắt đầu bốc thăm.'}
                 </div>
               ) : (
                 <div className="rounded-xl border border-dashed border-[#D8B162]/35 bg-[#D8B162]/[0.05] px-4 py-3 text-center text-xs text-[#E6D4AC]">

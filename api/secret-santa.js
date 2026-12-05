@@ -209,20 +209,42 @@ export default async function handler(req, res) {
           return res.status(200).json({ storage: 'cloud', ...toPublicStatus(existing) });
         }
 
-        // Default: ONLY in-person members ('going' / 'maybe') who opted in to 'secret-santa'.
-        // Remote 'online' members are excluded unless Admin explicitly passes includeOnline: true.
-        const includeOnline = Boolean(body.includeOnline);
         const checkins = parseCheckins(await store.hvals(RSVP_KEY));
-        const eligible = checkins.filter((c) => {
-          if (c.status === 'declined') return false;
-          if (c.status === 'online' && !includeOnline) return false;
-          return Array.isArray(c.activityIds) && c.activityIds.includes('secret-santa');
-        });
+        let eligible = [];
+
+        // Admin custom participant roster override (allows adding/removing any member freely)
+        if (Array.isArray(body.customParticipants) && body.customParticipants.length > 0) {
+          const seen = new Set();
+          for (const rawP of body.customParticipants) {
+            const rawName = typeof rawP === 'string' ? rawP : rawP?.name;
+            const cleanName = String(rawName || '').trim().slice(0, 80);
+            if (!cleanName) continue;
+            const key = normalizeNameKey(cleanName);
+            if (seen.has(key)) continue;
+            seen.add(key);
+
+            const liveCheckin = checkins.find((c) => normalizeNameKey(c.name) === key);
+            eligible.push({
+              name: liveCheckin?.name || cleanName,
+              status: liveCheckin?.status || (typeof rawP === 'object' && rawP?.status) || 'going',
+              wishlist: liveCheckin?.wishlist || '',
+            });
+          }
+        } else {
+          // Default: ONLY in-person members ('going' / 'maybe') who opted in to 'secret-santa'.
+          // Remote 'online' members are excluded unless Admin explicitly passes includeOnline: true.
+          const includeOnline = Boolean(body.includeOnline);
+          eligible = checkins.filter((c) => {
+            if (c.status === 'declined') return false;
+            if (c.status === 'online' && !includeOnline) return false;
+            return Array.isArray(c.activityIds) && c.activityIds.includes('secret-santa');
+          });
+        }
 
         if (eligible.length < 2) {
           return res.status(400).json({
             error:
-              'Cần ít nhất 2 thành viên đi trực tiếp chọn hoạt động “Đổi quà Secret Santa” để bốc thăm!',
+              'Cần ít nhất 2 thành viên trong danh sách Secret Santa để bốc thăm!',
           });
         }
 
