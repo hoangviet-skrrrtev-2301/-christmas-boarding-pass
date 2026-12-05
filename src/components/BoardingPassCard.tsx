@@ -228,7 +228,7 @@ export const BoardingPassCard = forwardRef<HTMLDivElement, BoardingPassCardProps
               <p className="font-mono text-[9px] font-semibold tracking-[0.15em] text-[#857761] uppercase">
                 PASSENGER
               </p>
-              <p className="mt-0.5 truncate text-base font-extrabold text-[#14251E] uppercase">
+              <p className="mt-0.5 text-[15px] leading-snug font-extrabold text-[#14251E] uppercase sm:text-base">
                 {displayName}
               </p>
             </div>
