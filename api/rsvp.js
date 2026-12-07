@@ -9,6 +9,7 @@ import Redis from 'ioredis';
 const REDIS_KEY = 'xmas-express-keke-2026:v2:checkins';
 const POOL_KEY = 'xmas-express-keke-2026:v2:time-order-pool';
 const SANTA_KEY = 'xmas-express-keke-2026:v2:secret-santa';
+const FORCE_REVEAL_KEY = 'xmas-express-keke-2026:v2:ultimate-force-reveal';
 const BASE_TIME_MULTIPLIERS = [0.9, 0.96, 1.02, 1.08, 1.14, 1.2];
 const REQUIRED_VOTERS_FOR_REVEAL = 6;
 
@@ -170,8 +171,11 @@ function parseEntries(rawList) {
     });
 }
 
-function sanitizeEntriesForClient(entries) {
-  const isRevealed = entries.length >= REQUIRED_VOTERS_FOR_REVEAL;
+async function sanitizeEntriesForClient(store, entries) {
+  const forceFlag = await store.get(FORCE_REVEAL_KEY);
+  const isRevealed =
+    entries.length >= REQUIRED_VOTERS_FOR_REVEAL ||
+    (forceFlag === '1' && entries.length > 0);
   return {
     isRevealed,
     entries: entries.map((entry) => ({
@@ -217,13 +221,34 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       const rawList = await store.hvals(REDIS_KEY);
       const parsed = parseEntries(rawList);
-      const { isRevealed, entries } = sanitizeEntriesForClient(parsed);
+      const { isRevealed, entries } = await sanitizeEntriesForClient(store, parsed);
       return res.status(200).json({
         storage: 'cloud',
         driver: store.mode,
         isRevealed,
         entries,
       });
+    }
+
+    if (req.method === 'PATCH') {
+      // Admin-only early unlock / re-lock of Ultimate Vote at any check-in count
+      const body = await parseJsonBody(req);
+      if (body.action === 'set-ultimate-reveal') {
+        if (body.reveal) {
+          await store.set(FORCE_REVEAL_KEY, '1');
+        } else {
+          await store.del(FORCE_REVEAL_KEY);
+        }
+        const parsed = parseEntries(await store.hvals(REDIS_KEY));
+        const { isRevealed, entries } = await sanitizeEntriesForClient(store, parsed);
+        return res.status(200).json({
+          storage: 'cloud',
+          driver: store.mode,
+          isRevealed,
+          entries,
+        });
+      }
+      return res.status(400).json({ error: 'Invalid PATCH action' });
     }
 
     if (req.method === 'POST') {
@@ -239,7 +264,7 @@ export default async function handler(req, res) {
       const existing = await store.hget(REDIS_KEY, fieldKey);
       if (existing) {
         const rawList = await store.hvals(REDIS_KEY);
-        const { isRevealed, entries } = sanitizeEntriesForClient(parseEntries(rawList));
+        const { isRevealed, entries } = await sanitizeEntriesForClient(store, parseEntries(rawList));
         return res.status(409).json({
           storage: 'cloud',
           locked: true,
@@ -290,7 +315,7 @@ export default async function handler(req, res) {
 
       await store.hset(REDIS_KEY, fieldKey, JSON.stringify(record));
       const updatedParsed = parseEntries(await store.hvals(REDIS_KEY));
-      const { isRevealed, entries } = sanitizeEntriesForClient(updatedParsed);
+      const { isRevealed, entries } = await sanitizeEntriesForClient(store, updatedParsed);
 
       return res.status(200).json({
         storage: 'cloud',
@@ -313,6 +338,7 @@ export default async function handler(req, res) {
         await store.del(REDIS_KEY);
         await store.del(POOL_KEY);
         await store.del(SANTA_KEY);
+        await store.del(FORCE_REVEAL_KEY);
         return res.status(200).json({
           storage: 'cloud',
           driver: store.mode,
@@ -324,7 +350,7 @@ export default async function handler(req, res) {
       const fieldKey = normalizeNameKey(idToDelete);
       await store.hdel(REDIS_KEY, fieldKey);
       const updatedParsed = parseEntries(await store.hvals(REDIS_KEY));
-      const { isRevealed, entries } = sanitizeEntriesForClient(updatedParsed);
+      const { isRevealed, entries } = await sanitizeEntriesForClient(store, updatedParsed);
 
       return res.status(200).json({
         storage: 'cloud',

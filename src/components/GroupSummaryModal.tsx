@@ -1,6 +1,16 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { AlertTriangle, BarChart3, ExternalLink, Lock, Scale, Trash2, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  BarChart3,
+  ChevronDown,
+  ExternalLink,
+  Lock,
+  Scale,
+  Trash2,
+  Unlock,
+  X,
+} from 'lucide-react';
 import {
   LOCATION_CATEGORY_META,
   LOCATION_CATEGORY_ORDER,
@@ -13,10 +23,16 @@ interface GroupSummaryModalProps {
   summary: GroupVoteSummary;
   ultimateSummary: UltimateVoteSummary;
   suggestions: VenueSuggestion[];
+  isAdmin?: boolean;
+  isTogglingReveal?: boolean;
+  onAdminSetUltimateReveal?: (reveal: boolean) => void;
   onDeleteSuggestion?: (suggestion: VenueSuggestion) => void;
   initialTab?: 'standard' | 'ultimate';
   onClose: () => void;
 }
+
+const DEFAULT_CAT_VISIBLE = 3;
+const DEFAULT_ACT_VISIBLE = 5;
 
 function formatNum(val: number): string {
   return val.toFixed(2);
@@ -171,11 +187,18 @@ export function GroupSummaryModal({
   summary,
   ultimateSummary,
   suggestions,
+  isAdmin = false,
+  isTogglingReveal = false,
+  onAdminSetUltimateReveal,
   onDeleteSuggestion,
   initialTab = 'standard',
   onClose,
 }: GroupSummaryModalProps) {
   const [activeTab, setActiveTab] = useState<'standard' | 'ultimate'>(initialTab);
+  const [expandedStdCats, setExpandedStdCats] = useState<Record<string, boolean>>({});
+  const [expandedStdActs, setExpandedStdActs] = useState(false);
+  const [expandedUltCats, setExpandedUltCats] = useState<Record<string, boolean>>({});
+  const [expandedUltActs, setExpandedUltActs] = useState(false);
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
@@ -185,11 +208,16 @@ export function GroupSummaryModal({
     return () => window.removeEventListener('keydown', handleKey);
   }, [onClose]);
 
-  const maxLocVotes = summary.topLocations[0]?.rawVotes || 1;
-  const maxActVotes = summary.topActivities[0]?.rawVotes || 1;
+  const maxActVotes = summary.allActivities[0]?.rawVotes || 1;
+  const visibleStdActs = expandedStdActs
+    ? summary.allActivities
+    : summary.allActivities.slice(0, DEFAULT_ACT_VISIBLE);
 
   const uWeighted = ultimateSummary.weightedSummary;
-  const maxUltimateActScore = uWeighted.topActivities[0]?.score || 1;
+  const maxUltimateActScore = uWeighted.allActivities[0]?.score || 1;
+  const visibleUltActs = expandedUltActs
+    ? uWeighted.allActivities
+    : uWeighted.allActivities.slice(0, DEFAULT_ACT_VISIBLE);
 
   return (
     <motion.div
@@ -362,105 +390,164 @@ export function GroupSummaryModal({
               </div>
             </div>
 
-            {/* TOP 6 LOCATIONS (Standard Vote) */}
+            {/* ALL VOTED LOCATIONS BY CATEGORY (Quán ăn / Quán cà phê / Vui chơi) — Top 3 + Xem thêm */}
             <div>
               <div className="mb-3 flex items-baseline justify-between">
                 <p className="font-mono text-[10px] font-bold tracking-[0.18em] text-[#D8B162] uppercase">
-                  TOP 6 ĐỊA ĐIỂM ĐƯỢC VOTE CAO NHẤT
+                  ĐỊA ĐIỂM ĐƯỢC BÌNH CHỌN THEO NHÓM
                 </p>
                 <span className="text-[11px] text-[#7E998B]">
                   Trên {summary.activeVoters} người vote
                 </span>
               </div>
 
-              {summary.topLocations.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-white/10 py-5 text-center text-xs text-[#7E998B]">
-                  Chưa có địa điểm nào được bình chọn.
-                </p>
-              ) : (
-                <div className="space-y-2.5">
-                  {summary.topLocations.map((entry, idx) => {
-                    const barWidth = Math.max(12, Math.round((entry.rawVotes / maxLocVotes) * 100));
-                    return (
-                      <div
-                        key={entry.item.id}
-                        className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-3.5"
-                      >
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="flex min-w-0 items-center gap-2.5">
-                            <span
-                              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md font-mono text-[11px] font-bold ${
-                                idx === 0
-                                  ? 'bg-[#D8B162] text-[#0A1612]'
-                                  : 'bg-white/10 text-[#E2ECE7]'
-                              }`}
-                            >
-                              #{idx + 1}
-                            </span>
-                            <div className="min-w-0">
-                              <p className="truncate text-sm font-bold text-[#FAF4E8]">
-                                {entry.item.name}
-                              </p>
-                              {entry.item.address && (
-                                <p className="truncate text-[10.5px] text-[#8AA698]">
-                                  {entry.item.address}
-                                </p>
-                              )}
-                            </div>
-                          </div>
+              <div className="space-y-4">
+                {summary.categoryGroups.map((group) => {
+                  const isExpanded = Boolean(expandedStdCats[group.category]);
+                  const visibleItems = isExpanded
+                    ? group.ranked
+                    : group.ranked.slice(0, DEFAULT_CAT_VISIBLE);
+                  const hiddenCount = Math.max(0, group.ranked.length - DEFAULT_CAT_VISIBLE);
+                  const maxCatVotes = group.ranked[0]?.rawVotes || 1;
 
-                          <div className="shrink-0 text-right font-mono">
-                            <span className="text-sm font-bold text-[#F5D692]">
-                              {entry.rawVotes}
-                            </span>
-                            <span className="text-[10px] text-[#8AA698]"> phiếu</span>
-                          </div>
-                        </div>
-
-                        <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-white/[0.08]">
-                          <div
-                            className={`h-full rounded-full transition-all duration-500 ${
-                              idx === 0
-                                ? 'bg-gradient-to-r from-[#D8B162] to-[#F5D692]'
-                                : 'bg-gradient-to-r from-[#2D7A58] to-[#52B788]'
-                            }`}
-                            style={{ width: `${barWidth}%` }}
-                          />
-                        </div>
-
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          {entry.voters.map((voter) => (
-                            <span
-                              key={voter}
-                              className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] font-medium text-[#CFE0D7]"
-                            >
-                              {voter}
-                            </span>
-                          ))}
-                        </div>
+                  return (
+                    <div
+                      key={group.category}
+                      className="rounded-xl border border-white/[0.09] bg-white/[0.02] p-3.5"
+                    >
+                      <div className="mb-2.5 flex items-center justify-between gap-2">
+                        <span className="font-mono text-[10.5px] font-bold tracking-[0.16em] text-[#D8B162] uppercase">
+                          {group.label}
+                        </span>
+                        <span className="text-[10.5px] text-[#8AA698]">
+                          {group.ranked.length > 0
+                            ? `${group.ranked.length} địa điểm được chọn`
+                            : 'Chưa có lựa chọn'}
+                        </span>
                       </div>
-                    );
-                  })}
-                </div>
-              )}
+
+                      {group.ranked.length === 0 ? (
+                        <p className="rounded-lg border border-dashed border-white/10 py-3 text-center text-[11px] text-[#7E998B]">
+                          Chưa có thành viên chọn nhóm {group.label.toLowerCase()}.
+                        </p>
+                      ) : (
+                        <div className="space-y-2">
+                          {visibleItems.map((entry, idx) => {
+                            const barWidth = Math.max(
+                              12,
+                              Math.round((entry.rawVotes / maxCatVotes) * 100)
+                            );
+                            const isLead = idx === 0;
+                            return (
+                              <div
+                                key={entry.item.id}
+                                className={`rounded-lg border px-3 py-2.5 ${
+                                  isLead
+                                    ? 'border-[#D8B162]/40 bg-[#152E22]'
+                                    : 'border-white/[0.07] bg-[#0A1612]/45'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-2.5">
+                                  <div className="flex min-w-0 items-center gap-2">
+                                    <span
+                                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded font-mono text-[10px] font-bold ${
+                                        isLead
+                                          ? 'bg-[#D8B162] text-[#0A1612]'
+                                          : 'bg-white/10 text-[#E2ECE7]'
+                                      }`}
+                                    >
+                                      #{idx + 1}
+                                    </span>
+                                    <div className="min-w-0">
+                                      <p className="truncate text-xs font-bold text-[#FAF4E8] sm:text-[13.5px]">
+                                        {entry.item.name}
+                                      </p>
+                                      {entry.item.address && (
+                                        <p className="truncate text-[10px] text-[#8AA698]">
+                                          {entry.item.address}
+                                        </p>
+                                      )}
+                                    </div>
+                                  </div>
+
+                                  <div className="shrink-0 text-right font-mono">
+                                    <span className="text-xs font-bold text-[#F5D692] sm:text-sm">
+                                      {entry.rawVotes}
+                                    </span>
+                                    <span className="text-[10px] text-[#8AA698]"> phiếu</span>
+                                  </div>
+                                </div>
+
+                                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
+                                  <div
+                                    className={`h-full rounded-full transition-all duration-500 ${
+                                      isLead
+                                        ? 'bg-gradient-to-r from-[#D8B162] to-[#F5D692]'
+                                        : 'bg-gradient-to-r from-[#2D7A58] to-[#52B788]'
+                                    }`}
+                                    style={{ width: `${barWidth}%` }}
+                                  />
+                                </div>
+
+                                <div className="mt-1.5 flex flex-wrap gap-1">
+                                  {entry.voters.map((voter) => (
+                                    <span
+                                      key={voter}
+                                      className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] font-medium text-[#CFE0D7]"
+                                    >
+                                      {voter}
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
+                            );
+                          })}
+
+                          {hiddenCount > 0 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedStdCats((prev) => ({
+                                  ...prev,
+                                  [group.category]: !prev[group.category],
+                                }))
+                              }
+                              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] py-1.5 text-[11px] font-semibold text-[#D8B162] transition hover:border-[#D8B162]/40 hover:bg-white/[0.06]"
+                            >
+                              <span>
+                                {isExpanded ? 'Thu gọn' : `Xem thêm (+${hiddenCount} địa điểm)`}
+                              </span>
+                              <ChevronDown
+                                className={`h-3.5 w-3.5 transition-transform ${
+                                  isExpanded ? 'rotate-180' : ''
+                                }`}
+                              />
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
 
-            {/* TOP 6 ACTIVITIES */}
+            {/* ALL VOTED ACTIVITIES — Top 5 + Xem thêm */}
             <div>
               <div className="mb-3 flex items-baseline justify-between">
                 <p className="font-mono text-[10px] font-bold tracking-[0.18em] text-[#8BD3B2] uppercase">
-                  TOP 6 HOẠT ĐỘNG ĐƯỢC LỰA CHỌN NHIỀU NHẤT
+                  HOẠT ĐỘNG ĐƯỢC BÌNH CHỌN ({summary.allActivities.length})
                 </p>
                 <span className="text-[11px] text-[#7E998B]">Xếp theo số phiếu</span>
               </div>
 
-              {summary.topActivities.length === 0 ? (
+              {summary.allActivities.length === 0 ? (
                 <p className="rounded-xl border border-dashed border-white/10 py-5 text-center text-xs text-[#7E998B]">
                   Chưa có hoạt động nào được bình chọn.
                 </p>
               ) : (
                 <div className="space-y-2">
-                  {summary.topActivities.map((entry, idx) => {
+                  {visibleStdActs.map((entry, idx) => {
                     const barWidth = Math.max(12, Math.round((entry.rawVotes / maxActVotes) * 100));
                     return (
                       <div
@@ -501,6 +588,25 @@ export function GroupSummaryModal({
                       </div>
                     );
                   })}
+
+                  {summary.allActivities.length > DEFAULT_ACT_VISIBLE && (
+                    <button
+                      type="button"
+                      onClick={() => setExpandedStdActs((v) => !v)}
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] py-2 text-xs font-semibold text-[#8BD3B2] transition hover:border-[#8BD3B2]/45 hover:bg-white/[0.06]"
+                    >
+                      <span>
+                        {expandedStdActs
+                          ? 'Thu gọn hoạt động'
+                          : `Xem thêm (+${summary.allActivities.length - DEFAULT_ACT_VISIBLE} hoạt động)`}
+                      </span>
+                      <ChevronDown
+                        className={`h-3.5 w-3.5 transition-transform ${
+                          expandedStdActs ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -548,9 +654,49 @@ export function GroupSummaryModal({
                     ))}
                   </div>
                 </div>
+
+                {isAdmin && onAdminSetUltimateReveal && (
+                  <div className="mt-6 border-t border-white/10 pt-5">
+                    <button
+                      type="button"
+                      disabled={isTogglingReveal || ultimateSummary.totalSubmitted === 0}
+                      onClick={() => onAdminSetUltimateReveal(true)}
+                      className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-xl bg-[#D8B162] px-5 py-2 text-xs font-bold text-[#0A1612] shadow-md transition hover:bg-[#E7C378] active:scale-[0.99] disabled:opacity-50"
+                    >
+                      <Unlock className="h-3.5 w-3.5" />
+                      <span>
+                        {isTogglingReveal
+                          ? 'Đang mở khóa...'
+                          : ultimateSummary.totalSubmitted === 0
+                            ? 'Chưa có ai chốt phiếu'
+                            : `Mở khóa Ultimate Vote ngay (Admin · ${ultimateSummary.totalSubmitted}/6)`}
+                      </span>
+                    </button>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="space-y-6">
+                {isAdmin &&
+                  ultimateSummary.totalSubmitted < ultimateSummary.requiredForReveal &&
+                  onAdminSetUltimateReveal && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D8B162]/35 bg-[#D8B162]/[0.07] px-3.5 py-2.5 text-xs">
+                      <span className="text-[#E6D4AC]">
+                        Đang mở sớm bởi Admin ({ultimateSummary.totalSubmitted}/
+                        {ultimateSummary.requiredForReveal} phiếu)
+                      </span>
+                      <button
+                        type="button"
+                        disabled={isTogglingReveal}
+                        onClick={() => onAdminSetUltimateReveal(false)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/[0.05] px-2.5 py-1 text-[11px] font-semibold text-[#FAF4E8] transition hover:border-white/30 disabled:opacity-50"
+                      >
+                        <Lock className="h-3 w-3" />
+                        <span>Khóa lại</span>
+                      </button>
+                    </div>
+                  )}
+
                 {/* Per-Category Tie-Breaker Alert */}
                 {ultimateSummary.tiedCategoryGroups.length > 0 && (
                   <div className="rounded-2xl border border-amber-400/50 bg-amber-500/10 p-4 sm:p-5">
@@ -574,10 +720,16 @@ export function GroupSummaryModal({
                   </div>
                 )}
 
-                {/* Per-Category Weighted Results: Quán ăn → Quán cà phê → Vui chơi */}
+                {/* Per-Category Weighted Results: Quán ăn → Quán cà phê → Vui chơi (Top 3 + Xem thêm) */}
                 <div className="space-y-4">
                   {uWeighted.categoryGroups.map((group) => {
                     const maxVal = group.ranked[0]?.score || 1;
+                    const isExpanded = Boolean(expandedUltCats[group.category]);
+                    const visibleItems = isExpanded
+                      ? group.ranked
+                      : group.ranked.slice(0, DEFAULT_CAT_VISIBLE);
+                    const hiddenCount = Math.max(0, group.ranked.length - DEFAULT_CAT_VISIBLE);
+
                     return (
                       <div
                         key={group.category}
@@ -600,7 +752,7 @@ export function GroupSummaryModal({
                           </p>
                         ) : (
                           <div className="space-y-2">
-                            {group.ranked.map((entry, idx) => {
+                            {visibleItems.map((entry, idx) => {
                               const barWidth = Math.max(
                                 12,
                                 Math.round((entry.score / maxVal) * 100)
@@ -653,6 +805,28 @@ export function GroupSummaryModal({
                                 </div>
                               );
                             })}
+
+                            {hiddenCount > 0 && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExpandedUltCats((prev) => ({
+                                    ...prev,
+                                    [group.category]: !prev[group.category],
+                                  }))
+                                }
+                                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] py-1.5 text-[11px] font-semibold text-[#D8B162] transition hover:border-[#D8B162]/40 hover:bg-white/[0.06]"
+                              >
+                                <span>
+                                  {isExpanded ? 'Thu gọn' : `Xem thêm (+${hiddenCount} địa điểm)`}
+                                </span>
+                                <ChevronDown
+                                  className={`h-3.5 w-3.5 transition-transform ${
+                                    isExpanded ? 'rotate-180' : ''
+                                  }`}
+                                />
+                              </button>
+                            )}
                           </div>
                         )}
                       </div>
@@ -660,13 +834,13 @@ export function GroupSummaryModal({
                   })}
                 </div>
 
-                {/* TOP 6 ACTIVITIES */}
+                {/* ALL VOTED ACTIVITIES (Top 5 + Xem thêm) */}
                 <div>
                   <p className="mb-3 font-mono text-[10px] font-bold tracking-[0.18em] text-[#8BD3B2] uppercase">
-                    TOP 6 HOẠT ĐỘNG
+                    HOẠT ĐỘNG ({uWeighted.allActivities.length})
                   </p>
                   <div className="space-y-2">
-                    {uWeighted.topActivities.map((entry, idx) => {
+                    {visibleUltActs.map((entry, idx) => {
                       const barWidth = Math.max(
                         12,
                         Math.round((entry.score / maxUltimateActScore) * 100)
@@ -707,6 +881,25 @@ export function GroupSummaryModal({
                         </div>
                       );
                     })}
+
+                    {uWeighted.allActivities.length > DEFAULT_ACT_VISIBLE && (
+                      <button
+                        type="button"
+                        onClick={() => setExpandedUltActs((v) => !v)}
+                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] py-2 text-xs font-semibold text-[#8BD3B2] transition hover:border-[#8BD3B2]/45 hover:bg-white/[0.06]"
+                      >
+                        <span>
+                          {expandedUltActs
+                            ? 'Thu gọn hoạt động'
+                            : `Xem thêm (+${uWeighted.allActivities.length - DEFAULT_ACT_VISIBLE} hoạt động)`}
+                        </span>
+                        <ChevronDown
+                          className={`h-3.5 w-3.5 transition-transform ${
+                            expandedUltActs ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </button>
+                    )}
                   </div>
                 </div>
 

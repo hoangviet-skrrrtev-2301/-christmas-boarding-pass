@@ -43,8 +43,9 @@ export interface GroupVoteSummary {
   topTime: RankedItem<TimeOption> | null;
   rankedTimes: Array<RankedItem<TimeOption>>;
   topLocations: Array<RankedItem<LocationOption>>; // Top 6
-  categoryGroups: CategoryVoteGroup[]; // Strictly grouped: Quán ăn, Quán cà phê, Vui chơi
+  categoryGroups: CategoryVoteGroup[]; // Strictly grouped: Quán ăn, Quán cà phê, Vui chơi (ALL voted)
   topActivities: Array<RankedItem<ActivityOption>>; // Top 6
+  allActivities: Array<RankedItem<ActivityOption>>; // ALL voted activities
 }
 
 export interface ChallengeWeightItem {
@@ -251,7 +252,7 @@ export function computeGroupVoteSummary(
     };
   });
 
-  const topActivities: Array<RankedItem<ActivityOption>> = activitiesPool.map((item) => {
+  const allActivities: Array<RankedItem<ActivityOption>> = activitiesPool.map((item) => {
     const data = actMap.get(item.id) ?? { score: 0, rawVotes: 0, voters: [] };
     return {
       item,
@@ -262,8 +263,9 @@ export function computeGroupVoteSummary(
     };
   })
     .filter((entry) => entry.rawVotes > 0)
-    .sort((a, b) => b.score - a.score || b.rawVotes - a.rawVotes)
-    .slice(0, 6);
+    .sort((a, b) => b.score - a.score || b.rawVotes - a.rawVotes);
+
+  const topActivities = allActivities.slice(0, 6);
 
   return {
     totalCheckedIn: crewList.length,
@@ -277,6 +279,7 @@ export function computeGroupVoteSummary(
     topLocations,
     categoryGroups,
     topActivities,
+    allActivities,
   };
 }
 
@@ -304,7 +307,7 @@ export function computeUltimateVoteSummary(
   });
 
   const hasAllTimeMultipliers =
-    orderedCrew.length >= requiredForReveal &&
+    orderedCrew.length > 0 &&
     orderedCrew.every((m) => typeof m.timeMultiplier === 'number');
 
   const isRevealed = serverRevealed && hasAllTimeMultipliers;

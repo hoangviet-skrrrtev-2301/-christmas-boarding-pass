@@ -233,6 +233,7 @@ export function App() {
   const [isLockedFormExpanded, setIsLockedFormExpanded] = useState(false);
   const [isBatchDownloading, setIsBatchDownloading] = useState(false);
   const [batchProgress, setBatchProgress] = useState('');
+  const [isTogglingReveal, setIsTogglingReveal] = useState(false);
   const timeAtmosphere = useMemo(() => getTimeOfDayAtmosphere(), []);
 
   const [crewList, setCrewList] = useState<CrewCheckIn[]>(() => loadLocalCrew());
@@ -1511,6 +1512,47 @@ export function App() {
     showToast('Đã xóa toàn bộ kết quả & xáo trộn lại hệ số lượt mới');
   };
 
+  const handleAdminSetUltimateReveal = async (reveal: boolean) => {
+    if (!isAdmin || isTogglingReveal) return;
+    setIsTogglingReveal(true);
+    try {
+      const res = await fetch('/api/rsvp', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'set-ultimate-reveal', reveal }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          storage: 'cloud' | 'none';
+          isRevealed?: boolean;
+          entries?: CrewCheckIn[];
+        };
+        if (data.storage === 'cloud' && Array.isArray(data.entries)) {
+          setCrewList(data.entries);
+          setIsUltimateRevealed(Boolean(data.isRevealed));
+          saveLocalCrew(data.entries);
+          showToast(
+            reveal
+              ? 'Đã mở khóa kết quả Ultimate Vote (Admin)!'
+              : 'Đã khóa lại Ultimate Vote chờ đủ 6/6 thành viên'
+          );
+          return;
+        }
+      }
+      // Local fallback when running without cloud Redis
+      setIsUltimateRevealed(reveal);
+      showToast(
+        reveal
+          ? 'Đã mở khóa kết quả Ultimate Vote (Admin)!'
+          : 'Đã khóa lại Ultimate Vote'
+      );
+    } catch {
+      showToast('Không thể cập nhật trạng thái Ultimate Vote lúc này');
+    } finally {
+      setIsTogglingReveal(false);
+    }
+  };
+
   const snowLabel =
     snowIntensity === 'light' ? 'Tuyết nhẹ' : snowIntensity === 'heavy' ? 'Tuyết dày' : 'Tắt tuyết';
 
@@ -1543,6 +1585,9 @@ export function App() {
             summary={groupSummary}
             ultimateSummary={ultimateSummary}
             suggestions={venueSuggestions}
+            isAdmin={isAdmin}
+            isTogglingReveal={isTogglingReveal}
+            onAdminSetUltimateReveal={(reveal) => void handleAdminSetUltimateReveal(reveal)}
             onDeleteSuggestion={isAdmin ? (s) => void handleDeleteSuggestion(s) : undefined}
             initialTab={summaryInitialTab}
             onClose={() => setShowSummaryModal(false)}
