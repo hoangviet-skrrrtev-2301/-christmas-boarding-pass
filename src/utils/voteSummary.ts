@@ -85,6 +85,22 @@ function round2(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
+// Seamlessly upgrades already-saved legacy T_i values [0.90..1.20] to the expanded dramatic pool [0.70..1.90]
+// while preserving the exact server-shuffled rank order without resetting any existing check-ins.
+const LEGACY_TIME_MULTIPLIER_UPGRADE: Record<string, number> = {
+  '0.9': 0.7,
+  '0.96': 0.85,
+  '1.02': 1.05,
+  '1.08': 1.25,
+  '1.14': 1.55,
+  '1.2': 1.9,
+};
+
+function upgradeTimeMultiplier(raw: number): number {
+  const key = String(round2(raw));
+  return LEGACY_TIME_MULTIPLIER_UPGRADE[key] ?? round2(raw);
+}
+
 function getShortVoterLabel(name: string): string {
   const profile = resolveGuestProfile(name);
   return profile ? profile.tabLabel : name.trim();
@@ -317,7 +333,7 @@ export function computeUltimateVoteSummary(
     const { challenges, difficultyMultiplier } = computeMemberChallengeDifficulty(member);
     const timeMultiplier =
       isRevealed && typeof member.timeMultiplier === 'number'
-        ? round2(member.timeMultiplier)
+        ? upgradeTimeMultiplier(member.timeMultiplier)
         : null;
     const finalWeight =
       timeMultiplier !== null ? round2(difficultyMultiplier * timeMultiplier) : null;

@@ -10,7 +10,7 @@ const REDIS_KEY = 'xmas-express-keke-2026:v2:checkins';
 const POOL_KEY = 'xmas-express-keke-2026:v2:time-order-pool';
 const SANTA_KEY = 'xmas-express-keke-2026:v2:secret-santa';
 const FORCE_REVEAL_KEY = 'xmas-express-keke-2026:v2:ultimate-force-reveal';
-const BASE_TIME_MULTIPLIERS = [0.9, 0.96, 1.02, 1.08, 1.14, 1.2];
+const BASE_TIME_MULTIPLIERS = [0.7, 0.85, 1.05, 1.25, 1.55, 1.9];
 const REQUIRED_VOTERS_FOR_REVEAL = 6;
 
 function shuffleArray(values) {

@@ -729,6 +729,9 @@ export function GroupSummaryModal({
                       ? group.ranked
                       : group.ranked.slice(0, DEFAULT_CAT_VISIBLE);
                     const hiddenCount = Math.max(0, group.ranked.length - DEFAULT_CAT_VISIBLE);
+                    const stdGroup = summary.categoryGroups.find(
+                      (g) => g.category === group.category
+                    );
 
                     return (
                       <div
@@ -758,6 +761,11 @@ export function GroupSummaryModal({
                                 Math.round((entry.score / maxVal) * 100)
                               );
                               const isLead = idx === 0;
+                              const stdRankIdx = stdGroup
+                                ? stdGroup.ranked.findIndex((r) => r.item.id === entry.item.id)
+                                : -1;
+                              const climbedRanks = stdRankIdx > idx ? stdRankIdx - idx : 0;
+
                               return (
                                 <div
                                   key={entry.item.id}
@@ -779,9 +787,18 @@ export function GroupSummaryModal({
                                         #{idx + 1}
                                       </span>
                                       <div className="min-w-0">
-                                        <p className="truncate text-xs font-bold text-[#FAF4E8] sm:text-[13.5px]">
-                                          {entry.item.name}
-                                        </p>
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                          <p className="truncate text-xs font-bold text-[#FAF4E8] sm:text-[13.5px]">
+                                            {entry.item.name}
+                                          </p>
+                                          {climbedRanks > 0 && (
+                                            <span className="shrink-0 rounded-full border border-amber-300/40 bg-amber-400/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-200">
+                                              {isLead
+                                                ? `↑ Lật kèo từ #${stdRankIdx + 1}`
+                                                : `↑ #${stdRankIdx + 1}`}
+                                            </span>
+                                          )}
+                                        </div>
                                         <p className="truncate text-[10px] text-[#8AA698]">
                                           {entry.rawVotes} phiếu · {entry.voters.join(', ')}
                                         </p>

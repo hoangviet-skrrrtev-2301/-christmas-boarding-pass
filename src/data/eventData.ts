@@ -514,12 +514,12 @@ export interface ChallengeDifficultyInfo {
 
 export const DIFFICULTY_TIERS: Record<ChallengeDifficultyKey, ChallengeDifficultyInfo> = {
   easy: { key: 'easy', label: 'Dễ', multiplier: 1.0 },
-  normal: { key: 'normal', label: 'Trung bình', multiplier: 1.15 },
-  hard: { key: 'hard', label: 'Khó', multiplier: 1.35 },
-  extreme: { key: 'extreme', label: 'Rất khó', multiplier: 1.6 },
+  normal: { key: 'normal', label: 'Trung bình', multiplier: 1.25 },
+  hard: { key: 'hard', label: 'Khó', multiplier: 1.65 },
+  extreme: { key: 'extreme', label: 'Rất khó', multiplier: 2.2 },
 };
 
-export const TIME_MULTIPLIER_POOL: number[] = [0.9, 0.96, 1.02, 1.08, 1.14, 1.2];
+export const TIME_MULTIPLIER_POOL: number[] = [0.7, 0.85, 1.05, 1.25, 1.55, 1.9];
 
 // Exact difficulty mapping for all 18 personal/secret challenges
 const MISSION_DIFFICULTY_MAP: Record<string, ChallengeDifficultyKey> = {
