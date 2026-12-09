@@ -174,8 +174,10 @@ export function computeGroupVoteSummary(
   crewList: CrewCheckIn[],
   memberWeights?: Record<string, number>,
   locationsPool: LocationOption[] = LOCATION_OPTIONS,
-  activitiesPool: ActivityOption[] = ACTIVITY_OPTIONS
+  activitiesPool: ActivityOption[] = ACTIVITY_OPTIONS,
+  options?: { ultimateWildMode?: boolean }
 ): GroupVoteSummary {
+  const isWildUltimate = Boolean(options?.ultimateWildMode && memberWeights);
   const activeMembers = crewList.filter((c) => c.status !== 'declined');
   const totalWeight = activeMembers.reduce((sum, m) => {
     const key = getMemberKey(m);
@@ -185,6 +187,7 @@ export function computeGroupVoteSummary(
   const timeMap = new Map<string, { score: number; rawVotes: number; voters: string[] }>();
   const locMap = new Map<string, { score: number; rawVotes: number; voters: string[] }>();
   const actMap = new Map<string, { score: number; rawVotes: number; voters: string[] }>();
+  const locById = new Map(locationsPool.map((l) => [l.id, l]));
 
   for (const m of activeMembers) {
     const key = getMemberKey(m);
@@ -200,11 +203,25 @@ export function computeGroupVoteSummary(
       timeMap.set(m.timeId, entry);
     }
 
-    // Location votes (deduplicated per member)
+    // Location votes (deduplicated per member, preserving exact click order!)
     const uniqueLocs = Array.from(new Set(m.locationIds || []));
+    const focusFactor =
+      isWildUltimate && uniqueLocs.length > 0 ? 3 / Math.max(2, uniqueLocs.length) : 1;
+    const presenceFactor = isWildUltimate && m.status === 'online' ? 0.55 : 1;
+    const seenCategories = new Set<LocationCategory>();
+
     for (const locId of uniqueLocs) {
+      const locObj = locById.get(locId);
+      const isFirstInCategory =
+        Boolean(locObj) && !seenCategories.has(locObj!.category);
+      if (locObj) seenCategories.add(locObj.category);
+      const priorityBoost = isWildUltimate && isFirstInCategory ? 1.6 : 1;
+      const locWeight = isWildUltimate
+        ? round2(weight * focusFactor * presenceFactor * priorityBoost)
+        : weight;
+
       const entry = locMap.get(locId) ?? { score: 0, rawVotes: 0, voters: [] };
-      entry.score = round2(entry.score + weight);
+      entry.score = round2(entry.score + locWeight);
       entry.rawVotes += 1;
       entry.voters.push(voterLabel);
       locMap.set(locId, entry);
@@ -212,9 +229,12 @@ export function computeGroupVoteSummary(
 
     // Activity votes (deduplicated per member)
     const uniqueActs = Array.from(new Set(m.activityIds || []));
+    const actFocusFactor =
+      isWildUltimate && uniqueActs.length > 0 ? 5 / Math.max(3, uniqueActs.length) : 1;
     for (const actId of uniqueActs) {
+      const actWeight = isWildUltimate ? round2(weight * actFocusFactor) : weight;
       const entry = actMap.get(actId) ?? { score: 0, rawVotes: 0, voters: [] };
-      entry.score = round2(entry.score + weight);
+      entry.score = round2(entry.score + actWeight);
       entry.rawVotes += 1;
       entry.voters.push(voterLabel);
       actMap.set(actId, entry);
@@ -361,7 +381,8 @@ export function computeUltimateVoteSummary(
     orderedCrew,
     isRevealed ? weightMap : undefined,
     locationsPool,
-    activitiesPool
+    activitiesPool,
+    { ultimateWildMode: isRevealed }
   );
 
   // Overall top tie (kept for compatibility)
