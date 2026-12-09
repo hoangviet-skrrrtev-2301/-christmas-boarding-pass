@@ -247,25 +247,21 @@ export function SecretSantaModal({
     void fetchStatus();
   }, [fetchStatus]);
 
-  const canDrawNow =
-    activeDrawRoster.length >= 2 && (crewList.length >= 6 || isAdmin);
+  // Strictly Admin-only draw trigger so only Admin finalizes & starts the Secret Santa round
+  const canDrawNow = isAdmin && activeDrawRoster.length >= 2;
 
   const handleDraw = async () => {
     if (!canDrawNow || isDrawing) return;
     setIsDrawing(true);
     try {
-      const payload = isAdmin
-        ? {
-            action: 'draw',
-            customParticipants: activeDrawRoster.map((m) => ({
-              name: m.name,
-              status: m.status,
-            })),
-          }
-        : {
-            action: 'draw',
-            includeOnline: false,
-          };
+      const payload = {
+        action: 'draw',
+        isAdminDraw: true,
+        customParticipants: activeDrawRoster.map((m) => ({
+          name: m.name,
+          status: m.status,
+        })),
+      };
 
       const res = await fetch('/api/secret-santa', {
         method: 'POST',
@@ -596,19 +592,18 @@ export function SecretSantaModal({
                   <span>
                     {isDrawing
                       ? 'Đang xáo trộn vòng Secret Santa...'
-                      : `Bốc Thăm Bí Mật (${activeDrawRoster.length} Thành Viên)`}
+                      : `Chốt & Bốc Thăm Bí Mật (${activeDrawRoster.length} Thành Viên)`}
                   </span>
                 </button>
-              ) : activeDrawRoster.length < 2 ? (
-                <div className="rounded-xl border border-dashed border-[#D8B162]/35 bg-[#D8B162]/[0.05] px-4 py-3 text-center text-xs text-[#E6D4AC]">
-                  {isAdmin
-                    ? 'Hãy bấm chọn ít nhất 2 thành viên phía trên để bắt đầu bốc thăm Secret Santa.'
-                    : 'Cần ít nhất 2 thành viên đi trực tiếp chọn hoạt động Đổi quà Secret Santa để bắt đầu bốc thăm.'}
+              ) : !isAdmin ? (
+                <div className="rounded-xl border border-dashed border-[#D8B162]/35 bg-[#D8B162]/[0.05] px-4 py-3 text-center text-xs leading-relaxed text-[#E6D4AC]">
+                  Đang chờ <strong>Admin chốt danh sách &amp; bấm mở Secret Santa</strong> — sau khi
+                  bốc thăm xong bạn chỉ cần bấm vào tên mình để xem thiệp bí mật nhé!
                 </div>
               ) : (
                 <div className="rounded-xl border border-dashed border-[#D8B162]/35 bg-[#D8B162]/[0.05] px-4 py-3 text-center text-xs text-[#E6D4AC]">
-                  Đang chờ đủ <strong>6/6 thành viên</strong> chốt vé để chốt chính xác danh sách
-                  người tham gia Secret Santa trước khi bốc thăm.
+                  Hãy bấm chọn ít nhất <strong>2 thành viên</strong> phía trên để bắt đầu bốc thăm
+                  Secret Santa.
                 </div>
               )}
             </div>

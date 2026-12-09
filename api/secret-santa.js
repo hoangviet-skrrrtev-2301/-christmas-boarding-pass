@@ -204,6 +204,11 @@ export default async function handler(req, res) {
       const action = body.action;
 
       if (action === 'draw') {
+        if (!body.isAdminDraw) {
+          return res.status(403).json({
+            error: 'Chỉ Admin mới có quyền chốt & mở bốc thăm Secret Santa!',
+          });
+        }
         const existing = await loadSantaState(store);
         if (existing) {
           return res.status(200).json({ storage: 'cloud', ...toPublicStatus(existing) });
