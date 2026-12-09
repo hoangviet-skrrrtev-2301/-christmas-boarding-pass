@@ -73,16 +73,6 @@ export function SecretSantaModal({
     return () => window.removeEventListener('keydown', handleKey);
   }, [onClose]);
 
-  // Online members who still ticked 'secret-santa' (skipped by default for regular users)
-  const onlineTickedFromCrew = useMemo(() => {
-    return crewList.filter(
-      (c) =>
-        c.status === 'online' &&
-        Array.isArray(c.activityIds) &&
-        c.activityIds.includes('secret-santa')
-    );
-  }, [crewList]);
-
   // Default eligible roster: ONLY in-person members ('going' / 'maybe') who opted in to 'secret-santa'.
   const defaultEligibleKeys = useMemo(() => {
     const set = new Set<string>();
@@ -179,11 +169,6 @@ export function SecretSantaModal({
     adminToggledOnKeys,
     adminToggledOffKeys,
   ]);
-
-  const optedOutFromCrew = useMemo(() => {
-    const activeKeySet = new Set(activeDrawRoster.map((m) => m.key));
-    return crewList.filter((c) => !activeKeySet.has(normalizeKey(c.name)));
-  }, [crewList, activeDrawRoster]);
 
   const toggleAdminMember = (key: string) => {
     const currentlyActive = activeDrawRoster.some((m) => m.key === key);
@@ -479,22 +464,10 @@ export function SecretSantaModal({
                     })}
                   </div>
                 )}
-
-                {!isAdmin && optedOutFromCrew.length > 0 && (
-                  <p className="mt-3 border-t border-white/[0.07] pt-2.5 text-[11px] text-[#8AA698]">
-                    Không nằm trong vòng bốc thăm:{' '}
-                    {optedOutFromCrew
-                      .map((m) => {
-                        const label = resolveGuestProfile(m.name)?.tabLabel ?? m.name;
-                        return m.status === 'online' ? `${label} (Online)` : label;
-                      })
-                      .join(', ')}
-                  </p>
-                )}
               </div>
 
               {/* Admin-only flexible participant picker: toggle any of the 6 members OR add custom names */}
-              {isAdmin ? (
+              {isAdmin && (
                 <div className="space-y-3 rounded-xl border border-[#D8B162]/30 bg-[#D8B162]/[0.05] p-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[10px] font-bold tracking-[0.14em] text-[#F5D692] uppercase">
@@ -563,22 +536,12 @@ export function SecretSantaModal({
                     </button>
                   </form>
                 </div>
-              ) : (
-                onlineTickedFromCrew.length > 0 && (
-                  <p className="rounded-xl border border-white/[0.08] bg-white/[0.02] px-3.5 py-2 text-[11px] leading-relaxed text-[#9BB4A7]">
-                    Thành viên Online (
-                    {onlineTickedFromCrew
-                      .map((m) => resolveGuestProfile(m.name)?.tabLabel ?? m.name)
-                      .join(', ')}
-                    ) tạm bỏ qua mặc định vì ở xa — Admin có thể tự chốt gộp nếu nhóm gửi quà xa.
-                  </p>
-                )
               )}
 
               <p className="text-xs leading-relaxed text-[#A7C0B3]">
-                Hệ thống tự động ghép vòng tròn ngẫu nhiên giữa các thành viên{' '}
-                <strong className="text-[#FAF4E8]">đi trực tiếp</strong> có chọn hoạt động{' '}
-                <strong className="text-[#FAF4E8]">Đổi quà Secret Santa</strong>.
+                Hệ thống tự động ghép vòng tròn ngẫu nhiên giữa các thành viên tham gia{' '}
+                <strong className="text-[#FAF4E8]">Đổi quà Secret Santa</strong> — đảm bảo mỗi người
+                tặng quà cho một người khác và không trùng lặp.
               </p>
 
               {canDrawNow ? (
@@ -596,9 +559,8 @@ export function SecretSantaModal({
                   </span>
                 </button>
               ) : !isAdmin ? (
-                <div className="rounded-xl border border-dashed border-[#D8B162]/35 bg-[#D8B162]/[0.05] px-4 py-3 text-center text-xs leading-relaxed text-[#E6D4AC]">
-                  Đang chờ <strong>Admin chốt danh sách &amp; bấm mở Secret Santa</strong> — sau khi
-                  bốc thăm xong bạn chỉ cần bấm vào tên mình để xem thiệp bí mật nhé!
+                <div className="rounded-xl border border-dashed border-[#D8B162]/35 bg-[#D8B162]/[0.05] px-4 py-3.5 text-center text-xs leading-relaxed text-[#E6D4AC]">
+                  <strong>Chờ tới khi gặp nhau hãy mở cho bất ngờ nhé!</strong> 🎁
                 </div>
               ) : (
                 <div className="rounded-xl border border-dashed border-[#D8B162]/35 bg-[#D8B162]/[0.05] px-4 py-3 text-center text-xs text-[#E6D4AC]">
